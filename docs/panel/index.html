@@ -190,6 +190,7 @@ td.wide { min-width: 220px; }
     <a href="#help">Help</a>
     <a href="#guide">User guide</a>
     <a href="#present">Presentation</a>
+    <a href="#layouts">Layouts (M01.4)</a>
   </nav>
 </header>
 
@@ -197,6 +198,7 @@ td.wide { min-width: 220px; }
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="catalog.js"></script>
+<script src="layouts.js"></script>
 <script>
 (function () {
   const STAGES = ["Not started", "Specified", "Designed", "Built", "Tested", "Documented"];
@@ -451,7 +453,9 @@ td.wide { min-width: 220px; }
   }
 
   // ---------- Routing ----------
-  const VIEWS = { overview: viewOverview, modules: viewModules, tree: viewTree, map: viewMap, catalogue: viewCatalogue, screens: viewScreens, knowledge: viewKnowledge, help: viewHelp, guide: viewGuide, present: viewPresent };
+  const VIEWS = { overview: viewOverview, modules: viewModules, tree: viewTree, map: viewMap, catalogue: viewCatalogue, screens: viewScreens, knowledge: viewKnowledge, help: viewHelp, guide: viewGuide, present: viewPresent,
+    layouts: () => window.SynLayouts ? window.SynLayouts.view() : '<p>Layouts could not be loaded.</p>' };
+  if (window.SynLayouts) { const st = document.createElement("style"); st.textContent = window.SynLayouts.css; document.head.appendChild(st); }
   let pendingTree = null;
   let current = "overview", pendingOpen = null;
   function render() {
@@ -462,6 +466,7 @@ td.wide { min-width: 220px; }
     app.innerHTML = `<section class="view">${VIEWS[current]()}</section>`;
     wire();
     if (current === "map") drawGraph();
+    if (current === "layouts" && window.SynLayouts) window.SynLayouts.mount(app, render);
     if (current === "modules" && pendingOpen) { const d = document.getElementById("mod-" + pendingOpen); if (d) { d.open = true; d.scrollIntoView({ block: "start" }); } pendingOpen = null; }
     if (current === "tree" && pendingTree) { const d = document.getElementById("tree-" + pendingTree); if (d) { d.open = true; d.scrollIntoView({ block: "center" }); } pendingTree = null; }
   }
