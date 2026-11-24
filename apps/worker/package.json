@@ -1,0 +1,11 @@
+{
+  "name": "@synecc/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "SyNECC background jobs (imports, snapshots, discovery, reports)",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc -b"
+  }
+}

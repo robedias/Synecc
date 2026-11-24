@@ -7,7 +7,7 @@ Tools for architects to plan new sites and networks from free space: calculator,
 
 ## What you can do
 
-- **Subnet calculator and VLSM planner** (Specified): Planning > Calculator. Start from a free block, click Divide until the sizes fit, and save the result as a plan.
+- **Subnet calculator and VLSM planner** (Built): Planning > Calculator. Start from a free block, click Divide until the sizes fit, and save the result as a plan.
 - **Site and network builder** (Not started): Planning > New site. Pick a template and a size; SyNECC proposes subnets from free space and checks overlaps.
 - **Capacity forecasting** (Not started): Forecasts need 30+ days of snapshots.
 - **Plan-to-change interface (prepares M22)** (Specified): A saved plan can be exported as a change set. In version 2 the same change set is sent for approval and applied to the platform.

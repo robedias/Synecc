@@ -5,7 +5,7 @@ Agents read this file at the start of every session and update it at the end of 
 ---
 
 ## 1. Current state
-- **Phase:** P0 Foundation (discovery done, plan under review).
+- **Phase:** P0 Foundation delivered 2026-11-24 (monorepo, prefix engine + planner, governance schema with RLS and isolation tests, palettes, API with OIDC check, web shell, Docker Compose + Keycloak realm, CI). Next: P1 (Keycloak login in the web app, governance API, connector framework, importers).
 - **Last delivered (2026-11-24):** module catalogue (`docs/catalog/synecc-catalog.json`), build panel (`docs/panel/`), generated catalogue and help index, AGENTS.md and personas including Network Engineer, Network Architect and DDI Architect.
 - **Pending:** Roberto's approval of the plan; choice of single-screen pattern; governance screen design; hosting; data path to customer platforms; list of devices to connect (to be marked by Roberto). Git: use GitHub Desktop's bundled git (`%LOCALAPPDATA%\GitHubDesktop\app-*\resources\app\git\cmd\git.exe`); no remote configured locally yet (GitHub repo renamed from DDI_tool to SYNECC).
 
@@ -21,6 +21,14 @@ Agents read this file at the start of every session and update it at the end of 
 * `2026-11-24` — **Decision:** the module catalogue JSON is the single source of truth for the panel, the help index and the catalogue document. **Reason:** keep documentation in step with development.
 * `2026-11-24` (review round 2) — **Decisions by Roberto:** Keycloak accepted subject to a security evaluation (M02.4); user settings with default time zone and world clocks (M02.5); Infoblox Universal DDI (CSP API) connector in the MVP (M04.7); new module M23 Serval ticketing; alert intake from mailboxes and Serval (M14.4); Word and HTML exports (M13); Security Specialist and Security Engineer personas; syslog at scale, regex/pattern analytics and support-bundle analyzer (M16.4-6); PRTG API integration (M17.4); DNS path tracer (M18.4); device licence and software lifecycle with vulnerability news (M19.5); presentation mode (M20.4); IPv4/IPv6 subnet engine and plan-to-change interface for M22 (M11.1, M11.4). **Proposal pending:** single-screen UI = dockable workbench frame (A) + linked widget grid (B) + map canvas (C).
 * `2026-11-24` — **Note:** PRTG folder stays out of scope as a document source, but PRTG is now an integration target (M17.4).
+
+---
+
+* `2026-11-24` (P0) — **Decision:** npm workspaces instead of pnpm. **Reason:** pnpm is not installed; npm 11 ships with Node 24. **Alternative:** pnpm (can switch later).
+* `2026-11-24` (P0) — **Decision:** plain ordered SQL migrations (`packages/db/migrations`) with a tiny runner; Drizzle postponed. **Reason:** RLS policies and SECURITY DEFINER functions are clearer in SQL. **Alternative:** Drizzle schema-first.
+* `2026-11-24` (P0) — **Decision:** tests run on PGlite (PostgreSQL in WebAssembly), so the isolation suite needs no database server. **Reason:** Docker is not installed on the development machine; CI stays fast. Integration tests against real PostgreSQL 16 come with Docker in P1.
+* `2026-11-24` (P0) — **Decision:** RLS model = `synecc.can_read(customer, module)` (SECURITY DEFINER) over `access_grant` (team or person, role, modules[], validity); app role `synecc_app` cannot read grants directly; request sets `synecc.person_id` with `set_config(..., true)` inside its transaction.
+* `2026-11-24` (P0) — **Decision:** Keycloak pinned to 26.8.2 in Dev compose; realm `synecc` with brute-force protection, TOTP required, password policy, PKCE public web client, bearer-only API audience, no direct access grants, events on.
 
 ---
 

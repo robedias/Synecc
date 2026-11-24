@@ -5,7 +5,9 @@
 | Language / runtime | TypeScript (strict), Node.js 22 LTS | One language end to end |
 | API | Fastify + Zod + generated OpenAPI | Validation on every edge |
 | Database | PostgreSQL 16 (cidr/inet, GiST, row-level security) | Customer and module isolation in the database |
-| ORM / migrations | Drizzle ORM, SQL migrations | RLS-friendly |
+| ORM / migrations | Ordered SQL migrations (`packages/db/migrations`); Drizzle may be added for typed queries | RLS-friendly |
+| Package manager | npm workspaces (Node 22+) | pnpm not installed on the dev machine |
+| Test database | PGlite (in-process PostgreSQL) for unit and isolation tests | Real PostgreSQL 16 in integration tests from P1 |
 | Jobs | pg-boss | Imports, snapshots, discovery, reports |
 | Identity | Keycloak (OIDC, MFA) | Platform-independent; awaiting approval |
 | Frontend | React 19, Vite, Tailwind 4, TanStack Query/Table, Recharts, React Router | Stitch shell, five palettes |

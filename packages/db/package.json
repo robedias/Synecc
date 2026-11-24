@@ -1,0 +1,21 @@
+{
+  "name": "@synecc/db",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "SyNECC database schema, row-level security and migrations",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.2.15"
+  }
+}

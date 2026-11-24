@@ -1,0 +1,35 @@
+# SyNECC development stack. Ports are bound to 127.0.0.1 only.
+# Usage: copy .env.example to .env, fill the secrets, then `docker compose -f infra/docker-compose.yml --env-file .env up -d`.
+name: synecc-dev
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: synecc
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d synecc"]
+      interval: 5s
+      retries: 10
+
+  keycloak:
+    # Pinned release; follow the patch policy in .agents/context/TECH_STACK.md (critical 7 days, high 30 days).
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start-dev", "--import-realm", "--http-port=8080"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:?set KEYCLOAK_ADMIN_USER in .env}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?set KEYCLOAK_ADMIN_PASSWORD in .env}
+      KC_HEALTH_ENABLED: "true"
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./keycloak/synecc-realm.json:/opt/keycloak/data/import/synecc-realm.json:ro
+
+volumes:
+  pgdata:

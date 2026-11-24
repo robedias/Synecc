@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm ci
+      - name: Type-check
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Test (unit, state-freeze, customer isolation, palette contrast)
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Module catalogue is valid and generated files are current
+        run: |
+          npm run catalog
+          git diff --exit-code -- docs/panel/catalog.json docs/catalog/CATALOG.md docs/help/HELP_INDEX.md docs/user-guide

@@ -7,8 +7,8 @@ The frame every screen lives in: navigation, customer switcher, platform badge, 
 
 ## What you can do
 
-- **App shell and navigation** (Specified): Use the customer switcher (top left) to change the customer; every screen then shows only that customer's data.
-- **Palettes and appearance** (Specified): Open the palette dropdown in the top-right corner and pick a palette. It applies at once and is remembered on every device.
+- **App shell and navigation** (Designed): Use the customer switcher (top left) to change the customer; every screen then shows only that customer's data.
+- **Palettes and appearance** (Built): Open the palette dropdown in the top-right corner and pick a palette. It applies at once and is remembered on every device.
 - **Global search** (Specified): Type an IP, a subnet (10.1.0.0/16), a MAC or a name in the search box. Results open the object page.
 - **Unified workspace engine (one screen)** (Specified): Open the workspace to keep several modules side by side. Pick a customer, site or object once and every panel follows it. Press Ctrl+K to jump anywhere.
 

@@ -17,6 +17,7 @@ dist/
 coverage/
 *.db
 __pycache__/
+*.tsbuildinfo
 
 # Customer data never enters the repository
 data/customer-exports/

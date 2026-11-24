@@ -1,6 +1,6 @@
 # SyNECC module catalogue
 
-Generated from `synecc-catalog.json` (version 0.2.0-catalog, updated 2026-11-24). Do not edit by hand.
+Generated from `synecc-catalog.json` (version 0.3.0-p0, updated 2026-11-24). Do not edit by hand.
 
 > Every change to a module updates this file (stage, functions, objects), the help entries and the user guide in the same pull request.
 
@@ -8,9 +8,9 @@ Generated from `synecc-catalog.json` (version 0.2.0-catalog, updated 2026-11-24)
 
 | ID | Module | Group | Phase | Priority | Progress |
 | --- | --- | --- | --- | --- | --- |
-| M01 | Platform shell and experience | Platform | P2 | MVP | 20% |
-| M02 | Identity and access | Platform | P1 | MVP | 16% |
-| M03 | Governance | Platform | P1 | MVP | 15% |
+| M01 | Platform shell and experience | Platform | P2 | MVP | 35% |
+| M02 | Identity and access | Platform | P1 | MVP | 28% |
+| M03 | Governance | Platform | P1 | MVP | 20% |
 | M04 | Data integration and connectors | Data | P1 | MVP | 17% |
 | M05 | IPAM | Core DDI | P2 | MVP | 13% |
 | M06 | DHCP | Core DDI | P2 | MVP | 12% |
@@ -18,7 +18,7 @@ Generated from `synecc-catalog.json` (version 0.2.0-catalog, updated 2026-11-24)
 | M08 | Network discovery | Network | P4 | Later | 0% |
 | M09 | Network asset inventory | Network | P2 | MVP | 10% |
 | M10 | Topology and network explorer | Network | P4 | Later | 0% |
-| M11 | Network planning and architecture | Network | P2 | MVP | 10% |
+| M11 | Network planning and architecture | Network | P2 | MVP | 20% |
 | M12 | Overview and analytics dashboards | Insight | P2 | MVP | 15% |
 | M13 | Reports and compliance | Insight | P3 | MVP | 7% |
 | M14 | Alerts and notifications | Insight | P3 | MVP | 5% |
@@ -51,8 +51,8 @@ The frame every screen lives in: navigation, customer switcher, platform badge, 
 
 | Submodule | Stage | Functions | Objects | Stitch screens |
 | --- | --- | --- | --- | --- |
-| M01.1 App shell and navigation | Specified | Top bar with customer switcher and platform badge; Left navigation rail by module; Breadcrumbs and deep links | Navigation item, User preference | dashboard_1_executive_overview |
-| M01.2 Palettes and appearance | Specified | Five palettes, one default; Dropdown switcher in the top-right corner; Choice saved to the user profile | Palette, Design token | appearance_interface_settings |
+| M01.1 App shell and navigation | Designed | Top bar with customer switcher and platform badge; Left navigation rail by module; Breadcrumbs and deep links | Navigation item, User preference | dashboard_1_executive_overview |
+| M01.2 Palettes and appearance | Built | Five palettes, one default; Dropdown switcher in the top-right corner; Choice saved to the user profile | Palette, Design token | appearance_interface_settings |
 | M01.3 Global search | Specified | Search by IP, CIDR, MAC, hostname, zone, device; Results limited to customers and modules the user is granted | Search index entry | search_index_configuration |
 | M01.4 Unified workspace engine (one screen) | Specified | Whole tool reachable from one screen; Dockable panels or widget grid bound to one customer/site/object context; Command palette (Ctrl+K) to open any module, object or action; Saved layouts per user and role | Workspace layout, Panel, Context | dashboard_25_custom_metrics_dashboard |
 
@@ -76,11 +76,11 @@ Platform-independent login for Systal staff and customer staff, with MFA, sessio
 
 | Submodule | Stage | Functions | Objects | Stitch screens |
 | --- | --- | --- | --- | --- |
-| M02.1 Login and MFA | Specified | Login page with SyNECC branding; MFA enrolment and enforcement by role; Lockout after 5 failed attempts; Password reset | Person, Credential (in Keycloak), Session | mfa_authentication_hub |
+| M02.1 Login and MFA | Designed | Login page with SyNECC branding; MFA enrolment and enforcement by role; Lockout after 5 failed attempts; Password reset | Person, Credential (in Keycloak), Session | mfa_authentication_hub |
 | M02.2 Profile | Specified | Name, language, time zone; Palette preference; Active sessions and sign-out everywhere | Person, User preference | user_profile_settings |
 | M02.3 Platform hardening | Not started | Session timeout policy; IP allow-list for admin access; Password policy | Security policy | platform_hardening_cockpit |
 | M02.4 Keycloak security evaluation and hardening | Specified | Review Keycloak security advisories and CVE history before adoption; Hardening checklist (admin console not public, TLS only, brute-force detection, MFA required, short token lifetimes, audit events on); Patch policy: follow supported releases; Annual penetration test of the login flow | Security review, Hardening control | platform_hardening_cockpit |
-| M02.5 User settings and world clocks | Specified | Default time zone (GMT offset) per user; all dates shown in it; Date and number format, language; World clocks: add several time zones as live clocks in the top bar; Time zone converter: pick a time, see it in every added zone (maintenance windows across customers) | User preference, World clock, Time zone | user_profile_settings |
+| M02.5 User settings and world clocks | Built | Default time zone (GMT offset) per user; all dates shown in it; Date and number format, language; World clocks: add several time zones as live clocks in the top bar; Time zone converter: pick a time, see it in every added zone (maintenance windows across customers) | User preference, World clock, Time zone | user_profile_settings |
 
 ## M03 Governance
 
@@ -103,7 +103,7 @@ Decides who sees what: customers, teams, people and access grants per customer a
 | --- | --- | --- | --- | --- |
 | M03.1 Customers and onboarding | Specified | Create customer; Brands, regions and sites under a customer; Onboarding checklist (connectors, users, first import) | Customer, Brand, Region, Site | tenant_onboarding_hub, dashboard_9_multi_tenancy, dashboard_9_multi_tenancy_management |
 | M03.2 Teams and people | Specified | Create teams; Add Systal or customer people to teams; Customer admins manage their own people | Team, Person, Team membership | user_management_dashboard |
-| M03.3 Access matrix | Specified | Grant a team or person a role on a customer; Limit a grant to modules (DNS, DHCP, IPAM, Devices, Audit); Validity dates; Effective-access preview | Access grant, Role, Module scope | rbac_configuration |
+| M03.3 Access matrix | Designed | Grant a team or person a role on a customer; Limit a grant to modules (DNS, DHCP, IPAM, Devices, Audit); Validity dates; Effective-access preview | Access grant, Role, Module scope | rbac_configuration |
 | M03.4 Access review | Not started | Periodic review of grants; Report of grants per customer; RBAC change history | Access review | rbac_change_audit |
 
 ## M04 Data integration and connectors
@@ -310,7 +310,7 @@ Tools for architects to plan new sites and networks from free space: calculator,
 
 | Submodule | Stage | Functions | Objects | Stitch screens |
 | --- | --- | --- | --- | --- |
-| M11.1 Subnet calculator and VLSM planner | Specified | IPv4 and IPv6 in one tool (IPv6 nibble-aligned prefixes /48, /52, /56, /60, /64); Divide/join tree like the Visual Subnet Calculator; Best-fit allocation: smallest free aligned block for each request, largest first (VLSM), minimizing fragmentation; Prefix tree of the customer's real free space across all views and platforms; Summarization check: plan stays aggregatable per site and region; Hosts per subnet, mask, wildcard, first/last host, broadcast (IPv4); interface-ID space (IPv6) | Plan, Planned subnet | dashboard_20_subnet_calculator_planner, subnet_planner_calculator_with_tooltips |
+| M11.1 Subnet calculator and VLSM planner | Built | IPv4 and IPv6 in one tool (IPv6 nibble-aligned prefixes /48, /52, /56, /60, /64); Divide/join tree like the Visual Subnet Calculator; Best-fit allocation: smallest free aligned block for each request, largest first (VLSM), minimizing fragmentation; Prefix tree of the customer's real free space across all views and platforms; Summarization check: plan stays aggregatable per site and region; Hosts per subnet, mask, wildcard, first/last host, broadcast (IPv4); interface-ID space (IPv6) | Plan, Planned subnet | dashboard_20_subnet_calculator_planner, subnet_planner_calculator_with_tooltips |
 | M11.2 Site and network builder | Not started | Templates (user, voice, Wi-Fi, servers, management) per site size; Allocate a site block from the customer supernet; Export the plan for approval | Site template, Site plan |  |
 | M11.3 Capacity forecasting | Not started | Exhaustion date per subnet and pool; Growth from snapshots; Recommended expansions | Forecast | dashboard_4_ipam_capacity_planning, ipam_capacity_forecasting, dns_resource_planning_forecasting |
 | M11.4 Plan-to-change interface (prepares M22) | Specified | Every saved plan produces a vendor-neutral change set (create subnet, range, reservation, zone); Change set exported in v1; consumed by M22 adapters in v2; Validation against the platform's rules before export | Change set, Change item |  |

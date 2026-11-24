@@ -2,7 +2,7 @@
   "meta": {
     "product": "SyNECC",
     "fullName": "Systal Network Command Center",
-    "version": "0.2.0-catalog",
+    "version": "0.3.0-p0",
     "updated": "2026-11-24",
     "owner": "Roberto",
     "stages": [
@@ -129,7 +129,7 @@
         {
           "id": "M01.1",
           "name": "App shell and navigation",
-          "stage": "Specified",
+          "stage": "Designed",
           "functions": [
             "Top bar with customer switcher and platform badge",
             "Left navigation rail by module",
@@ -147,7 +147,7 @@
         {
           "id": "M01.2",
           "name": "Palettes and appearance",
-          "stage": "Specified",
+          "stage": "Built",
           "functions": [
             "Five palettes, one default",
             "Dropdown switcher in the top-right corner",
@@ -262,7 +262,7 @@
         {
           "id": "M02.1",
           "name": "Login and MFA",
-          "stage": "Specified",
+          "stage": "Designed",
           "functions": [
             "Login page with SyNECC branding",
             "MFA enrolment and enforcement by role",
@@ -336,7 +336,7 @@
         {
           "id": "M02.5",
           "name": "User settings and world clocks",
-          "stage": "Specified",
+          "stage": "Built",
           "functions": [
             "Default time zone (GMT offset) per user; all dates shown in it",
             "Date and number format, language",
@@ -443,7 +443,7 @@
         {
           "id": "M03.3",
           "name": "Access matrix",
-          "stage": "Specified",
+          "stage": "Designed",
           "functions": [
             "Grant a team or person a role on a customer",
             "Limit a grant to modules (DNS, DHCP, IPAM, Devices, Audit)",
@@ -1561,7 +1561,7 @@
         {
           "id": "M11.1",
           "name": "Subnet calculator and VLSM planner",
-          "stage": "Specified",
+          "stage": "Built",
           "functions": [
             "IPv4 and IPv6 in one tool (IPv6 nibble-aligned prefixes /48, /52, /56, /60, /64)",
             "Divide/join tree like the Visual Subnet Calculator",
