@@ -1,0 +1,21 @@
+# Tech stack and architecture (proposed, pending approval)
+
+| Layer | Choice | Notes |
+| :--- | :--- | :--- |
+| Language / runtime | TypeScript (strict), Node.js 22 LTS | One language end to end |
+| API | Fastify + Zod + generated OpenAPI | Validation on every edge |
+| Database | PostgreSQL 16 (cidr/inet, GiST, row-level security) | Customer and module isolation in the database |
+| ORM / migrations | Drizzle ORM, SQL migrations | RLS-friendly |
+| Jobs | pg-boss | Imports, snapshots, discovery, reports |
+| Identity | Keycloak (OIDC, MFA) | Platform-independent; awaiting approval |
+| Frontend | React 19, Vite, Tailwind 4, TanStack Query/Table, Recharts, React Router | Stitch shell, five palettes |
+| Secrets | Pluggable vault (HashiCorp Vault or cloud key vault) | Hosting-neutral |
+| Discovery collector | Container per customer network, SNMPv3 read-only | Phase P4 |
+| Testing | Vitest (unit, state-freeze), Playwright smoke tests | Isolation suite mandatory |
+| Delivery | Docker images; Docker Compose in Dev | Hosting undecided |
+
+## Conventions
+- Monorepo: `apps/api`, `apps/worker`, `apps/web`, `packages/db`, `packages/ddi-model`, `packages/connectors`, `packages/ui`.
+- Strict typing; no `any` without justification.
+- Standard error format with code and message; no stack traces in production.
+- Module data and documentation follow `.agents/context/DOCUMENTATION_RULES.md`.

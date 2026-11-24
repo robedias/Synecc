@@ -1,0 +1,28 @@
+# Project memory
+
+Agents read this file at the start of every session and update it at the end of relevant work.
+
+---
+
+## 1. Current state
+- **Phase:** P0 Foundation (discovery done, plan under review).
+- **Last delivered (2026-11-24):** module catalogue (`docs/catalog/synecc-catalog.json`), build panel (`docs/panel/`), generated catalogue and help index, AGENTS.md and personas including Network Engineer, Network Architect and DDI Architect.
+- **Pending:** Roberto's approval of the plan; choice of single-screen pattern; governance screen design; hosting; data path to customer platforms; list of devices to connect (to be marked by Roberto). Git: use GitHub Desktop's bundled git (`%LOCALAPPDATA%\GitHubDesktop\app-*\resources\app\git\cmd\git.exe`); no remote configured locally yet (GitHub repo renamed from DDI_tool to SYNECC).
+
+---
+
+## 2. Architecture decisions (ADRs)
+* `2026-11-24` — **Decision:** SyNECC is a platform-independent visibility layer over all DNS, DHCP, IPAM and network asset data. **Reason:** Roberto. **Alternatives:** replace the DDI platforms (rejected).
+* `2026-11-24` — **Decision:** one deployment, many customers; every object belongs to a customer; governance grants access per customer and per module to teams and people, Systal and customer staff. **Reason:** Roberto.
+* `2026-11-24` — **Decision:** v1 is read-only (reports and dashboards); write-back is a later version. **Reason:** Roberto.
+* `2026-11-24` — **Decision:** five palettes, default "SyNECC Command Console", switcher in the top-right corner. **Reason:** Roberto.
+* `2026-11-24` — **Decision:** authentication independent of any platform; Keycloak proposed (awaiting approval). **Alternatives:** Authentik, Ory Kratos + Hydra, Better Auth.
+* `2026-11-24` — **Decision:** the PRTG folder is out of scope. **Reason:** Roberto.
+* `2026-11-24` — **Decision:** the module catalogue JSON is the single source of truth for the panel, the help index and the catalogue document. **Reason:** keep documentation in step with development.
+* `2026-11-24` (review round 2) — **Decisions by Roberto:** Keycloak accepted subject to a security evaluation (M02.4); user settings with default time zone and world clocks (M02.5); Infoblox Universal DDI (CSP API) connector in the MVP (M04.7); new module M23 Serval ticketing; alert intake from mailboxes and Serval (M14.4); Word and HTML exports (M13); Security Specialist and Security Engineer personas; syslog at scale, regex/pattern analytics and support-bundle analyzer (M16.4-6); PRTG API integration (M17.4); DNS path tracer (M18.4); device licence and software lifecycle with vulnerability news (M19.5); presentation mode (M20.4); IPv4/IPv6 subnet engine and plan-to-change interface for M22 (M11.1, M11.4). **Proposal pending:** single-screen UI = dockable workbench frame (A) + linked widget grid (B) + map canvas (C).
+* `2026-11-24` — **Note:** PRTG folder stays out of scope as a document source, but PRTG is now an integration target (M17.4).
+
+---
+
+## 3. Critical bugs and regression tests
+None yet.

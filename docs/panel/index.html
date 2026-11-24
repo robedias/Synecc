@@ -1,0 +1,532 @@
+<meta charset="utf-8">
+<title>SyNECC Build Panel</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: sticky command bar with tabs + palette switcher; each tab is a full-width working view.
+   Palettes are SyNECC's own theme system (taken from the Stitch design systems); SyNECC Command Console is the default. */
+:root {
+  --bg: #111318; --surface: #1a1c20; --surface-2: #282a2e; --fg: #e2e2e8; --muted: #b9cacb; --line: #3a494b;
+  --accent: #00dbe7; --accent-ink: #00363a; --accent-2: #b6c4ff;
+  --good: #4edea3; --warn: #ffab00; --crit: #ff5c7a;
+  --g-platform: #00dbe7; --g-data: #b6c4ff; --g-core: #4edea3; --g-network: #ffb86b; --g-insight: #e5a8ff; --g-app: #7d8a8c;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  color-scheme: dark;
+}
+:root[data-palette="systal-command-center"] { --bg:#051424; --surface:#0d1c2d; --surface-2:#1c2b3c; --fg:#d4e4fa; --muted:#bbc9cd; --line:#3c494c; --accent:#22d3ee; --accent-ink:#00363e; --accent-2:#bfc6e0; color-scheme: dark; }
+:root[data-palette="nexus-command"] { --bg:#0b1326; --surface:#131b2e; --surface-2:#222a3d; --fg:#dae2fd; --muted:#bbc9cd; --line:#3c494c; --accent:#22d3ee; --accent-ink:#00363e; --accent-2:#4edea3; color-scheme: dark; }
+:root[data-palette="systal-command"] { --bg:#10131a; --surface:#191c22; --surface-2:#272a31; --fg:#e1e2eb; --muted:#b9cacb; --line:#3a494b; --accent:#00dbe7; --accent-ink:#00363a; --accent-2:#d1bcff; color-scheme: dark; }
+:root[data-palette="systal-light"] { --bg:#f7f9fb; --surface:#ffffff; --surface-2:#eceef0; --fg:#191c1e; --muted:#424754; --line:#c2c6d6; --accent:#0058be; --accent-ink:#ffffff; --accent-2:#505f76; --good:#1b7f4b; --warn:#8a5a00; --crit:#ba1a1a;
+  --g-platform:#0058be; --g-data:#6a4fb3; --g-core:#1b7f4b; --g-network:#b4560f; --g-insight:#a3268f; --g-app:#727785; color-scheme: light; }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 14px; line-height: 1.5; margin: 0; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; margin: 0; }
+a { color: var(--accent); }
+button, select, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mono { font-family: var(--font-mono); font-size: 12px; }
+.muted { color: var(--muted); }
+
+header.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line); }
+.bar-inner { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding-block: 12px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.brand { display: flex; align-items: baseline; gap: 10px; margin-right: auto; }
+.brand h1 { font-size: 20px; letter-spacing: 0.02em; }
+.brand h1 b { color: var(--accent); font-weight: 700; }
+.brand span { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; }
+.palette { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.palette select { background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; color: var(--fg); }
+nav.tabs { display: flex; gap: 4px; overflow-x: auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+nav.tabs a { white-space: nowrap; text-decoration: none; color: var(--muted); padding: 10px 12px; border-bottom: 2px solid transparent; font-weight: 500; }
+nav.tabs a[aria-current="page"] { color: var(--fg); border-bottom-color: var(--accent); }
+
+main { padding-block: 20px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); max-width: 1400px; margin: 0 auto; }
+section.view { display: grid; gap: 20px; }
+.lead { max-width: 75ch; color: var(--muted); margin: 0; }
+
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+.kpi .v { font-family: var(--font-display); font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.kpi .l { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; }
+
+.bar-track { height: 6px; background: var(--surface-2); border-radius: 3px; overflow: hidden; }
+.bar-fill { height: 100%; background: var(--accent); }
+
+.phase-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.phase { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: grid; gap: 8px; align-content: start; }
+.phase h3 { font-size: 15px; }
+.phase .mods { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; font-size: 11.5px; color: var(--muted); background: transparent; white-space: nowrap; }
+.chip.link { cursor: pointer; }
+.chip.link:hover { border-color: var(--accent); color: var(--fg); }
+.dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.stage { font-size: 11px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; }
+.stage[data-s="0"] { color: var(--muted); }
+.stage[data-s="1"] { color: var(--accent-2); border-color: var(--accent-2); }
+.stage[data-s="2"] { color: var(--warn); border-color: var(--warn); }
+.stage[data-s="3"], .stage[data-s="4"] { color: var(--accent); border-color: var(--accent); }
+.stage[data-s="5"] { color: var(--good); border-color: var(--good); }
+.prio { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
+.prio[data-p="MVP"] { color: var(--accent); }
+.prio[data-p="Gated"], .prio[data-p="Out"] { color: var(--crit); }
+
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.toolbar input, .toolbar select { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; min-width: 0; }
+.toolbar input { flex: 1 1 220px; }
+
+.modules { display: grid; gap: 10px; }
+details.mod { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+details.mod > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: auto 1fr auto; gap: 4px 14px; align-items: center; padding: 14px 16px; }
+details.mod > summary::-webkit-details-marker { display: none; }
+.mod-id { font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+.mod-title { display: grid; gap: 4px; min-width: 0; }
+.mod-title h3 { font-size: 16px; }
+.mod-title p { margin: 0; color: var(--muted); font-size: 13px; }
+.mod-meta { display: grid; gap: 6px; justify-items: end; min-width: 130px; }
+.mod-meta .pct { font-family: var(--font-display); font-weight: 600; font-variant-numeric: tabular-nums; }
+.mod-body { border-top: 1px solid var(--line); padding: 16px; display: grid; gap: 18px; }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px 24px; }
+.cols > div { min-width: 0; }
+.label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 6px; }
+ul.plain { margin: 0; padding-left: 18px; }
+ul.plain li { margin: 2px 0; }
+.sub { border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; display: grid; gap: 8px; }
+.sub-head { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.sub-head h4 { margin: 0; font-size: 14px; font-family: var(--font-display); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.map-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; }
+@media (max-width: 860px) { .map-wrap { grid-template-columns: 1fr; } }
+#graph { width: 100%; height: 640px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; display: block; touch-action: none; }
+.info { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: grid; gap: 10px; align-content: start; max-height: 640px; overflow: auto; }
+.legend { display: flex; flex-wrap: wrap; gap: 10px 16px; font-size: 12px; color: var(--muted); }
+#graph text { font-family: var(--font-body); font-size: 10.5px; fill: var(--fg); pointer-events: none; }
+#graph .link { stroke: var(--line); stroke-opacity: 0.9; }
+#graph .node circle { stroke: var(--bg); stroke-width: 1.5; cursor: pointer; }
+#graph .faded { opacity: 0.12; }
+
+/* Tables scroll inside a viewport-sized box, so both scrollbars are always on screen. */
+.table-wrap { overflow: auto; border: 1px solid var(--line); border-radius: 8px; max-height: calc(100vh - 230px); min-height: 280px; scrollbar-gutter: stable; }
+.table-wrap::-webkit-scrollbar { width: 12px; height: 12px; }
+.table-wrap::-webkit-scrollbar-thumb { background: var(--line); border-radius: 6px; border: 3px solid var(--surface); }
+.table-wrap::-webkit-scrollbar-track, .table-wrap::-webkit-scrollbar-corner { background: var(--surface); }
+table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13px; }
+th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+th { position: sticky; top: 0; z-index: 2; background: var(--surface-2); font-weight: 600; font-size: 12px; white-space: nowrap; }
+td { background: var(--surface); }
+table.wide-table { min-width: 1500px; }
+table.wide-table th:first-child, table.wide-table td:first-child { position: sticky; left: 0; z-index: 1; min-width: 200px; box-shadow: 1px 0 0 var(--line); }
+table.wide-table th:first-child { z-index: 3; }
+td.wide { min-width: 220px; }
+
+/* Tree view */
+.tree { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+.tree details { margin-left: 18px; border-left: 1px dashed var(--line); padding-left: 10px; }
+.tree > details { margin-left: 0; border-left: 0; padding-left: 0; }
+.tree summary { cursor: pointer; padding: 3px 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.tree summary::marker { color: var(--accent); }
+.tree .leaf { margin-left: 28px; padding: 2px 0; color: var(--muted); font-size: 13px; }
+.tree .leaf b { color: var(--fg); font-weight: 500; }
+
+/* User guide */
+.guide { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 20px; }
+@media (max-width: 760px) { .guide { grid-template-columns: 1fr; } }
+.guide nav { display: grid; gap: 2px; align-content: start; max-height: calc(100vh - 200px); overflow: auto; position: sticky; top: 120px; }
+.guide nav a { text-decoration: none; color: var(--muted); padding: 5px 8px; border-radius: 6px; font-size: 13px; }
+.guide nav a[aria-current="true"] { background: var(--surface-2); color: var(--fg); }
+.guide article { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 20px 24px; display: grid; gap: 12px; max-width: 900px; }
+.guide article h2 { font-size: 22px; } .guide article h3 { font-size: 16px; margin-top: 8px; }
+.guide article p { margin: 0; max-width: 75ch; }
+
+/* Presentation */
+.deck { display: grid; gap: 12px; }
+.slide { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; aspect-ratio: 16 / 9; max-width: 100%; padding: clamp(16px, 4vw, 48px); display: grid; align-content: center; gap: 14px; overflow: auto; }
+.slide h2 { font-size: clamp(22px, 3.4vw, 40px); }
+.slide .big { font-size: clamp(15px, 1.6vw, 20px); color: var(--muted); max-width: 70ch; }
+.slide ul { margin: 0; padding-left: 20px; font-size: clamp(13px, 1.3vw, 17px); }
+.deck-nav { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.deck-nav button { background: var(--surface-2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+
+.help-grid { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px; }
+@media (max-width: 760px) { .help-grid { grid-template-columns: 1fr; } }
+.az { display: flex; flex-wrap: wrap; gap: 4px; }
+.az a { font-family: var(--font-mono); font-size: 12px; text-decoration: none; padding: 2px 6px; border: 1px solid var(--line); border-radius: 4px; }
+.help-entry { border-bottom: 1px solid var(--line); padding: 10px 0; }
+.help-entry h4 { margin: 0 0 4px; font-family: var(--font-display); font-size: 14px; }
+.help-entry p { margin: 0; max-width: 75ch; }
+.books { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.book { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: grid; gap: 6px; align-content: start; }
+.book h3 { font-size: 15px; }
+.note { font-size: 12px; color: var(--muted); max-width: 90ch; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+
+<header class="bar">
+  <div class="bar-inner">
+    <div class="brand"><h1>Sy<b>NECC</b> build panel</h1><span>Systal Network Command Center</span></div>
+    <label class="palette" for="palette">Palette
+      <select id="palette">
+        <option value="synecc-command-console">SyNECC Command Console (default)</option>
+        <option value="systal-command-center">Systal Command Center</option>
+        <option value="nexus-command">Nexus Command</option>
+        <option value="systal-command">Systal Command</option>
+        <option value="systal-light">Systal Light</option>
+      </select>
+    </label>
+  </div>
+  <nav class="tabs" aria-label="Panel sections">
+    <a href="#overview">Overview</a>
+    <a href="#modules">Modules</a>
+    <a href="#tree">Tree view</a>
+    <a href="#map">Application map</a>
+    <a href="#catalogue">Catalogue table</a>
+    <a href="#screens">Stitch screens</a>
+    <a href="#knowledge">Knowledge</a>
+    <a href="#help">Help</a>
+    <a href="#guide">User guide</a>
+    <a href="#present">Presentation</a>
+  </nav>
+</header>
+
+<main id="app"><p class="muted">Loading the catalogue…</p></main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="catalog.js"></script>
+<script>
+(function () {
+  const STAGES = ["Not started", "Specified", "Designed", "Built", "Tested", "Documented"];
+  const GROUP_VAR = { "Platform": "--g-platform", "Data": "--g-data", "Core DDI": "--g-core", "Network": "--g-network", "Insight": "--g-insight" };
+  let C = null;
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const stageIdx = s => Math.max(0, STAGES.indexOf(s));
+  const subPct = s => stageIdx(s.stage) / (STAGES.length - 1);
+  const modPct = m => m.submodules.length ? m.submodules.reduce((a, s) => a + subPct(s), 0) / m.submodules.length : 0;
+  const pct = x => Math.round(x * 100) + "%";
+  const byId = {};
+
+  // Palette switcher: remembered per viewer when storage is available.
+  const sel = document.getElementById("palette");
+  function applyPalette(p) {
+    if (p === "synecc-command-console") document.documentElement.removeAttribute("data-palette");
+    else document.documentElement.setAttribute("data-palette", p);
+    sel.value = p;
+    if (C && current === "map") drawGraph();
+  }
+  try { const saved = localStorage.getItem("synecc-palette"); if (saved) applyPalette(saved); } catch (e) {}
+  sel.addEventListener("change", () => { applyPalette(sel.value); try { localStorage.setItem("synecc-palette", sel.value); } catch (e) {} });
+
+  function bookLabel(id) { const b = C.books.find(x => x.id === id); return b ? b.title : id; }
+  function nameOf(id) { if (byId[id]) return byId[id].name; const a = C.apps.find(x => x.id === id); return a ? a.name : id; }
+
+  // ---------- Views ----------
+  function viewOverview() {
+    const mods = C.modules, subs = mods.flatMap(m => m.submodules);
+    const overall = subs.reduce((a, s) => a + subPct(s), 0) / subs.length;
+    const mvp = mods.filter(m => m.priority === "MVP");
+    const mvpPct = mvp.flatMap(m => m.submodules).reduce((a, s, _, arr) => a + subPct(s) / arr.length, 0);
+    const screensKept = C.screens.filter(s => s[3] === "MVP").length;
+    let h = `<p class="lead">Catalogue version ${esc(C.meta.version)}, updated ${esc(C.meta.updated)}. Progress counts each submodule by stage: ${STAGES.map((s, i) => `${esc(s)} = ${Math.round(i / 5 * 100)}%`).join(", ")}. A module is done only when it is Documented.</p>`;
+    h += `<div class="kpis">
+      <div class="kpi"><div class="v">${mods.length}</div><div class="l">Modules</div></div>
+      <div class="kpi"><div class="v">${subs.length}</div><div class="l">Submodules</div></div>
+      <div class="kpi"><div class="v">${C.screens.length}</div><div class="l">Stitch screen families</div></div>
+      <div class="kpi"><div class="v">${screensKept}</div><div class="l">Screens in the MVP</div></div>
+      <div class="kpi"><div class="v">${pct(mvpPct)}</div><div class="l">MVP progress</div><div class="bar-track"><div class="bar-fill" style="width:${pct(mvpPct)}"></div></div></div>
+      <div class="kpi"><div class="v">${pct(overall)}</div><div class="l">Whole system</div><div class="bar-track"><div class="bar-fill" style="width:${pct(overall)}"></div></div></div>
+    </div>`;
+    h += `<h2>Phases</h2><div class="phase-grid">`;
+    for (const p of C.phases) {
+      const pm = mods.filter(m => m.phase === p.id);
+      const ps = pm.flatMap(m => m.submodules);
+      const pp = ps.length ? ps.reduce((a, s) => a + subPct(s), 0) / ps.length : 0;
+      h += `<div class="phase"><h3>${esc(p.id)} · ${esc(p.name)}</h3><div class="muted">${esc(p.weeks)}${/^\d/.test(p.weeks) ? " weeks" : ""}</div><p style="margin:0">${esc(p.goal)}</p><div class="note">Exit: ${esc(p.exit)}</div>
+        <div class="bar-track"><div class="bar-fill" style="width:${pct(pp)}"></div></div>
+        <div class="mods">${pm.map(m => `<a class="chip link" href="#modules" data-open="${m.id}">${esc(m.id)} ${esc(m.name)}</a>`).join("") || '<span class="muted">Modules start in earlier phases</span>'}</div></div>`;
+    }
+    h += `</div><p class="note">${esc(C.meta.rule)}</p>`;
+    return h;
+  }
+
+  function moduleBlock(m) {
+    const p = modPct(m);
+    const integ = (m.integrations || []).map(i => `<li><b>${esc(nameOf(i.target))}</b>: ${esc(i.how)}</li>`).join("");
+    const deps = (m.depends_on || []).map(d => `<a class="chip link" href="#modules" data-open="${d}">${esc(d)} ${esc(nameOf(d))}</a>`).join("") || '<span class="muted">None</span>';
+    const usedBy = C.modules.filter(x => (x.depends_on || []).includes(m.id)).map(x => `<a class="chip link" href="#modules" data-open="${x.id}">${esc(x.id)} ${esc(x.name)}</a>`).join("") || '<span class="muted">None</span>';
+    const refs = (m.references || []).map(r => { const x = C.references.find(y => y.id === r); return x ? `<li><a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.name)}</a>: ${esc(x.why)}</li>` : ""; }).join("");
+    const subs = m.submodules.map(s => {
+      const si = stageIdx(s.stage);
+      return `<div class="sub"><div class="sub-head"><span class="mono">${esc(s.id)}</span><h4>${esc(s.name)}</h4><span class="stage" data-s="${si}">${esc(s.stage)}</span></div>
+        <div class="cols">
+          <div><div class="label">Functions</div><ul class="plain">${s.functions.map(f => `<li>${esc(f)}</li>`).join("")}</ul></div>
+          <div><div class="label">Objects</div><div class="chips">${s.objects.map(o => `<span class="chip">${esc(o)}</span>`).join("") || '<span class="muted">None</span>'}</div>
+            <div class="label" style="margin-top:10px">Stitch screens</div><div class="chips">${s.screens.map(o => `<span class="chip mono">${esc(o)}</span>`).join("") || '<span class="muted">New screen, no Stitch design</span>'}</div></div>
+          <div><div class="label">Help</div><p style="margin:0">${esc(s.help)}</p></div>
+        </div></div>`;
+    }).join("");
+    return `<details class="mod" id="mod-${m.id}" data-group="${esc(m.group)}" data-prio="${esc(m.priority)}">
+      <summary><span class="dot" style="background:var(${GROUP_VAR[m.group]})"></span>
+        <div class="mod-title"><div class="mod-id">${esc(m.id)} · ${esc(m.group)} · ${esc(m.phase)}</div><h3>${esc(m.name)}</h3><p>${esc(m.purpose)}</p></div>
+        <div class="mod-meta"><span class="prio" data-p="${esc(m.priority)}">${esc(m.priority)}</span><span class="pct">${pct(p)}</span><div class="bar-track" style="width:110px"><div class="bar-fill" style="width:${pct(p)}"></div></div></div>
+      </summary>
+      <div class="mod-body">
+        <div class="cols">
+          <div><div class="label">Concepts involved</div><ul class="plain">${m.concepts.map(c => `<li>${esc(c)}</li>`).join("")}</ul></div>
+          <div><div class="label">Network knowledge and standards</div><ul class="plain">${m.knowledge.map(c => `<li>${esc(c)}</li>`).join("")}</ul></div>
+          <div><div class="label">Books</div><ul class="plain">${m.books.map(b => `<li>${esc(bookLabel(b))}</li>`).join("")}</ul>${refs ? `<div class="label" style="margin-top:10px">Open-source references</div><ul class="plain">${refs}</ul>` : ""}</div>
+        </div>
+        <div class="cols">
+          <div><div class="label">Prerequisites</div><ul class="plain">${m.prerequisites.map(c => `<li>${esc(c)}</li>`).join("")}</ul></div>
+          <div><div class="label">Depends on</div><div class="chips">${deps}</div><div class="label" style="margin-top:10px">Used by</div><div class="chips">${usedBy}</div><div class="label" style="margin-top:10px">Personas</div><div class="chips">${m.personas.map(p => `<span class="chip">${esc(p)}</span>`).join("")}</div></div>
+          <div><div class="label">Correlation with other applications and modules</div><ul class="plain">${integ || "<li class='muted'>None</li>"}</ul></div>
+        </div>
+        <div class="label">Submodules</div>${subs}
+      </div></details>`;
+  }
+
+  function viewModules() {
+    const groups = [...new Set(C.modules.map(m => m.group))];
+    const prios = [...new Set(C.modules.map(m => m.priority))];
+    return `<p class="lead">Every module with its submodules, functions, objects, screens, concepts, knowledge, books, prerequisites and correlations. Open a module to see the detail.</p>
+      <div class="toolbar"><input id="modq" type="search" placeholder="Filter modules, functions, objects, concepts" aria-label="Filter modules">
+      <select id="modg" aria-label="Group"><option value="">All groups</option>${groups.map(g => `<option>${esc(g)}</option>`).join("")}</select>
+      <select id="modp" aria-label="Priority"><option value="">All priorities</option>${prios.map(g => `<option>${esc(g)}</option>`).join("")}</select>
+      <button id="modx" class="chip link" type="button">Expand all</button></div>
+      <div class="modules">${C.modules.map(moduleBlock).join("")}</div>`;
+  }
+
+  function viewMap() {
+    return `<p class="lead">Every module and every external application as a graph. Lines are dependencies and integrations. Drag nodes, scroll to zoom, hover to isolate a node's neighbours, click for detail.</p>
+      <div class="legend">${Object.entries(GROUP_VAR).map(([g, v]) => `<span><span class="dot" style="background:var(${v})"></span> ${esc(g)}</span>`).join("")}<span><span class="dot" style="background:var(--g-app)"></span> External application</span></div>
+      <div class="map-wrap"><svg id="graph" role="img" aria-label="Application map of SyNECC modules and external applications"></svg><div class="info" id="info"><div class="muted">Click a node to see how it connects.</div></div></div>`;
+  }
+
+  function viewCatalogue() {
+    const rows = [];
+    for (const m of C.modules) for (const s of m.submodules) rows.push({ m, s });
+    return `<p class="lead">One row per submodule: module, submodule, objects, functional concepts, functions, screens, stage and documentation entry. Filter to find any object or function.</p>
+      <div class="toolbar"><input id="catq" type="search" placeholder="Filter the table" aria-label="Filter catalogue"><span class="muted" id="catn"></span></div>
+      <div class="table-wrap"><table class="wide-table"><thead><tr><th>Module</th><th>Submodule</th><th>Objects</th><th>Functional concepts</th><th>Functions</th><th>Stitch screens</th><th>Stage</th><th>Documentation (help)</th></tr></thead>
+      <tbody id="catbody">${rows.map(({ m, s }) => `<tr><td><span class="mono">${esc(m.id)}</span> ${esc(m.name)}</td><td><span class="mono">${esc(s.id)}</span> ${esc(s.name)}</td><td>${esc(s.objects.join(", "))}</td><td class="wide">${esc(m.concepts.slice(0, 4).join(", "))}</td><td class="wide">${esc(s.functions.join("; "))}</td><td class="mono">${esc(s.screens.join(", "))}</td><td><span class="stage" data-s="${stageIdx(s.stage)}">${esc(s.stage)}</span></td><td class="wide">${esc(s.help)}</td></tr>`).join("")}</tbody></table></div>`;
+  }
+
+  function viewScreens() {
+    const count = d => C.screens.filter(s => s[3] === d).length;
+    const decisions = ["MVP", "Later", "Gated", "v2", "Out", "Reference"];
+    return `<p class="lead">All ${C.screens.length} Stitch screen families (273 folders including versions), the module each belongs to and the decision for it.</p>
+      <div class="kpis">${decisions.map(d => `<div class="kpi"><div class="v">${count(d)}</div><div class="l">${esc(d)}</div></div>`).join("")}</div>
+      <div class="toolbar"><input id="scrq" type="search" placeholder="Filter screens" aria-label="Filter screens"><select id="scrd" aria-label="Decision"><option value="">All decisions</option>${decisions.map(d => `<option>${d}</option>`).join("")}</select></div>
+      <div class="table-wrap"><table><thead><tr><th>Screen family</th><th>Versions</th><th>Module</th><th>Decision</th></tr></thead><tbody id="scrbody">
+      ${C.screens.map(s => `<tr data-d="${esc(s[3])}"><td class="mono">${esc(s[0])}</td><td>${s[1]}</td><td><span class="mono">${esc(s[2])}</span> ${esc(nameOf(s[2]))}</td><td><span class="prio" data-p="${esc(s[3])}">${esc(s[3])}</span></td></tr>`).join("")}</tbody></table></div>`;
+  }
+
+  function viewKnowledge() {
+    const usedBy = id => C.modules.filter(m => m.books.includes(id)).map(m => m.id).join(", ");
+    const refUse = id => C.modules.filter(m => (m.references || []).includes(id)).map(m => m.id).join(", ");
+    return `<p class="lead">Books and open-source projects behind each part of SyNECC. Titles and editions are listed from knowledge; check the edition before buying.</p>
+      <h2>Books</h2><div class="books">${C.books.map(b => `<div class="book"><h3>${esc(b.title)}</h3><div class="muted">${esc(b.authors)} · ${esc(b.publisher)}, ${esc(b.year)}</div><p style="margin:0">${esc(b.why)}</p><div class="note">Used by ${esc(usedBy(b.id))}</div></div>`).join("")}</div>
+      <h2>Open-source references</h2><div class="books">${C.references.map(r => `<div class="book"><h3><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.name)}</a></h3><p style="margin:0">${esc(r.why)}</p><div class="note">Used by ${esc(refUse(r.id))}</div></div>`).join("")}</div>`;
+  }
+
+  function viewHelp() {
+    const entries = [];
+    for (const m of C.modules) for (const s of m.submodules) entries.push({ key: s.name, mod: m.name, mid: m.id, id: s.id, text: s.help });
+    for (const g of C.glossary) entries.push({ key: g.term, mod: "Glossary", mid: "", id: "", text: g.def });
+    entries.sort((a, b) => a.key.localeCompare(b.key));
+    const letters = [...new Set(entries.map(e => e.key[0].toUpperCase()))];
+    return `<p class="lead">Indexed help: one entry per submodule plus the glossary. It is generated from the catalogue, so every module change updates it.</p>
+      <div class="help-grid"><div><div class="toolbar"><input id="helpq" type="search" placeholder="Search help" aria-label="Search help"></div><div class="label" style="margin-top:12px">Index</div><div class="az">${letters.map(l => `<a href="#help" data-letter="${esc(l)}">${esc(l)}</a>`).join("")}</div></div>
+      <div id="helplist">${entries.map(e => `<div class="help-entry" data-letter="${esc(e.key[0].toUpperCase())}" data-text="${esc((e.key + " " + e.mod + " " + e.text).toLowerCase())}"><h4>${esc(e.key)} <span class="muted mono">${esc(e.id || "")} ${esc(e.mod)}</span></h4><p>${esc(e.text)}</p>${e.mid ? `<div class="chips" style="margin-top:6px"><a class="chip link" href="#modules" data-open="${e.mid}">Open module ${esc(e.mid)}</a><a class="chip link" href="#guide" data-guide="${e.mid}">User guide</a><a class="chip link" href="#tree" data-treeopen="${e.mid}">Show in tree</a></div>` : ""}</div>`).join("")}</div></div>`;
+  }
+
+  function viewTree() {
+    const groups = [...new Set(C.modules.map(m => m.group))];
+    const leaf = (label, items) => items && items.length ? `<div class="leaf"><b>${esc(label)}:</b> ${esc(items.join("; "))}</div>` : "";
+    return `<p class="lead">Every module as a tree: group, module, submodule, then its functions, objects, Stitch screens and help. Use the filter to open the branches that match.</p>
+      <div class="toolbar"><input id="treeq" type="search" placeholder="Filter the tree" aria-label="Filter the tree"><button id="treex" class="chip link" type="button">Expand all</button></div>
+      <div class="tree">${groups.map(g => `<details open><summary><span class="dot" style="background:var(${GROUP_VAR[g]})"></span><b>${esc(g)}</b> <span class="muted">${C.modules.filter(m => m.group === g).length} modules</span></summary>
+        ${C.modules.filter(m => m.group === g).map(m => `<details id="tree-${m.id}" data-text="${esc((m.id + " " + m.name + " " + m.purpose + " " + m.submodules.map(s => s.name + " " + s.functions.join(" ") + " " + s.objects.join(" ")).join(" ")).toLowerCase())}"><summary><span class="mono">${esc(m.id)}</span> ${esc(m.name)} <span class="prio" data-p="${esc(m.priority)}">${esc(m.priority)}</span> <span class="muted">${pct(modPct(m))}</span> <a class="chip link" href="#modules" data-open="${m.id}">details</a></summary>
+          ${leaf("Purpose", [m.purpose])}${leaf("Depends on", (m.depends_on || []).map(d => d + " " + nameOf(d)))}
+          ${m.submodules.map(s => `<details><summary><span class="mono">${esc(s.id)}</span> ${esc(s.name)} <span class="stage" data-s="${stageIdx(s.stage)}">${esc(s.stage)}</span></summary>
+            ${leaf("Functions", s.functions)}${leaf("Objects", s.objects)}${leaf("Stitch screens", s.screens)}${leaf("Help", [s.help])}</details>`).join("")}
+        </details>`).join("")}</details>`).join("")}</div>`;
+  }
+
+  function guideArticle(m) {
+    const deps = (m.depends_on || []).map(d => `${d} ${nameOf(d)}`).join(", ") || "none";
+    return `<article id="guide-${m.id}"><div class="mod-id">${esc(m.id)} · ${esc(m.group)} · ${esc(m.phase)} · ${esc(m.priority)}</div><h2>${esc(m.name)}</h2><p>${esc(m.purpose)}</p>
+      <h3>What you can do</h3><ul class="plain">${m.submodules.map(s => `<li><b>${esc(s.name)}</b> <span class="stage" data-s="${stageIdx(s.stage)}">${esc(s.stage)}</span><br>${esc(s.help)}</li>`).join("")}</ul>
+      <h3>Where the data comes from</h3><ul class="plain">${(m.integrations || []).map(i => `<li><b>${esc(nameOf(i.target))}</b>: ${esc(i.how)}</li>`).join("") || "<li>Other SyNECC modules</li>"}</ul>
+      <h3>Before you start</h3><ul class="plain">${m.prerequisites.map(p => `<li>${esc(p)}</li>`).join("")}</ul>
+      <h3>Terms</h3><p>${esc(m.concepts.join(", "))}.</p><p class="note">Works with: ${esc(deps)}. This page is generated from the catalogue; the full guide grows as the module is built (docs/user-guide/${esc(m.id)}-*.md).</p></article>`;
+  }
+  let guideSel = null;
+  function viewGuide() {
+    const m = byId[guideSel] || C.modules[0];
+    return `<p class="lead">User guide per module. Each page is generated from the catalogue and extended by hand as the module is built, so it is always current.</p>
+      <div class="guide"><nav aria-label="Guide pages">${C.modules.map(x => `<a href="#guide" data-guide="${x.id}" aria-current="${x.id === m.id}">${esc(x.id)} ${esc(x.name)}</a>`).join("")}</nav>${guideArticle(m)}</div>`;
+  }
+
+  let slideIdx = 0;
+  function slides() {
+    const mods = C.modules, subs = mods.flatMap(m => m.submodules);
+    const overall = subs.reduce((a, s) => a + subPct(s), 0) / subs.length;
+    const list = [];
+    list.push(`<div class="mod-id">Systal Network Command Center</div><h2>SyNECC</h2><p class="big">One correlated view of DNS, DHCP, IPAM and network assets across every customer and platform, so architects can decide how to grow networks and sites. Version 1 reads and reports; it never writes to customer platforms.</p><p class="big">${mods.length} modules · ${subs.length} submodules · ${pct(overall)} built</p>`);
+    list.push(`<h2>Modules</h2><ul>${[...new Set(mods.map(m => m.group))].map(g => `<li><b>${esc(g)}:</b> ${esc(mods.filter(m => m.group === g).map(m => m.name).join(", "))}</li>`).join("")}</ul>`);
+    list.push(`<h2>Roadmap</h2><ul>${C.phases.map(p => `<li><b>${esc(p.id)} ${esc(p.name)}</b> (${esc(p.weeks)}${/^\d/.test(p.weeks) ? " weeks" : ""}): ${esc(p.goal)}</li>`).join("")}</ul>`);
+    for (const m of mods) list.push(`<div class="mod-id">${esc(m.id)} · ${esc(m.group)} · ${esc(m.phase)} · ${esc(m.priority)} · ${pct(modPct(m))} built</div><h2>${esc(m.name)}</h2><p class="big">${esc(m.purpose)}</p><ul>${m.submodules.map(s => `<li>${esc(s.name)} <span class="stage" data-s="${stageIdx(s.stage)}">${esc(s.stage)}</span></li>`).join("")}</ul>`);
+    return list;
+  }
+  function viewPresent() {
+    const list = slides();
+    slideIdx = Math.min(Math.max(0, slideIdx), list.length - 1);
+    const jump = `<select id="slidejump" aria-label="Go to slide">${list.map((_, i) => `<option value="${i}" ${i === slideIdx ? "selected" : ""}>${i < 3 ? ["Title", "Modules", "Roadmap"][i] : C.modules[i - 3].id + " " + C.modules[i - 3].name}</option>`).join("")}</select>`;
+    return `<p class="lead">Presentation generated from the catalogue: the system overview, the roadmap and one slide per module. Use the left and right arrow keys, or the buttons.</p>
+      <div class="deck"><div class="deck-nav"><button id="prevslide" type="button">Previous</button><button id="nextslide" type="button">Next</button>${jump}<span class="muted">${slideIdx + 1} / ${list.length}</span><button id="fullslide" type="button">Full screen</button></div>
+      <div class="slide" id="slide">${list[slideIdx]}</div></div>`;
+  }
+
+  // ---------- Graph ----------
+  let sim = null;
+  function drawGraph() {
+    const svg = d3.select("#graph"); if (svg.empty()) return;
+    if (sim) sim.stop();
+    svg.selectAll("*").remove();
+    const el = document.getElementById("graph");
+    const W = el.clientWidth || 800, H = el.clientHeight || 640;
+    const nodes = C.modules.map(m => ({ id: m.id, label: `${m.id} ${m.name}`, kind: "module", group: m.group }))
+      .concat(C.apps.map(a => ({ id: a.id, label: a.name, kind: "app", group: a.kind })));
+    const links = [];
+    for (const m of C.modules) {
+      for (const d of m.depends_on || []) links.push({ source: m.id, target: d, how: `${m.name} depends on ${nameOf(d)}` });
+      for (const i of m.integrations || []) if (nodes.some(n => n.id === i.target)) links.push({ source: m.id, target: i.target, how: i.how });
+    }
+    const deg = {}; links.forEach(l => { deg[l.source] = (deg[l.source] || 0) + 1; deg[l.target] = (deg[l.target] || 0) + 1; });
+    const color = n => n.kind === "app" ? css("--g-app") : css(GROUP_VAR[n.group] || "--g-app");
+    const g = svg.append("g");
+    const zoom = d3.zoom().scaleExtent([0.2, 3]).on("zoom", e => g.attr("transform", e.transform));
+    svg.call(zoom);
+    const fit = () => {
+      const b = g.node().getBBox(); if (!b.width) return;
+      const k = Math.min(2, 0.92 / Math.max(b.width / W, b.height / H));
+      svg.transition().duration(400).call(zoom.transform, d3.zoomIdentity.translate(W / 2 - k * (b.x + b.width / 2), H / 2 - k * (b.y + b.height / 2)).scale(k));
+    };
+    const link = g.append("g").selectAll("line").data(links).join("line").attr("class", "link").attr("stroke-width", 1);
+    const node = g.append("g").selectAll("g").data(nodes).join("g").attr("class", "node");
+    node.append("circle").attr("r", n => (n.kind === "module" ? 7 : 5) + Math.sqrt(deg[n.id] || 1) * 1.6).attr("fill", color);
+    node.append("text").attr("x", 12).attr("y", 4).attr("fill-opacity", n => n.kind === "app" ? 0.7 : 1).attr("font-weight", n => n.kind === "module" ? 600 : 400).text(n => n.label);
+    const neigh = id => new Set(links.flatMap(l => l.source.id === id ? [l.target.id] : l.target.id === id ? [l.source.id] : []).concat([id]));
+    node.on("mouseenter", (e, n) => { const s = neigh(n.id); node.classed("faded", d => !s.has(d.id)); link.classed("faded", l => l.source.id !== n.id && l.target.id !== n.id); })
+        .on("mouseleave", () => { node.classed("faded", false); link.classed("faded", false); })
+        .on("click", (e, n) => showInfo(n, links));
+    node.call(d3.drag().on("start", (e, d) => { if (!e.active) sim.alphaTarget(0.3).restart(); d.fx = d.x; d.fy = d.y; })
+      .on("drag", (e, d) => { d.fx = e.x; d.fy = e.y; }).on("end", (e, d) => { if (!e.active) sim.alphaTarget(0); d.fx = null; d.fy = null; }));
+    sim = d3.forceSimulation(nodes)
+      .force("link", d3.forceLink(links).id(d => d.id).distance(l => l.target.kind === "app" ? 90 : 120).strength(0.25))
+      .force("charge", d3.forceManyBody().strength(-420))
+      .force("x", d3.forceX(W / 2).strength(0.04))
+      .force("y", d3.forceY(H / 2).strength(0.06))
+      .force("collide", d3.forceCollide(n => n.kind === "module" ? 46 : 36))
+      .on("tick", paint);
+    function paint() {
+      link.attr("x1", d => d.source.x).attr("y1", d => d.source.y).attr("x2", d => d.target.x).attr("y2", d => d.target.y);
+      node.attr("transform", d => `translate(${d.x},${d.y})`);
+    }
+    sim.stop(); sim.tick(300); paint(); fit();
+  }
+  function showInfo(n, links) {
+    const out = links.filter(l => l.source.id === n.id), inn = links.filter(l => l.target.id === n.id);
+    const m = byId[n.id];
+    let h = `<div class="label">${n.kind === "module" ? "Module" : "Application"}</div><h3>${esc(n.label)}</h3>`;
+    if (m) h += `<p style="margin:0">${esc(m.purpose)}</p><a class="chip link" href="#modules" data-open="${m.id}">Open module</a>`;
+    if (out.length) h += `<div class="label">Connects to</div><ul class="plain">${out.map(l => `<li><b>${esc(nameOf(l.target.id))}</b>: ${esc(l.how)}</li>`).join("")}</ul>`;
+    if (inn.length) h += `<div class="label">Used by</div><ul class="plain">${inn.map(l => `<li><b>${esc(nameOf(l.source.id))}</b>: ${esc(l.how)}</li>`).join("")}</ul>`;
+    document.getElementById("info").innerHTML = h;
+  }
+
+  // ---------- Routing ----------
+  const VIEWS = { overview: viewOverview, modules: viewModules, tree: viewTree, map: viewMap, catalogue: viewCatalogue, screens: viewScreens, knowledge: viewKnowledge, help: viewHelp, guide: viewGuide, present: viewPresent };
+  let pendingTree = null;
+  let current = "overview", pendingOpen = null;
+  function render() {
+    const want = (location.hash || "#overview").slice(1);
+    current = VIEWS[want] ? want : "overview";
+    document.querySelectorAll("nav.tabs a").forEach(a => a.setAttribute("aria-current", a.getAttribute("href") === "#" + current ? "page" : "false"));
+    const app = document.getElementById("app");
+    app.innerHTML = `<section class="view">${VIEWS[current]()}</section>`;
+    wire();
+    if (current === "map") drawGraph();
+    if (current === "modules" && pendingOpen) { const d = document.getElementById("mod-" + pendingOpen); if (d) { d.open = true; d.scrollIntoView({ block: "start" }); } pendingOpen = null; }
+    if (current === "tree" && pendingTree) { const d = document.getElementById("tree-" + pendingTree); if (d) { d.open = true; d.scrollIntoView({ block: "center" }); } pendingTree = null; }
+  }
+  document.addEventListener("keydown", e => {
+    if (current !== "present" || e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+    if (e.key === "ArrowRight" || e.key === "PageDown") { slideIdx++; render(); }
+    if (e.key === "ArrowLeft" || e.key === "PageUp") { slideIdx--; render(); }
+  });
+  function filterRows(input, rows, textOf, extra) {
+    const q = input.value.trim().toLowerCase();
+    let n = 0;
+    rows.forEach(r => { const ok = (!q || textOf(r).includes(q)) && (!extra || extra(r)); r.hidden = !ok; if (ok) n++; });
+    return n;
+  }
+  function wire() {
+    document.querySelectorAll("[data-open]").forEach(a => a.addEventListener("click", e => {
+      pendingOpen = a.getAttribute("data-open");
+      if (current === "modules") { e.preventDefault(); const d = document.getElementById("mod-" + pendingOpen); if (d) { d.open = true; d.scrollIntoView({ block: "start" }); } pendingOpen = null; }
+    }));
+    document.querySelectorAll("[data-guide]").forEach(a => a.addEventListener("click", e => {
+      guideSel = a.getAttribute("data-guide");
+      if (current === "guide") { e.preventDefault(); render(); window.scrollTo(0, 0); }
+    }));
+    document.querySelectorAll("[data-treeopen]").forEach(a => a.addEventListener("click", () => { pendingTree = a.getAttribute("data-treeopen"); }));
+    const tq = document.getElementById("treeq");
+    if (tq) {
+      const mods = [...document.querySelectorAll(".tree details[id^='tree-']")];
+      tq.addEventListener("input", () => { const q = tq.value.trim().toLowerCase(); mods.forEach(d => { const ok = !q || d.dataset.text.includes(q); d.hidden = !ok; d.open = !!q && ok; }); });
+      const tx = document.getElementById("treex");
+      tx.addEventListener("click", () => { const all = [...document.querySelectorAll(".tree details")]; const open = !all.every(d => d.open); all.forEach(d => d.open = open); tx.textContent = open ? "Collapse all" : "Expand all"; });
+    }
+    const ps = document.getElementById("prevslide");
+    if (ps) {
+      ps.addEventListener("click", () => { slideIdx--; render(); });
+      document.getElementById("nextslide").addEventListener("click", () => { slideIdx++; render(); });
+      document.getElementById("slidejump").addEventListener("change", e => { slideIdx = +e.target.value; render(); });
+      document.getElementById("fullslide").addEventListener("click", () => { const s = document.getElementById("slide"); try { (s.requestFullscreen ? s.requestFullscreen() : Promise.reject()).catch(() => {}); } catch (err) {} });
+    }
+    const mq = document.getElementById("modq");
+    if (mq) {
+      const g = document.getElementById("modg"), p = document.getElementById("modp");
+      const run = () => filterRows(mq, [...document.querySelectorAll("details.mod")], r => r.textContent.toLowerCase(), r => (!g.value || r.dataset.group === g.value) && (!p.value || r.dataset.prio === p.value));
+      [mq, g, p].forEach(x => x.addEventListener("input", run));
+      const x = document.getElementById("modx");
+      x.addEventListener("click", () => { const all = [...document.querySelectorAll("details.mod")]; const open = !all.every(d => d.open); all.forEach(d => d.open = open); x.textContent = open ? "Collapse all" : "Expand all"; });
+    }
+    const cq = document.getElementById("catq");
+    if (cq) { const rows = [...document.querySelectorAll("#catbody tr")]; const n = document.getElementById("catn"); const run = () => { n.textContent = filterRows(cq, rows, r => r.textContent.toLowerCase()) + " of " + rows.length + " submodules"; }; cq.addEventListener("input", run); run(); }
+    const sq = document.getElementById("scrq");
+    if (sq) { const d = document.getElementById("scrd"); const rows = [...document.querySelectorAll("#scrbody tr")]; const run = () => filterRows(sq, rows, r => r.textContent.toLowerCase(), r => !d.value || r.dataset.d === d.value); sq.addEventListener("input", run); d.addEventListener("input", run); }
+    const hq = document.getElementById("helpq");
+    if (hq) {
+      const rows = [...document.querySelectorAll(".help-entry")];
+      hq.addEventListener("input", () => filterRows(hq, rows, r => r.dataset.text));
+      document.querySelectorAll("[data-letter]").forEach(a => { if (a.tagName === "A") a.addEventListener("click", e => { e.preventDefault(); hq.value = ""; rows.forEach(r => r.hidden = r.dataset.letter !== a.dataset.letter); }); });
+    }
+  }
+  window.addEventListener("hashchange", render);
+
+  function start(data) {
+    C = data;
+    C.modules.forEach(m => byId[m.id] = m);
+    render();
+  }
+  if (window.SYNECC_CATALOG) start(window.SYNECC_CATALOG);
+  else fetch("catalog.json").then(r => r.json()).then(start).catch(() => { document.getElementById("app").innerHTML = '<p>The catalogue could not be loaded. Run <span class="mono">python docs/catalog/build_catalog.py</span> to generate it.</p>'; });
+})();
+</script>

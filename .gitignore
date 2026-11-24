@@ -1,0 +1,24 @@
+# OS metadata
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Environment and secrets
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+*.crt
+
+# Build and dependencies
+node_modules/
+dist/
+coverage/
+*.db
+__pycache__/
+
+# Customer data never enters the repository
+data/customer-exports/
+*.xlsx
+*.pbix
