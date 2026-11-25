@@ -1,0 +1,2 @@
+"ServerName"	"ScopeId"	"ScopeName"	"IPAddress"	"ClientId"	"Name"	"Type"	"Description"
+"dhcp01.example.net"	"10.20.24.0"	"Example scope"	"10.20.24.95"	"84-25-3f-95-ee-6e"	"Reception"	"Both"	"Reception PC"

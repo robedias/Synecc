@@ -8,7 +8,7 @@ Immutable record of logins, governance changes, imports and every data change de
 ## What you can do
 
 - **Change log** (Specified): Audit > Changes. Open an event to see exactly what changed.
-- **Access audit** (Specified): Audit > Access.
+- **Access audit** (Designed): Audit > Access.
 - **Domain audits and summary** (Not started): Later as saved filters of the one audit log.
 - **Syslog ingestion at scale** (Specified): Audit > Log sources. Point devices or relays at the SyNECC syslog collector; events appear per customer within seconds.
 - **Log analytics, patterns and regex filters** (Specified): Audit > Log analytics. Write a regular expression or pick a detected pattern; save it as a filter or a report.

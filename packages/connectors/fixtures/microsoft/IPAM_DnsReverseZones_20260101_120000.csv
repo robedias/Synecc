@@ -1,0 +1,2 @@
+"ZoneName"	"ZoneType"	"ServerName"	"NetworkId"	"DynamicUpdate"	"ZoneFile"	"IsReverseLookupZone"	"IsSigned"	"CustomProperties"
+"20.10.in-addr.arpa"	"IPv4Reverse"	""	""	""	""	""	"False"	""

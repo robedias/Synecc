@@ -13,7 +13,7 @@ Every IPv4 and IPv6 block, subnet and address per customer, with hierarchy, util
 - **Overlaps and conflicts** (Specified): IPAM > Conflicts lists overlaps and duplicate assignments, worst first.
 - **Reclamation** (Not started): Lists addresses with no sign of use for N days, as candidates to free.
 - **IPv6 and VLAN views** (Not started): IPv6 view groups prefixes by site and shows which subnets are dual-stack.
-- **Network-to-endpoint correlation** (Specified): Open a subnet and choose the Endpoints tab to see every address with its DNS names and CMDB item side by side. Mismatches are flagged in the Findings column.
+- **Network-to-endpoint correlation** (Built): Open a subnet and choose the Endpoints tab to see every address with its DNS names and CMDB item side by side. Mismatches are flagged in the Findings column.
 
 ## Where the data comes from
 

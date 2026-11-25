@@ -1,6 +1,6 @@
 # SyNECC module catalogue
 
-Generated from `synecc-catalog.json` (version 0.5.0-p1, updated 2026-11-24). Do not edit by hand.
+Generated from `synecc-catalog.json` (version 0.6.0-p1, updated 2026-11-24). Do not edit by hand.
 
 > Every change to a module updates this file (stage, functions, objects), the help entries and the user guide in the same pull request.
 
@@ -9,10 +9,10 @@ Generated from `synecc-catalog.json` (version 0.5.0-p1, updated 2026-11-24). Do 
 | ID | Module | Group | Phase | Priority | Progress |
 | --- | --- | --- | --- | --- | --- |
 | M01 | Platform shell and experience | Platform | P2 | MVP | 55% |
-| M02 | Identity and access | Platform | P1 | MVP | 28% |
-| M03 | Governance | Platform | P1 | MVP | 20% |
-| M04 | Data integration and connectors | Data | P1 | MVP | 20% |
-| M05 | IPAM | Core DDI | P2 | MVP | 14% |
+| M02 | Identity and access | Platform | P1 | MVP | 32% |
+| M03 | Governance | Platform | P1 | MVP | 45% |
+| M04 | Data integration and connectors | Data | P1 | MVP | 37% |
+| M05 | IPAM | Core DDI | P2 | MVP | 20% |
 | M06 | DHCP | Core DDI | P2 | MVP | 12% |
 | M07 | DNS | Core DDI | P2 | MVP | 12% |
 | M08 | Network discovery | Network | P4 | Later | 0% |
@@ -23,7 +23,7 @@ Generated from `synecc-catalog.json` (version 0.5.0-p1, updated 2026-11-24). Do 
 | M13 | Reports and compliance | Insight | P3 | MVP | 7% |
 | M14 | Alerts and notifications | Insight | P3 | MVP | 5% |
 | M15 | Security posture | Insight | P5 | Later | 5% |
-| M16 | Audit | Insight | P2 | MVP | 17% |
+| M16 | Audit | Insight | P2 | MVP | 20% |
 | M17 | Performance and service monitoring | Insight | P5 | Later | 5% |
 | M18 | Network tools | Network | P5 | Gated | 5% |
 | M19 | Administration and settings | Platform | P1 | MVP | 8% |
@@ -76,7 +76,7 @@ Platform-independent login for Systal staff and customer staff, with MFA, sessio
 
 | Submodule | Stage | Functions | Objects | Stitch screens |
 | --- | --- | --- | --- | --- |
-| M02.1 Login and MFA | Designed | Login page with SyNECC branding; MFA enrolment and enforcement by role; Lockout after 5 failed attempts; Password reset | Person, Credential (in Keycloak), Session | mfa_authentication_hub |
+| M02.1 Login and MFA | Built | Login page with SyNECC branding; MFA enrolment and enforcement by role; Lockout after 5 failed attempts; Password reset | Person, Credential (in Keycloak), Session | mfa_authentication_hub |
 | M02.2 Profile | Specified | Name, language, time zone; Palette preference; Active sessions and sign-out everywhere | Person, User preference | user_profile_settings |
 | M02.3 Platform hardening | Not started | Session timeout policy; IP allow-list for admin access; Password policy | Security policy | platform_hardening_cockpit |
 | M02.4 Keycloak security evaluation and hardening | Specified | Review Keycloak security advisories and CVE history before adoption; Hardening checklist (admin console not public, TLS only, brute-force detection, MFA required, short token lifetimes, audit events on); Patch policy: follow supported releases; Annual penetration test of the login flow | Security review, Hardening control | platform_hardening_cockpit |
@@ -101,9 +101,9 @@ Decides who sees what: customers, teams, people and access grants per customer a
 
 | Submodule | Stage | Functions | Objects | Stitch screens |
 | --- | --- | --- | --- | --- |
-| M03.1 Customers and onboarding | Specified | Create customer; Brands, regions and sites under a customer; Onboarding checklist (connectors, users, first import) | Customer, Brand, Region, Site | tenant_onboarding_hub, dashboard_9_multi_tenancy, dashboard_9_multi_tenancy_management |
-| M03.2 Teams and people | Specified | Create teams; Add Systal or customer people to teams; Customer admins manage their own people | Team, Person, Team membership | user_management_dashboard |
-| M03.3 Access matrix | Designed | Grant a team or person a role on a customer; Limit a grant to modules (DNS, DHCP, IPAM, Devices, Audit); Validity dates; Effective-access preview | Access grant, Role, Module scope | rbac_configuration |
+| M03.1 Customers and onboarding | Built | Create customer; Brands, regions and sites under a customer; Onboarding checklist (connectors, users, first import) | Customer, Brand, Region, Site | tenant_onboarding_hub, dashboard_9_multi_tenancy, dashboard_9_multi_tenancy_management |
+| M03.2 Teams and people | Built | Create teams; Add Systal or customer people to teams; Customer admins manage their own people | Team, Person, Team membership | user_management_dashboard |
+| M03.3 Access matrix | Built | Grant a team or person a role on a customer; Limit a grant to modules (DNS, DHCP, IPAM, Devices, Audit); Validity dates; Effective-access preview | Access grant, Role, Module scope | rbac_configuration |
 | M03.4 Access review | Not started | Periodic review of grants; Report of grants per customer; RBAC change history | Access review | rbac_change_audit |
 
 ## M04 Data integration and connectors
@@ -133,9 +133,9 @@ Brings data from every DDI and network platform into one normalized, versioned m
 
 | Submodule | Stage | Functions | Objects | Stitch screens |
 | --- | --- | --- | --- | --- |
-| M04.1 Connector framework | Specified | One plugin per vendor and method; Read-only contract; Schedules and retries; Run log with row-level errors | Connector, Platform instance, Import run, Import error | dashboard_10_integration_status, dashboard_6_integration_health |
-| M04.2 Infoblox importer | Specified | Parse CSV export (header-* rows); Network views and DNS views kept apart; Extensible attributes to tags | Network, Network container, Range, Fixed address, Host record, Zone, Record, Member |  |
-| M04.3 Microsoft importer | Specified | Parse the 16 IPAM export CSVs; Per-server scopes and zones; Exclusions and reservations | Subnet, Scope, Reservation, Exclusion, Zone, Record, Server |  |
+| M04.1 Connector framework | Built | One plugin per vendor and method; Read-only contract; Schedules and retries; Run log with row-level errors | Connector, Platform instance, Import run, Import error | dashboard_10_integration_status, dashboard_6_integration_health |
+| M04.2 Infoblox importer | Built | Parse CSV export (header-* rows); Network views and DNS views kept apart; Extensible attributes to tags | Network, Network container, Range, Fixed address, Host record, Zone, Record, Member |  |
+| M04.3 Microsoft importer | Built | Parse the 16 IPAM export CSVs; Per-server scopes and zones; Exclusions and reservations | Subnet, Scope, Reservation, Exclusion, Zone, Record, Server |  |
 | M04.4 Snapshots and change detection | Specified | Snapshot per import run; Diff between runs (added, changed, removed); Feeds audit and trends | Snapshot, Change | api_sync_audit |
 | M04.5 Credentials | Specified | Store connector credentials in the vault; Test connection; Rotation reminder | Credential reference | integration_credential_vault |
 | M04.6 CMDB connector (read-only) | Specified | Read configuration items (servers, endpoints, network devices) with IP, hostname, owner, location and status; Sources: ServiceNow CMDB REST API or a CSV export; more by plugin; Items join to subnets, IP addresses and DNS records on (customer, IP) for M05.7; Read-only in v1: never writes to the CMDB | CMDB configuration item, CMDB source | cmdb_ipam_global_sync_hub, cmdb_ipam_synchronization_hub |
@@ -170,7 +170,7 @@ Every IPv4 and IPv6 block, subnet and address per customer, with hierarchy, util
 | M05.4 Overlaps and conflicts | Specified | Overlapping subnets across views and platforms; Same IP on two MACs; Reservations outside scope | Conflict | ipam_security_conflict_monitor |
 | M05.5 Reclamation | Not started | Stale addresses (not seen, no lease, no DNS); Reclaim candidates report | Reclaim candidate | ip_lifecycle_reclamation |
 | M05.6 IPv6 and VLAN views | Not started | IPv6 prefix hierarchy; Dual-stack mapping; VLAN to subnet distribution | IPv6 prefix, VLAN | dashboard_14_ipv6_management, ipv6_global_transition, ipv4_ipv6_subnet_mapper, vlan_logical_distribution, asset_aware_subnet_intelligence |
-| M05.7 Network-to-endpoint correlation | Specified | Open a subnet and see every endpoint in it: IPAM addresses, DHCP leases and reservations, DNS records and CMDB items; Join on (customer, IP address): IP <-> DNS A/AAAA and PTR records <-> CMDB configuration item <-> device interface; Findings: A record with no matching PTR, PTR with no A record, A record pointing outside every known subnet, CMDB item with an IP in no subnet, IP in use but not in IPAM; Same view from any side: open a DNS record, an IP or a CMDB item and see its subnet, names and owner | Endpoint, Correlation link, Correlation finding, CMDB configuration item |  |
+| M05.7 Network-to-endpoint correlation | Built | Open a subnet and see every endpoint in it: IPAM addresses, DHCP leases and reservations, DNS records and CMDB items; Join on (customer, IP address): IP <-> DNS A/AAAA and PTR records <-> CMDB configuration item <-> device interface; Findings: A record with no matching PTR, PTR with no A record, A record pointing outside every known subnet, CMDB item with an IP in no subnet, IP in use but not in IPAM; Same view from any side: open a DNS record, an IP or a CMDB item and see its subnet, names and owner | Endpoint, Correlation link, Correlation finding, CMDB configuration item |  |
 
 ## M06 DHCP
 
@@ -436,7 +436,7 @@ Immutable record of logins, governance changes, imports and every data change de
 | Submodule | Stage | Functions | Objects | Stitch screens |
 | --- | --- | --- | --- | --- |
 | M16.1 Change log | Specified | Filter by customer, module, object, import run; Before/after diff | Audit event, Change | dashboard_6_audit_change_management, configuration_change_audit |
-| M16.2 Access audit | Specified | Logins, failures, MFA events; Who viewed which customer | Access event | user_access_audit, access_control_audit |
+| M16.2 Access audit | Designed | Logins, failures, MFA events; Who viewed which customer | Access event | user_access_audit, access_control_audit |
 | M16.3 Domain audits and summary | Not started | Saved filters for DNS, DHCP, IPAM, policy, infra; SIEM export | Saved filter | dns_record_audit, dhcp_scope_audit, ipam_allocation_audit, policy_changes_audit, system_infra_audit, global_audit_summary, dashboard_23_user_activity_dashboard, dashboard_8_user_activity, audit_policy_manager |
 | M16.4 Syslog ingestion at scale | Specified | Receive syslog (RFC 5424 / RFC 3164) over UDP, TCP and TLS; Target throughput of millions of rows per second with horizontal scaling; Store in a columnar log database partitioned by customer and day; Retention and down-sampling policies | Log source, Log event, Partition | global_audit_summary |
 | M16.5 Log analytics, patterns and regex filters | Specified | Regular-expression filters and saved searches; Automatic pattern (template) mining to group millions of lines; Drop or mask rows by rule before storage; Scheduled log reports | Filter, Pattern, Log report | policy_changes_audit |

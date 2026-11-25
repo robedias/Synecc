@@ -100,6 +100,12 @@ importers:
 
   apps/worker: {}
 
+  packages/connectors:
+    dependencies:
+      '@synecc/ddi-model':
+        specifier: workspace:*
+        version: link:../ddi-model
+
   packages/db:
     dependencies:
       pg:

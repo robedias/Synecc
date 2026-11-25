@@ -1,0 +1,35 @@
+header-networkview,name*,_new_name,comment,mgm_private
+networkview,default,,,False
+header-networkcontainer,address*,netmask*,comment,network_view,EA-Country,EAInherited-Country
+networkcontainer,10.40.0.0,255.255.0.0,Example campus,default,GB,
+header-network,address*,netmask*,comment,network_view,vlans,EA-Country,EA-Site
+network,10.40.2.0,255.255.254.0,Users,default,,GB,London HQ
+network,10.40.6.0,255.255.255.192,Servers,default,,GB,London HQ
+network,10.40.9.7,255.255.255.0,Host bits set,default,,GB,London HQ
+network,10.40.300.0,255.255.255.0,Broken address,default,,GB,London HQ
+header-ipv6network,address*,cidr*,comment,network_view
+ipv6network,2001:db8:101::,48,Site A,default
+header-dhcprange,end_address*,_new_end_address,start_address*,_new_start_address,member,name,network_view
+dhcprange,10.40.3.250,,10.40.2.50,,ib-member-01.example.net,Users pool,default
+header-fixedaddress,ip_address*,_new_ip_address,comment,mac_address,name,network_view,EA-LastSeen
+fixedaddress,10.40.6.20,,Printer,00:0B:85:17:78:70,printer-3f,default,2023-01-10
+header-hostrecord,fqdn*,_new_fqdn,addresses,configure_for_dns,ipv6_addresses,view
+hostrecord,app01.corp.example,,10.40.6.10,True,,default
+header-hostaddress,address*,_new_address,parent*,configure_for_dhcp,mac_address,network_view
+hostaddress,10.40.6.10,,app01.corp.example,False,,default
+hostaddress,10.40.6.10,,app01.corp.example,False,,default
+header-arecord,address*,_new_address,fqdn*,_new_fqdn,comment,ttl,view
+arecord,10.40.6.11,,web.corp.example,,,3600,default
+header-ptrrecord,dname*,_new_dname,address,_new_address,comment,fqdn,ttl,view
+ptrrecord,app01.corp.example,,10.40.6.10,,,,,default
+header-cnamerecord,fqdn*,_new_fqdn,canonical_name,comment,view
+cnamerecord,www.corp.example,,web.corp.example,,default
+header-mxrecord,fqdn*,_new_fqdn,mx*,_new_mx,priority*,_new_priority,view
+mxrecord,corp.example,,mail.corp.example,,10,,default
+header-authzone,fqdn*,zone_format*,comment,view
+authzone,corp.example,FORWARD,,default
+authzone,40.10.in-addr.arpa,IPV4,,default
+header-dhcpfingerprint,device_class*,name*,type*,comment,disabled,option_sequence,vendor_id
+dhcpfingerprint,Printers,Generic printer,CUSTOM,,False,"1,3,6,15",
+dhcpfingerprint,Phones,Generic phone,CUSTOM,,False,"1,3,6",
+"1,15,3,6,44/IPV4",broken continuation

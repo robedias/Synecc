@@ -2,7 +2,7 @@
   "meta": {
     "product": "SyNECC",
     "fullName": "Systal Network Command Center",
-    "version": "0.5.0-p1",
+    "version": "0.6.0-p1",
     "updated": "2026-11-24",
     "owner": "Roberto",
     "stages": [
@@ -272,7 +272,7 @@
         {
           "id": "M02.1",
           "name": "Login and MFA",
-          "stage": "Designed",
+          "stage": "Built",
           "functions": [
             "Login page with SyNECC branding",
             "MFA enrolment and enforcement by role",
@@ -412,7 +412,7 @@
         {
           "id": "M03.1",
           "name": "Customers and onboarding",
-          "stage": "Specified",
+          "stage": "Built",
           "functions": [
             "Create customer",
             "Brands, regions and sites under a customer",
@@ -434,7 +434,7 @@
         {
           "id": "M03.2",
           "name": "Teams and people",
-          "stage": "Specified",
+          "stage": "Built",
           "functions": [
             "Create teams",
             "Add Systal or customer people to teams",
@@ -453,7 +453,7 @@
         {
           "id": "M03.3",
           "name": "Access matrix",
-          "stage": "Designed",
+          "stage": "Built",
           "functions": [
             "Grant a team or person a role on a customer",
             "Limit a grant to modules (DNS, DHCP, IPAM, Devices, Audit)",
@@ -573,7 +573,7 @@
         {
           "id": "M04.1",
           "name": "Connector framework",
-          "stage": "Specified",
+          "stage": "Built",
           "functions": [
             "One plugin per vendor and method",
             "Read-only contract",
@@ -595,7 +595,7 @@
         {
           "id": "M04.2",
           "name": "Infoblox importer",
-          "stage": "Specified",
+          "stage": "Built",
           "functions": [
             "Parse CSV export (header-* rows)",
             "Network views and DNS views kept apart",
@@ -617,7 +617,7 @@
         {
           "id": "M04.3",
           "name": "Microsoft importer",
-          "stage": "Specified",
+          "stage": "Built",
           "functions": [
             "Parse the 16 IPAM export CSVs",
             "Per-server scopes and zones",
@@ -897,7 +897,7 @@
         {
           "id": "M05.7",
           "name": "Network-to-endpoint correlation",
-          "stage": "Specified",
+          "stage": "Built",
           "functions": [
             "Open a subnet and see every endpoint in it: IPAM addresses, DHCP leases and reservations, DNS records and CMDB items",
             "Join on (customer, IP address): IP <-> DNS A/AAAA and PTR records <-> CMDB configuration item <-> device interface",
@@ -2211,7 +2211,7 @@
         {
           "id": "M16.2",
           "name": "Access audit",
-          "stage": "Specified",
+          "stage": "Designed",
           "functions": [
             "Logins, failures, MFA events",
             "Who viewed which customer"

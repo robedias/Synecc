@@ -1,0 +1,3 @@
+"IpAddress"	"AddressState"	"AssignmentType"	"ManagedByService"	"ServiceInstance"	"DeviceType"	"DeviceName"	"MACAddress"	"LastKnownGoodScanTime"	"ExpiryTime"	"DnsResourceRecord"	"DhcpReservation"	"CustomProperties"
+"10.20.24.10"	"In-Use"	"Static"	"IPAM"	"Localhost"	"Host"	"SRV-EX01"	"00-11-22-33-44-55"	""	""	""	""	""
+"10.20.24.999"	"In-Use"	"Static"	"IPAM"	"Localhost"	"Host"	"BAD-ROW"	""	""	""	""	""	""

@@ -7,9 +7,9 @@ Brings data from every DDI and network platform into one normalized, versioned m
 
 ## What you can do
 
-- **Connector framework** (Specified): Admin > Connectors. Each connector shows its last run, rows read, rows rejected and why.
-- **Infoblox importer** (Specified): Upload an Infoblox CSV export in Admin > Imports, or schedule the WAPI connector.
-- **Microsoft importer** (Specified): Upload the Microsoft IPAM export folder (zip) in Admin > Imports.
+- **Connector framework** (Built): Admin > Connectors. Each connector shows its last run, rows read, rows rejected and why.
+- **Infoblox importer** (Built): Upload an Infoblox CSV export in Admin > Imports, or schedule the WAPI connector.
+- **Microsoft importer** (Built): Upload the Microsoft IPAM export folder (zip) in Admin > Imports.
 - **Snapshots and change detection** (Specified): Every import creates a snapshot. Audit > Changes lists what changed since the previous one.
 - **Credentials** (Specified): Credentials are stored in the vault; SyNECC shows only who set them and when.
 - **CMDB connector (read-only)** (Specified): Add a CMDB source in Administration > Connectors. Its items appear in the Endpoints tab of every subnet.

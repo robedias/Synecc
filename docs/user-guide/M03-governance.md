@@ -7,9 +7,9 @@ Decides who sees what: customers, teams, people and access grants per customer a
 
 ## What you can do
 
-- **Customers and onboarding** (Specified): Governance > Customers > New customer. The onboarding checklist shows what is still missing before data appears.
-- **Teams and people** (Specified): Governance > Teams. Add people to a team; the team's grants apply to every member.
-- **Access matrix** (Designed): Governance > Access matrix. Pick a team or person, a customer, a role and the modules. Use Preview to see exactly what that person will see.
+- **Customers and onboarding** (Built): Governance > Customers > New customer. The onboarding checklist shows what is still missing before data appears.
+- **Teams and people** (Built): Governance > Teams. Add people to a team; the team's grants apply to every member.
+- **Access matrix** (Built): Governance > Access matrix. Pick a team or person, a customer, a role and the modules. Use Preview to see exactly what that person will see.
 - **Access review** (Not started): Run an access review each quarter; owners confirm or remove each grant.
 
 ## Where the data comes from

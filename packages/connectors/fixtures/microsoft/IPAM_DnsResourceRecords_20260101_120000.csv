@@ -1,0 +1,5 @@
+"RecordName"	"RecordType"	"RecordData"	"TimeToLive"	"Timestamp"	"ZoneName"	"ServerName"
+"srv-ex01"	"A"	"10.20.24.10"	"01:00:00"	""	"corp.example.net"	"dns01.example.net"
+"srv-ex01"	"A"	"10.20.24.10"	"01:00:00"	""	"corp.example.net"	"dns02.example.net"
+"10.24"	"PTR"	"srv-ex01.corp.example.net."	"01:00:00"	""	"20.10.in-addr.arpa"	"dns01.example.net"
+"@"	"NS"	"dns01.example.net."	"00:15:00"	""	"corp.example.net"	"dns01.example.net"

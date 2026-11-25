@@ -1,0 +1,21 @@
+{
+  "name": "@synecc/connectors",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Read-only connectors and file importers (Infoblox CSV, Microsoft IPAM export) producing vendor-neutral snapshots",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "dependencies": {
+    "@synecc/ddi-model": "workspace:*"
+  }
+}

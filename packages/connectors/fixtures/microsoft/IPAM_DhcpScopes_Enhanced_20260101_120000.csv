@@ -1,0 +1,3 @@
+"ScopeId"	"Name"	"StartIPAddress"	"EndIPAddress"	"SubnetMask"	"State"	"ServerName"	"SuperscopeName"	"Description"	"LeaseDuration"	"ActivatePolicies"	"CustomProperties"	"ManagedByService"	"ServiceInstance"	"AddressFamily"
+"10.20.24.0"	"Subnet_10.20.24.0/23_Range_10.20.24.100-10.20.24.200_Example_Site"	"10.20.24.100"	"10.20.24.200"	"255.255.254.0"	"Active"	"dhcp01.example.net"	""	""	"1.00:00:00"	""	""	""	""	"IPv4"
+"10.20.24.0"	"Subnet_10.20.24.0/23_Range_10.20.24.100-10.20.24.200_Example_Site"	"10.20.24.100"	"10.20.24.200"	"255.255.254.0"	"Active"	"dhcp02.example.net"	""	""	"1.00:00:00"	""	""	""	""	"IPv4"

@@ -8,7 +8,8 @@ export default defineConfig({
     alias: {
       "@synecc/ddi-model": src("ddi-model"),
       "@synecc/ui": src("ui"),
-      "@synecc/db": src("db")
+      "@synecc/db": src("db"),
+      "@synecc/connectors": src("connectors")
     }
   },
   test: {

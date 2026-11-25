@@ -4,6 +4,7 @@
     { "path": "packages/ddi-model" },
     { "path": "packages/ui" },
     { "path": "packages/db" },
+    { "path": "packages/connectors" },
     { "path": "apps/api" },
     { "path": "apps/worker" }
   ]

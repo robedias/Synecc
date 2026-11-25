@@ -1,0 +1,2 @@
+"ZoneName"	"ZoneType"	"ServerName"	"DynamicUpdate"	"ZoneFile"	"IsReverseLookupZone"	"IsSigned"	"CustomProperties"
+"corp.example.net"	"Forward"	""	""	""	""	"False"	""
