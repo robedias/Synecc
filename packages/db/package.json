@@ -16,6 +16,10 @@
     "build": "tsc -b"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.2.15"
+    "@electric-sql/pglite": "^0.2.15",
+    "@types/pg": "^8.23.1"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
   }
 }

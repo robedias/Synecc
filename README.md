@@ -37,7 +37,8 @@ Full stack (Docker): copy `.env.example` to `.env`, fill the secrets, then
 
 ```powershell
 docker compose -f infra/docker-compose.yml --env-file .env up -d
-pnpm run dev:api
+pnpm run db:migrate   # applies packages/db/migrations to the Compose PostgreSQL
+pnpm run dev:api      # http://127.0.0.1:3000/health; /api/* requires a token from the synecc realm
 ```
 
 ## Documentation

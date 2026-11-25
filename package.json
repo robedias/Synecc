@@ -14,7 +14,8 @@
     "test": "vitest run",
     "build": "pnpm -r --if-present run build",
     "catalog": "python docs/catalog/build_catalog.py",
-    "dev:api": "pnpm --filter @synecc/api run dev",
+    "db:migrate": "tsx --env-file=.env packages/db/src/cli.ts",
+    "dev:api":"pnpm --filter @synecc/api run dev",
     "dev:web": "pnpm --filter @synecc/web run dev",
     "check": "pnpm run typecheck && pnpm run lint && pnpm run test && pnpm run build"
   },
