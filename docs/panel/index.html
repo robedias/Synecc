@@ -163,6 +163,31 @@ td.wide { min-width: 220px; }
 .book { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: grid; gap: 6px; align-content: start; }
 .book h3 { font-size: 15px; }
 .note { font-size: 12px; color: var(--muted); max-width: 90ch; }
+/* Stitch gallery and review */
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.shot { display: grid; grid-template-rows: 160px auto; text-align: left; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; cursor: pointer; color: var(--fg); font: inherit; }
+.shot:hover, .shot:focus-visible { border-color: var(--accent); }
+.shot img { width: 100%; height: 160px; object-fit: cover; object-position: top; display: block; background: var(--surface-2); }
+.noimg { display: grid; place-items: center; height: 160px; color: var(--muted); background: var(--surface-2); }
+.shot-meta { display: grid; gap: 4px; padding: 8px 10px 10px; font-size: 12px; }
+.shot-name { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rv { display: inline-block; font-size: 11px; border-radius: 999px; padding: 1px 8px; border: 1px solid currentColor; }
+.rv-approve { color: var(--good); } .rv-reject { color: var(--crit); } .rv-discuss { color: var(--warn); } .rv-none { color: var(--muted); }
+.lightbox { position: fixed; inset: 0; background: rgb(0 0 0 / 0.6); z-index: 50; display: grid; place-items: center; padding: 16px; }
+.lightbox[hidden] { display: none; }
+.lb-panel { width: min(1400px, 100%); max-height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.lb-head, .lb-foot { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.lb-foot { border-bottom: 0; border-top: 1px solid var(--line); }
+.lb-foot input { flex: 1; min-width: 200px; }
+.lb-body { overflow: auto; background: var(--surface-2); text-align: center; }
+.lb-body img { max-width: 100%; height: auto; display: block; margin: 0 auto; }
+.lb-strip { display: flex; gap: 6px; overflow-x: auto; padding: 8px 14px; border-top: 1px solid var(--line); }
+.lb-strip button { padding: 0; border: 2px solid transparent; border-radius: 6px; background: none; cursor: pointer; flex: 0 0 auto; }
+.lb-strip button.on { border-color: var(--accent); }
+.lb-strip img { height: 64px; width: auto; display: block; border-radius: 4px; }
+.rvbtn.rv-approve { border-color: var(--good); } .rvbtn.rv-reject { border-color: var(--crit); } .rvbtn.rv-discuss { border-color: var(--warn); }
+.grow { flex: 1; }
+.small { font-size: 12px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 
@@ -201,6 +226,7 @@ td.wide { min-width: 220px; }
 <script src="catalog.js"></script>
 <script src="layouts.js"></script>
 <script src="capacity.js"></script>
+<script src="stitch.js"></script>
 <script>
 (function () {
   const STAGES = ["Not started", "Specified", "Designed", "Built", "Tested", "Documented"];
@@ -352,15 +378,109 @@ td.wide { min-width: 220px; }
       </tbody></table></div>`;
   }
 
-  function viewScreens() {
-    const count = d => C.screens.filter(s => s[3] === d).length;
-    const decisions = ["MVP", "Later", "Gated", "v2", "Out", "Reference"];
-    return `<p class="lead">All ${C.screens.length} Stitch screen families (273 folders including versions), the module each belongs to and the decision for it.</p>
-      <div class="kpis">${decisions.map(d => `<div class="kpi"><div class="v">${count(d)}</div><div class="l">${esc(d)}</div></div>`).join("")}</div>
-      <div class="toolbar"><input id="scrq" type="search" placeholder="Filter screens" aria-label="Filter screens"><select id="scrd" aria-label="Decision"><option value="">All decisions</option>${decisions.map(d => `<option>${d}</option>`).join("")}</select></div>
-      <div class="table-wrap"><table><thead><tr><th>Screen family</th><th>Versions</th><th>Module</th><th>Decision</th></tr></thead><tbody id="scrbody">
-      ${C.screens.map(s => `<tr data-d="${esc(s[3])}"><td class="mono">${esc(s[0])}</td><td>${s[1]}</td><td><span class="mono">${esc(s[2])}</span> ${esc(nameOf(s[2]))}</td><td><span class="prio" data-p="${esc(s[3])}">${esc(s[3])}</span></td></tr>`).join("")}</tbody></table></div>`;
+  // ---------- Stitch screens: gallery with previews and a review decision per family ----------
+  const SHOTS = window.SYNECC_STITCH || [];
+  const shotsOf = fam => SHOTS.filter(s => s.family === fam);
+  const reviewId = fam => fam.replace(/[^A-Za-z0-9_-]/g, "_").slice(0, 120);
+  const REVIEW = { approve: "Approved", reject: "Rejected", discuss: "Discuss" };
+  let reviews = {};          // family id -> {decision, note, at}
+  let reviewDb = null;       // db namespace when this view may save reviews
+  let reviewMsg = "Loading review state…";
+
+  function reviewBadge(fam) {
+    const r = reviews[reviewId(fam)];
+    return r && REVIEW[r.decision] ? `<span class="rv rv-${esc(r.decision)}">${esc(REVIEW[r.decision])}</span>` : `<span class="rv rv-none">Not reviewed</span>`;
   }
+
+  function viewScreens() {
+    const decisions = ["MVP", "Later", "Gated", "v2", "Out", "Reference"];
+    const reviewed = C.screens.filter(s => reviews[reviewId(s[0])]).length;
+    const nApproved = C.screens.filter(s => (reviews[reviewId(s[0])] || {}).decision === "approve").length;
+    const nRejected = C.screens.filter(s => (reviews[reviewId(s[0])] || {}).decision === "reject").length;
+    return `<p class="lead">All ${C.screens.length} Stitch screen families (${SHOTS.length} designs including versions). Click a card to see every version full size, then <b>Approve</b>, <b>Reject</b> or mark <b>Discuss</b>. Approved screens are the ones built into SyNECC; the plan decision (MVP, Later…) is the proposal.</p>
+      <div class="kpis">
+        <div class="kpi"><div class="v">${C.screens.length}</div><div class="l">Families</div></div>
+        <div class="kpi"><div class="v">${reviewed}</div><div class="l">Reviewed</div></div>
+        <div class="kpi"><div class="v">${nApproved}</div><div class="l">Approved</div></div>
+        <div class="kpi"><div class="v">${nRejected}</div><div class="l">Rejected</div></div>
+      </div>
+      <p class="muted" id="rvmsg">${esc(reviewMsg)}</p>
+      <div class="toolbar"><input id="scrq" type="search" placeholder="Filter screens or modules" aria-label="Filter screens">
+        <select id="scrd" aria-label="Plan decision"><option value="">All plan decisions</option>${decisions.map(d => `<option>${d}</option>`).join("")}</select>
+        <select id="scrr" aria-label="Review"><option value="">Any review state</option><option value="none">Not reviewed</option>${Object.entries(REVIEW).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></div>
+      <div class="gallery" id="scrbody">
+      ${C.screens.map(s => { const shots = shotsOf(s[0]); const first = shots[0];
+        return `<button type="button" class="shot" data-fam="${esc(s[0])}" data-d="${esc(s[3])}" data-r="${esc((reviews[reviewId(s[0])] || {}).decision || "none")}">
+          ${first ? `<img loading="lazy" src="${esc(first.file)}" alt="${esc(s[0])}">` : '<div class="noimg">No preview</div>'}
+          <span class="shot-meta"><span class="mono shot-name">${esc(s[0])}</span>
+          <span><span class="prio" data-p="${esc(s[3])}">${esc(s[3])}</span> <span class="mono muted">${esc(s[2])}</span> ${shots.length > 1 ? `<span class="muted">${shots.length} versions</span>` : ""}</span>
+          <span class="rvslot">${reviewBadge(s[0])}</span></span></button>`; }).join("")}
+      </div>
+      <div class="lightbox" id="lightbox" hidden></div>`;
+  }
+
+  function openShot(fam, idx) {
+    const s = C.screens.find(x => x[0] === fam); if (!s) return;
+    const shots = shotsOf(fam); const i = Math.max(0, Math.min(idx, shots.length - 1)); const shot = shots[i];
+    const r = reviews[reviewId(fam)] || {};
+    const all = C.screens.map(x => x[0]); const pos = all.indexOf(fam);
+    const lb = document.getElementById("lightbox"); if (!lb) return;
+    lb.hidden = false;
+    lb.innerHTML = `<div class="lb-panel" role="dialog" aria-modal="true" aria-label="${esc(fam)}">
+      <header class="lb-head"><div><div class="mono">${esc(fam)}</div><div class="muted small">Module <span class="mono">${esc(s[2])}</span> ${esc(nameOf(s[2]))} · plan decision <span class="prio" data-p="${esc(s[3])}">${esc(s[3])}</span>${shot ? ` · version ${i + 1} of ${shots.length}: <span class="mono">${esc(shot.folder)}</span>` : ""}</div></div>
+        <span class="grow"></span>
+        <button type="button" class="chip" data-nav="${pos - 1}" ${pos <= 0 ? "disabled" : ""}>&larr; Previous screen</button>
+        <button type="button" class="chip" data-nav="${pos + 1}" ${pos >= all.length - 1 ? "disabled" : ""}>Next screen &rarr;</button>
+        <button type="button" class="chip" data-close>Close (Esc)</button></header>
+      <div class="lb-body">${shot ? `<img src="${esc(shot.file)}" alt="${esc(shot.folder)}">` : '<p class="muted">No preview in the Stitch export.</p>'}</div>
+      ${shots.length > 1 ? `<div class="lb-strip">${shots.map((x, k) => `<button type="button" class="${k === i ? "on" : ""}" data-ver="${k}"><img loading="lazy" src="${esc(x.file)}" alt="version ${k + 1}"></button>`).join("")}</div>` : ""}
+      <footer class="lb-foot">
+        <span>Your review: ${reviewBadge(fam)}</span>
+        <input id="rvnote" type="text" maxlength="300" placeholder="Note (optional), for example: use for M05 subnet detail" value="${esc(r.note || "")}">
+        ${Object.entries(REVIEW).map(([k, v]) => `<button type="button" class="chip rvbtn rv-${k}" data-review="${k}" ${reviewDb ? "" : "disabled"}>${v}</button>`).join("")}
+        ${reviewDb ? "" : '<span class="muted small">Open the published panel signed in as an editor to record decisions.</span>'}
+      </footer></div>`;
+    lb.onclick = async e => {
+      const t = e.target.closest("button");
+      if (e.target === lb || (t && t.hasAttribute("data-close"))) { lb.hidden = true; lb.innerHTML = ""; return; }
+      if (!t) return;
+      if (t.dataset.nav) { const n = all[Number(t.dataset.nav)]; if (n) openShot(n, 0); return; }
+      if (t.dataset.ver) { openShot(fam, Number(t.dataset.ver)); return; }
+      if (t.dataset.review && reviewDb) {
+        t.disabled = true;
+        try {
+          await reviewDb.collection("reviews").doc(reviewId(fam)).set({ family: fam, decision: t.dataset.review, note: (document.getElementById("rvnote").value || "").slice(0, 300), at: new Date().toISOString() });
+          const next = all[pos + 1];
+          if (next) openShot(next, 0); else { lb.hidden = true; lb.innerHTML = ""; }
+        } catch (err) { t.disabled = false; const m = document.getElementById("rvmsg"); if (m) m.textContent = "Could not save the review: " + (err && err.message ? err.message : "unknown error"); }
+      }
+    };
+  }
+
+  function refreshReviewBadges() {
+    document.querySelectorAll("#scrbody .shot").forEach(card => {
+      const fam = card.dataset.fam; card.dataset.r = (reviews[reviewId(fam)] || {}).decision || "none";
+      const slot = card.querySelector(".rvslot"); if (slot) slot.innerHTML = reviewBadge(fam);
+    });
+    const m = document.getElementById("rvmsg"); if (m) m.textContent = reviewMsg;
+  }
+
+  // Review state lives in the artifact's shared database (capability "db"), so decisions persist and Claude can read them.
+  (async () => {
+    try {
+      const db = window.claude && window.claude.use ? await window.claude.use("db") : null;
+      if (!db) { reviewMsg = "Reviews can be recorded in the published panel (claude.ai). Here you can browse the previews."; refreshReviewBadges(); return; }
+      const timer = setTimeout(() => { reviewMsg = "Review state is taking long to load."; refreshReviewBadges(); }, 10000);
+      db.collection("reviews").onSnapshot(snap => {
+        clearTimeout(timer);
+        reviews = {}; snap.docs.forEach(d => { if (d.exists) reviews[d.id] = d.data(); });
+        reviewDb = db;
+        reviewMsg = `${Object.keys(reviews).length} review decision(s) saved. Decisions are shared with everyone who can open this panel.`;
+        if (current === "screens" && !document.getElementById("lightbox")?.hidden) refreshReviewBadges();
+        else if (current === "screens") render(); else refreshReviewBadges();
+      }, () => { clearTimeout(timer); reviewMsg = "Reviews are read-only for you (no permission to save)."; refreshReviewBadges(); });
+    } catch { reviewMsg = "Reviews unavailable in this view."; refreshReviewBadges(); }
+  })();
 
   function viewKnowledge() {
     const usedBy = id => C.modules.filter(m => m.books.includes(id)).map(m => m.id).join(", ");
@@ -555,7 +675,14 @@ td.wide { min-width: 220px; }
     const cq = document.getElementById("catq");
     if (cq) { const rows = [...document.querySelectorAll("#catbody tr")]; const n = document.getElementById("catn"); const run = () => { n.textContent = filterRows(cq, rows, r => r.textContent.toLowerCase()) + " of " + rows.length + " submodules"; }; cq.addEventListener("input", run); run(); }
     const sq = document.getElementById("scrq");
-    if (sq) { const d = document.getElementById("scrd"); const rows = [...document.querySelectorAll("#scrbody tr")]; const run = () => filterRows(sq, rows, r => r.textContent.toLowerCase(), r => !d.value || r.dataset.d === d.value); sq.addEventListener("input", run); d.addEventListener("input", run); }
+    if (sq) {
+      const d = document.getElementById("scrd"), rv = document.getElementById("scrr");
+      const cards = [...document.querySelectorAll("#scrbody .shot")];
+      const run = () => { const q = sq.value.trim().toLowerCase(); cards.forEach(c => { const ok = (!q || c.textContent.toLowerCase().includes(q) || nameOf(c.querySelector(".mono.muted")?.textContent || "").toLowerCase().includes(q)) && (!d.value || c.dataset.d === d.value) && (!rv.value || c.dataset.r === rv.value); c.style.display = ok ? "" : "none"; }); };
+      sq.addEventListener("input", run); d.addEventListener("input", run); rv.addEventListener("input", run);
+      cards.forEach(c => c.addEventListener("click", () => openShot(c.dataset.fam, 0)));
+      document.addEventListener("keydown", e => { const lb = document.getElementById("lightbox"); if (e.key === "Escape" && lb && !lb.hidden) { lb.hidden = true; lb.innerHTML = ""; } });
+    }
     const hq = document.getElementById("helpq");
     if (hq) {
       const rows = [...document.querySelectorAll(".help-entry")];
