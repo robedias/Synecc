@@ -194,7 +194,7 @@ h1 { font-size: 22px; } h2 { font-size: 17px; }
 .cmd-hint { margin-left: auto; font-size: 12px; }
 
 /* ---------- Toasts ---------- */
-.toasts { position: fixed; right: 16px; top: 64px; display: grid; gap: 8px; z-index: 70; }
+.toasts { position: fixed; left: 16px; bottom: 16px; display: grid; gap: 8px; z-index: 70; }
 .toast { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--good); border-radius: 8px; padding: 10px 14px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.35); max-width: 360px; }
 .toast.warn { border-left-color: var(--warn); } .toast.crit { border-left-color: var(--crit); } .toast.info { border-left-color: var(--accent); }
 
@@ -231,3 +231,10 @@ h1 { font-size: 22px; } h2 { font-size: 17px; }
   .app-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); width: calc(100vw - 32px); }
   .brand { display: none; }
 }
+
+/* ---------- Sign-in ---------- */
+.signin { min-height: 100vh; display: grid; place-items: center; padding: 16px; background: var(--bg); }
+.signin-card { width: min(380px, 100%); display: grid; gap: 12px; justify-items: start; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 28px; }
+.signin-card .brand { font-size: 28px; }
+.error-note { border-left: 3px solid var(--crit); margin: 0 0 12px; }
+

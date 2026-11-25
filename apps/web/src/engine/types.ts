@@ -22,6 +22,8 @@ export interface FieldDef {
   /** Unit appended in the grid, for example "%". */
   unit?: string;
   help?: string;
+  /** Shown in the form but never edited or sent (for example a computed count). */
+  readOnly?: boolean;
 }
 
 /** Every record has an opaque string id (never a sequential number in routes, AGENTS.md pillar 3). */
@@ -34,6 +36,8 @@ export interface EntityDef {
   fields: readonly FieldDef[];
   /** Platform data is read-only in v1: no add, edit or delete, whatever the user's role. */
   readOnly?: boolean;
+  /** Why the records are read-only, shown in the drawer. */
+  readOnlyReason?: string;
   /** Field used by the "Change status" bulk action. */
   statusField?: string;
   titleOf(row: Row): string;

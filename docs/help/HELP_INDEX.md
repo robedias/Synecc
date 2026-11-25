@@ -29,7 +29,7 @@ Generated from `docs/catalog/synecc-catalog.json`. Do not edit by hand.
 - **Change set** (Glossary): Vendor-neutral list of changes produced by a plan; applied by write-back in version 2.
 - **Channels** (M14.3 Alerts and notifications): Admin > Notifications.
 - **CIDR** (Glossary): Classless addressing: a block written as address/prefix, for example 10.20.0.0/16.
-- **CMDB and external sync** (M04.6 Data integration and connectors): Shows which devices and IPs exist in the CMDB but not in SyNECC, and the reverse.
+- **CMDB connector (read-only)** (M04.6 Data integration and connectors): Add a CMDB source in Administration > Connectors. Its items appear in the Endpoints tab of every subnet.
 - **Collector** (Glossary): Small SyNECC agent inside a customer network that runs discovery and probes.
 - **Compliance reports** (M13.3 Reports and compliance): Later.
 - **Connector framework** (M04.1 Data integration and connectors): Admin > Connectors. Each connector shows its last run, rows read, rows rejected and why.
@@ -103,6 +103,7 @@ Generated from `docs/catalog/synecc-catalog.json`. Do not edit by hand.
 
 - **Network explorer** (M10.2 Topology and network explorer): Explore the network as a tree or a map; pick two addresses to see the likely path.
 - **Network view** (Glossary): Infoblox space where the same addresses may exist again without conflict.
+- **Network-to-endpoint correlation** (M05.7 IPAM): Open a subnet and choose the Endpoints tab to see every address with its DNS names and CMDB item side by side. Mismatches are flagged in the Findings column.
 - **Not applicable to SyNECC** (M19.4 Administration and settings): Kept only as design reference.
 
 ## O

@@ -1,6 +1,6 @@
 # SyNECC module catalogue
 
-Generated from `synecc-catalog.json` (version 0.4.0-shell, updated 2026-11-24). Do not edit by hand.
+Generated from `synecc-catalog.json` (version 0.5.0-p1, updated 2026-11-24). Do not edit by hand.
 
 > Every change to a module updates this file (stage, functions, objects), the help entries and the user guide in the same pull request.
 
@@ -11,8 +11,8 @@ Generated from `synecc-catalog.json` (version 0.4.0-shell, updated 2026-11-24). 
 | M01 | Platform shell and experience | Platform | P2 | MVP | 55% |
 | M02 | Identity and access | Platform | P1 | MVP | 28% |
 | M03 | Governance | Platform | P1 | MVP | 20% |
-| M04 | Data integration and connectors | Data | P1 | MVP | 17% |
-| M05 | IPAM | Core DDI | P2 | MVP | 13% |
+| M04 | Data integration and connectors | Data | P1 | MVP | 20% |
+| M05 | IPAM | Core DDI | P2 | MVP | 14% |
 | M06 | DHCP | Core DDI | P2 | MVP | 12% |
 | M07 | DNS | Core DDI | P2 | MVP | 12% |
 | M08 | Network discovery | Network | P4 | Later | 0% |
@@ -138,7 +138,7 @@ Brings data from every DDI and network platform into one normalized, versioned m
 | M04.3 Microsoft importer | Specified | Parse the 16 IPAM export CSVs; Per-server scopes and zones; Exclusions and reservations | Subnet, Scope, Reservation, Exclusion, Zone, Record, Server |  |
 | M04.4 Snapshots and change detection | Specified | Snapshot per import run; Diff between runs (added, changed, removed); Feeds audit and trends | Snapshot, Change | api_sync_audit |
 | M04.5 Credentials | Specified | Store connector credentials in the vault; Test connection; Rotation reminder | Credential reference | integration_credential_vault |
-| M04.6 CMDB and external sync | Not started | Read CIs from ServiceNow; Parity report SyNECC vs CMDB | CI reference | cmdb_ipam_global_sync_hub, cmdb_ipam_synchronization_hub |
+| M04.6 CMDB connector (read-only) | Specified | Read configuration items (servers, endpoints, network devices) with IP, hostname, owner, location and status; Sources: ServiceNow CMDB REST API or a CSV export; more by plugin; Items join to subnets, IP addresses and DNS records on (customer, IP) for M05.7; Read-only in v1: never writes to the CMDB | CMDB configuration item, CMDB source | cmdb_ipam_global_sync_hub, cmdb_ipam_synchronization_hub |
 | M04.7 Infoblox Universal DDI (CSP) connector | Specified | Read IPAM, DNS and DHCP objects from the Infoblox Cloud Services Portal using the Universal DDI REST API; API key per customer from the vault, read-only role; Paging and incremental sync; Same normalized model as NIOS | Platform instance (UDDI), IP space, Address block, Subnet, Range, Fixed address, Auth zone, Record | dashboard_10_integration_status |
 
 ## M05 IPAM
@@ -148,7 +148,7 @@ Every IPv4 and IPv6 block, subnet and address per customer, with hierarchy, util
 - **Group / phase / priority:** Core DDI / P2 / MVP
 - **Depends on:** M04 Data integration and connectors
 - **Personas:** DDI Architect, Network Architect
-- **Concepts:** CIDR and VLSM, Supernet and subnet hierarchy, Address utilization, Overlap and conflict detection, RFC 1918 private space, IPv6 /48-/64 planning
+- **Concepts:** Address utilization, CIDR and VLSM, Correlation by IP address, Forward/reverse DNS consistency, IPv6 /48-/64 planning, Overlap and conflict detection, RFC 1918 private space, Supernet and subnet hierarchy
 - **Network knowledge and standards:** RFC 4632 CIDR, RFC 1918, RFC 6890 special-purpose addresses, RFC 4291 IPv6 addressing, RFC 6177 IPv6 end-site assignment
 - **Books:** IP Address Management: Principles and Practice; IP Address Management (2nd edition); IPv6 Address Planning; IPv6 Essentials (3rd edition); TCP/IP Illustrated, Volume 1 (2nd edition)
 - **Prerequisites:** Importers (M04.2, M04.3); cidr/inet utilities package
@@ -159,6 +159,8 @@ Every IPv4 and IPv6 block, subnet and address per customer, with hierarchy, util
 - DNS: PTR and A records link names to addresses.
 - Network asset inventory: Addresses link to devices by MAC and hostname.
 - Network planning and architecture: Free space feeds the planner.
+- DNS: Each IP is joined to its A/AAAA and PTR records; mismatches become findings.
+- Data integration and connectors: CMDB items arrive through the CMDB connector (M04.6) and join on IP address.
 
 | Submodule | Stage | Functions | Objects | Stitch screens |
 | --- | --- | --- | --- | --- |
@@ -168,6 +170,7 @@ Every IPv4 and IPv6 block, subnet and address per customer, with hierarchy, util
 | M05.4 Overlaps and conflicts | Specified | Overlapping subnets across views and platforms; Same IP on two MACs; Reservations outside scope | Conflict | ipam_security_conflict_monitor |
 | M05.5 Reclamation | Not started | Stale addresses (not seen, no lease, no DNS); Reclaim candidates report | Reclaim candidate | ip_lifecycle_reclamation |
 | M05.6 IPv6 and VLAN views | Not started | IPv6 prefix hierarchy; Dual-stack mapping; VLAN to subnet distribution | IPv6 prefix, VLAN | dashboard_14_ipv6_management, ipv6_global_transition, ipv4_ipv6_subnet_mapper, vlan_logical_distribution, asset_aware_subnet_intelligence |
+| M05.7 Network-to-endpoint correlation | Specified | Open a subnet and see every endpoint in it: IPAM addresses, DHCP leases and reservations, DNS records and CMDB items; Join on (customer, IP address): IP <-> DNS A/AAAA and PTR records <-> CMDB configuration item <-> device interface; Findings: A record with no matching PTR, PTR with no A record, A record pointing outside every known subnet, CMDB item with an IP in no subnet, IP in use but not in IPAM; Same view from any side: open a DNS record, an IP or a CMDB item and see its subnet, names and owner | Endpoint, Correlation link, Correlation finding, CMDB configuration item |  |
 
 ## M06 DHCP
 

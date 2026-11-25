@@ -1,5 +1,6 @@
 import { buildApp } from "./app.js";
 import { oidcVerifier } from "./auth.js";
+import { pgDatabase } from "./db.js";
 
 function required(name: string): string {
   const v = process.env[name];
@@ -9,6 +10,7 @@ function required(name: string): string {
 
 const app = await buildApp({
   logger: true,
+  db: pgDatabase(required("DATABASE_URL")),
   verifyToken: oidcVerifier({ issuer: required("OIDC_ISSUER_URL"), audience: required("OIDC_AUDIENCE") })
 });
 

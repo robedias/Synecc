@@ -54,9 +54,12 @@ interface Props {
   setPalette(p: string): void;
   role: Role;
   setRole(r: Role): void;
+  /** Signed-in person; undefined in demo mode. */
+  user?: { name: string; email: string; grants: number };
+  onSignOut?(): void;
 }
 
-export function TopBar({ contexts, context, onSwitchContext, trail, onOpenPalette, customers, customer, setCustomer, palette, setPalette, role, setRole }: Props) {
+export function TopBar({ contexts, context, onSwitchContext, trail, onOpenPalette, customers, customer, setCustomer, palette, setPalette, role, setRole, user, onSignOut }: Props) {
   const mode = PALETTES.find(p => p.id === palette)?.mode ?? "dark";
   const toggleTheme = () => setPalette(mode === "dark" ? "systal-light" : DEFAULT_PALETTE_ID);
 
@@ -132,20 +135,24 @@ export function TopBar({ contexts, context, onSwitchContext, trail, onOpenPalett
         {() => (
           <div className="profile">
             <div className="who">
-              <strong>Demo user</strong>
-              <span className="muted">demo@systal.example</span>
+              <strong>{user?.name ?? "Demo user"}</strong>
+              <span className="muted">{user?.email ?? "Synthetic demo data, no sign-in"}</span>
             </div>
             <label>Palette
               <select value={palette} onChange={e => setPalette(e.target.value)}>
                 {PALETTES.map(p => <option key={p.id} value={p.id}>{p.name}{p.id === DEFAULT_PALETTE_ID ? " (default)" : ""}</option>)}
               </select>
             </label>
-            <label>Role (demo)
-              <select value={role} onChange={e => setRole(e.target.value as Role)}>
-                <option value="platform-admin">Platform administrator: can edit governance</option>
-                <option value="analyst">Analyst: view only</option>
-              </select>
-            </label>
+            {user ? (
+              <p className="small muted">Role: {role === "platform-admin" ? "platform administrator" : "member"} · {user.grants} active grant{user.grants === 1 ? "" : "s"}</p>
+            ) : (
+              <label>Role (demo)
+                <select value={role} onChange={e => setRole(e.target.value as Role)}>
+                  <option value="platform-admin">Platform administrator: can edit governance</option>
+                  <option value="analyst">Analyst: view only</option>
+                </select>
+              </label>
+            )}
             <div className="perm">
               <div className="pop-title">Your permissions</div>
               <ul>
@@ -154,7 +161,7 @@ export function TopBar({ contexts, context, onSwitchContext, trail, onOpenPalett
                 <li>Platform data is read-only in v1</li>
               </ul>
             </div>
-            <button className="btn neutral sm" disabled title="Sign-in with Keycloak arrives in P1">Sign out</button>
+            {onSignOut ? <button className="btn neutral sm" onClick={onSignOut}>Sign out</button> : <span className="small muted">Demo mode: nothing is saved.</span>}
           </div>
         )}
       </Menu>

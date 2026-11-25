@@ -4,6 +4,8 @@ import { z } from "zod";
 import { parsePrefix, planSubnets, PrefixError, formatPrefix, ipv4Details } from "@synecc/ddi-model";
 import { PALETTES, DEFAULT_PALETTE_ID } from "@synecc/ui";
 import type { Identity, TokenVerifier } from "./auth.js";
+import type { Database } from "./db.js";
+import { ApiError, registerGovernance } from "./governance.js";
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -14,6 +16,8 @@ declare module "fastify" {
 export interface AppOptions {
   verifyToken: TokenVerifier;
   logger?: boolean;
+  /** Database for governance and customer data; without it only stateless routes are served. */
+  db?: Database;
   /** Requests per minute per client on /api routes. */
   rateLimitPerMinute?: number;
 }
@@ -42,6 +46,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   app.setErrorHandler((err: unknown, _req, reply) => {
     if (err instanceof z.ZodError) return reply.status(400).send(fail("VALIDATION_ERROR", "Invalid request", err.issues));
     if (err instanceof PrefixError) return reply.status(400).send(fail("INVALID_PREFIX", err.message));
+    if (err instanceof ApiError) return reply.status(err.statusCode).send(fail(err.code, err.message));
     const status = typeof err === "object" && err !== null && "statusCode" in err ? Number((err as { statusCode: unknown }).statusCode) : 500;
     if (status === 429) return reply.status(429).send(fail("RATE_LIMITED", "Too many requests"));
     if (status >= 400 && status < 500) return reply.status(status).send(fail("BAD_REQUEST", "The request could not be processed"));
@@ -64,7 +69,8 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 
   app.get("/health", async () => ({ status: "ok", service: "synecc-api" }));
 
-  app.get("/api/v1/me", async req => ({ identity: req.identity }));
+  if (opts.db) registerGovernance(app, opts.db);
+  else app.get("/api/v1/me", async req => ({ identity: req.identity }));
 
   app.get("/api/v1/palettes", async () => ({ default: DEFAULT_PALETTE_ID, palettes: PALETTES }));
 

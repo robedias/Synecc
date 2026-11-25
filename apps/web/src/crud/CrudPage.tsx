@@ -25,6 +25,16 @@ interface Props {
   onDirtyChange(dirty: boolean): void;
   /** Request from the command palette: open a record or start a new one. */
   request?: { kind: "open"; id: string; nonce: number } | { kind: "new"; nonce: number };
+  /** Server-backed operations. When given, changes go through them and the list is refreshed from the server. */
+  ops?: CrudOps;
+  loading?: boolean;
+}
+
+export interface CrudOps {
+  create(values: Values): Promise<Row>;
+  update(id: string, values: Values, current: Row): Promise<Row>;
+  remove(ids: readonly string[]): Promise<void>;
+  setStatus?(ids: readonly string[], status: string): Promise<void>;
 }
 
 type DrawerState = { mode: DrawerMode; id?: string; nonce: number } | null;
@@ -38,7 +48,7 @@ function download(name: string, content: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function CrudPage({ entity, rows, setRows, roleCanEdit, title, description, onRecordTitle, onDirtyChange, request }: Props) {
+export function CrudPage({ entity, rows, setRows, roleCanEdit, title, description, onRecordTitle, onDirtyChange, request, ops, loading }: Props) {
   const canEdit = roleCanEdit && !entity.readOnly;
   const [query, setQuery] = useState<GridQuery>(() => emptyQuery(25));
   const [density, setDensity] = useStored<Density>("synecc.grid.density", "compact", isDensity);
@@ -81,11 +91,21 @@ export function CrudPage({ entity, rows, setRows, roleCanEdit, title, descriptio
     return () => window.removeEventListener("keydown", onKey);
   }, [drawer, filtersOpen, openNew]);
 
-  const save = (values: Values, id: string | undefined): Row => {
-    const saved: Row = { ...values, id: id ?? newId(entity.id.slice(0, 3)) };
-    setRows(rs => id ? rs.map(r => r.id === id ? saved : r) : [saved, ...rs]);
-    toast(`${entity.titleOf(saved)} saved.`);
-    return saved;
+  const failed = (e: unknown) => { toast(e instanceof Error ? e.message : "The change could not be saved.", "crit"); };
+
+  const save = async (values: Values, id: string | undefined): Promise<Row | undefined> => {
+    try {
+      let saved: Row;
+      if (ops) {
+        const current = id ? rows.find(r => r.id === id) : undefined;
+        saved = id && current ? await ops.update(id, values, current) : await ops.create(values);
+      } else {
+        saved = { ...values, id: id ?? newId(entity.id.slice(0, 3)) };
+        setRows(rs => id ? rs.map(r => r.id === id ? saved : r) : [saved, ...rs]);
+      }
+      toast(`${entity.titleOf(saved)} saved.`);
+      return saved;
+    } catch (e) { failed(e); return undefined; }
   };
 
   const remove = async (targets: Row[]) => {
@@ -100,7 +120,8 @@ export function CrudPage({ entity, rows, setRows, roleCanEdit, title, descriptio
     });
     if (!ok) return false;
     const ids = new Set(targets.map(t => t.id));
-    setRows(rs => rs.filter(r => !ids.has(r.id)));
+    if (ops) { try { await ops.remove([...ids]); } catch (e) { failed(e); return false; } }
+    else setRows(rs => rs.filter(r => !ids.has(r.id)));
     toast(many ? `${targets.length} ${entity.plural} deleted.` : `${entity.titleOf(targets[0] as Row)} deleted.`, "warn");
     return true;
   };
@@ -121,7 +142,7 @@ export function CrudPage({ entity, rows, setRows, roleCanEdit, title, descriptio
         </div>
         <span className="grow" />
         {entity.readOnly
-          ? <span className="badge ro" title="SyNECC v1 is read-only towards customer platforms">Read-only · imported</span>
+          ? <span className="badge ro" title={entity.readOnlyReason ?? "SyNECC v1 is read-only towards customer platforms"}>{entity.readOnlyReason ? "Read-only" : "Read-only · imported"}</span>
           : canEdit && <button className="btn primary" onClick={openNew} title="Alt+N"><Plus size={16} /> Add {entity.singular} <kbd>Alt+N</kbd></button>}
       </header>
 
@@ -152,6 +173,7 @@ export function CrudPage({ entity, rows, setRows, roleCanEdit, title, descriptio
         </div>
       )}
 
+      {loading && <p className="muted small">Loading…</p>}
       <DataGrid entity={entity} result={result} query={query} setQuery={setQuery} showColumnFilters={colFilters === "on"} density={density}
         selected={selected} setSelected={setSelected} canEdit={canEdit} onOpen={open} onDelete={row => void remove([row])} />
 
@@ -159,14 +181,16 @@ export function CrudPage({ entity, rows, setRows, roleCanEdit, title, descriptio
         <div className="bulkbar" role="region" aria-label="Bulk actions">
           <strong>{selected.size} selected</strong>
           <button className="btn neutral sm" onClick={() => exportRows(selectedRows, "selected")}><Download size={15} /> Export CSV</button>
-          {canEdit && statusField?.options && (
+          {canEdit && statusField?.options && (!ops || ops.setStatus) && (
             <label className="bulk-status">Change status
               <select value={bulkStatus} onChange={e => {
                 const v = e.target.value; setBulkStatus("");
                 if (!v || !entity.statusField) return;
                 const key = entity.statusField;
-                setRows(rs => rs.map(r => selected.has(r.id) ? { ...r, [key]: v } : r));
-                toast(`Status set to ${v} on ${selected.size} ${entity.plural}.`);
+                const count = selected.size;
+                const done = () => toast(`Status set to ${v} on ${count} ${entity.plural}.`);
+                if (ops?.setStatus) void ops.setStatus([...selected], v).then(done, failed);
+                else if (!ops) { setRows(rs => rs.map(r => selected.has(r.id) ? { ...r, [key]: v } : r)); done(); }
               }}>
                 <option value="">Choose…</option>
                 {statusField.options.map(o => <option key={o} value={o}>{o}</option>)}
@@ -184,8 +208,8 @@ export function CrudPage({ entity, rows, setRows, roleCanEdit, title, descriptio
         <RecordDrawer key={`${drawer.mode}-${drawer.id ?? "new"}-${drawer.nonce}`} entity={entity} mode={drawer.mode} row={current}
           position={index >= 0 ? { index, total: result.all.length } : undefined}
           onMove={delta => { const next = result.all[index + delta]; if (next) setDrawer({ ...drawer, id: next.id, nonce: Date.now() }); }}
-          onSave={(values, id) => { const saved = save(values, id); setDrawer({ mode: "edit", id: saved.id, nonce: Date.now() }); }}
-          onSaveAndNew={(values, id) => { save(values, id); setDrawer({ mode: "create", nonce: Date.now() }); }}
+          onSave={(values, id) => void save(values, id).then(saved => { if (saved) setDrawer({ mode: "edit", id: saved.id, nonce: Date.now() }); })}
+          onSaveAndNew={(values, id) => void save(values, id).then(saved => { if (saved) setDrawer({ mode: "create", nonce: Date.now() }); })}
           onDelete={row => void remove([row]).then(ok => { if (ok) setDrawer(null); })}
           onClose={() => setDrawer(null)}
           onDirtyChange={onDirtyChange} />

@@ -16,6 +16,10 @@ import { Sidebar } from "./shell/Sidebar";
 import { TopBar, type Role } from "./shell/TopBar";
 import { CommandPalette } from "./shell/CommandPalette";
 import { ConfirmProvider, ToastProvider, UNSAVED, isBool, isString, isStringArray, useConfirm, useStored, useToast } from "./shell/common";
+import { ApiClient } from "./live/api";
+import { authConfigured, restoreSession, signIn, signOut, userManager } from "./live/auth";
+import { useGovernance, type Me } from "./live/governance";
+import type { User } from "oidc-client-ts";
 
 const ENTITIES: Record<string, { entity: EntityDef; seed: Row[]; description: string }> = {
   customers: { entity: customerEntity, seed: customers, description: "Every object in SyNECC belongs to one customer. Customers are SyNECC's own records, so they can be edited here." },
@@ -49,15 +53,24 @@ function Settings() {
   );
 }
 
-function Shell() {
+interface Live { api: ApiClient; me: Me; signOut(): void }
+
+/** Screens served from the API when signed in. Platform data (subnets, zones) stays demo data until the importers land. */
+const LIVE_SCREENS = new Set(["customers", "teams", "people", "grants", "audit"]);
+
+function Shell({ live }: { live?: Live }) {
   const [palette, setPalette] = useStored("synecc.palette", DEFAULT_PALETTE_ID, (v): v is string => typeof v === "string" && PALETTES.some(p => p.id === v));
   const [active, setActive] = useStored("synecc.screen", "customers", (v): v is string => isString(v) && !!locate(CONTEXTS, v));
   const [collapsed, setCollapsed] = useStored("synecc.sidebar.collapsed", false, isBool);
   const [openGroups, setOpenGroups] = useStored<string[]>("synecc.sidebar.groups", ["directory", "ipam"], isStringArray);
   const [favorites, setFavorites] = useStored<string[]>("synecc.favorites", ["subnets", "planner"], isStringArray);
   const [recents, setRecents] = useStored<string[]>("synecc.recents", [], isStringArray);
-  const [role, setRole] = useStored<Role>("synecc.demo.role", "platform-admin", isRole);
-  const [customer, setCustomer] = useState<string>(CUSTOMERS[0]);
+  const [demoRole, setRole] = useStored<Role>("synecc.demo.role", "platform-admin", isRole);
+  const role: Role = live ? (live.me.person.isPlatformAdmin ? "platform-admin" : "analyst") : demoRole;
+  const gov = useGovernance(live?.api, role === "platform-admin");
+  const customerNames = live ? gov.data.customers.map(c => c.name) : [...CUSTOMERS];
+  const [customerPick, setCustomer] = useState<string>(CUSTOMERS[0]);
+  const customer = customerNames.includes(customerPick) ? customerPick : customerNames[0] ?? "";
   const [contextId, setContextId] = useState(() => locate(CONTEXTS, active)?.context.id ?? "governance");
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [record, setRecord] = useState<string | undefined>();
@@ -131,12 +144,16 @@ function Shell() {
       { id: "theme", label: "Toggle light / dark theme", hint: "Appearance", kind: "action", keywords: ["palette", "theme"] },
       { id: "sidebar", label: collapsed ? "Expand menu" : "Collapse menu", hint: "Layout", kind: "action", keywords: ["sidebar"] }
     ];
-    const records: Command[] = Object.entries(ENTITIES).flatMap(([screen, { entity }]) =>
-      (data[screen] ?? []).filter(r => !entity.customerScoped || r.customer === customer).map(r => ({
+    const sources: [string, EntityDef, Row[]][] = Object.entries(ENTITIES).map(([screen, { entity }]) => {
+      const ls = live && LIVE_SCREENS.has(screen) ? gov.screens?.[screen as keyof NonNullable<typeof gov.screens>] : undefined;
+      return [screen, ls?.entity ?? entity, ls?.rows ?? data[screen] ?? []];
+    });
+    const records: Command[] = sources.flatMap(([screen, entity, list]) =>
+      list.filter(r => !entity.customerScoped || r.customer === customer).map(r => ({
         id: `rec:${screen}:${r.id}`, label: entity.titleOf(r), hint: `${entity.plural[0]?.toUpperCase()}${entity.plural.slice(1)}`, kind: "record" as const
       })));
     return [...screens, ...actions, ...records];
-  }, [role, collapsed, data, customer]);
+  }, [role, collapsed, data, customer, live, gov.screens]);
 
   const run = async (c: Command) => {
     setPaletteOpen(false);
@@ -149,29 +166,76 @@ function Shell() {
     if (kind === "rec" && id) setRequest({ screen, r: { kind: "open", id, nonce: Date.now() } });
   };
 
-  const def = ENTITIES[active];
+  const liveScreen = live && LIVE_SCREENS.has(active) ? gov.screens?.[active as keyof NonNullable<typeof gov.screens>] : undefined;
+  const def = liveScreen ? { entity: liveScreen.entity, seed: liveScreen.rows, description: liveScreen.description } : ENTITIES[active];
+
+  // Save the palette to the profile when signed in (M02.5); per-browser storage stays as the fast path.
+  useEffect(() => {
+    if (live && palette !== live.me.person.palette) void live.api.patch("/me/preferences", { palette }).catch(() => undefined);
+  }, [live, palette]);
   const label = locate(CONTEXTS, active)?.item.label ?? "";
   const setRows = useCallback((update: (rows: Row[]) => Row[]) => setData(d => ({ ...d, [active]: update(d[active] ?? []) })), [active]);
-  const all = data[active] ?? [];
+  const all = liveScreen ? liveScreen.rows : data[active] ?? [];
   const rows = def?.entity.customerScoped ? all.filter(r => r.customer === customer) : all;
 
   return (
     <div className={`shell ${collapsed ? "is-collapsed" : ""}`}>
       <TopBar contexts={CONTEXTS} context={context} onSwitchContext={switchContext} trail={breadcrumbs(CONTEXTS, active, record)}
-        onOpenPalette={() => setPaletteOpen(true)} customers={CUSTOMERS} customer={customer} setCustomer={c => void (async () => { if (!dirty || await confirm(UNSAVED)) { setCustomer(c); setDirty(false); } })()}
-        palette={palette} setPalette={setPalette} role={role} setRole={setRole} />
+        onOpenPalette={() => setPaletteOpen(true)} customers={customerNames} customer={customer} setCustomer={c => void (async () => { if (!dirty || await confirm(UNSAVED)) { setCustomer(c); setDirty(false); } })()}
+        palette={palette} setPalette={setPalette} role={role} setRole={setRole}
+        user={live ? { name: live.me.person.displayName, email: live.me.person.email, grants: live.me.grants.length } : undefined} onSignOut={live?.signOut} />
       <Sidebar contexts={CONTEXTS} context={context} active={active} collapsed={collapsed} setCollapsed={setCollapsed}
         openGroups={openGroups} setOpenGroups={setOpenGroups} favorites={favorites} recents={recents}
         onToggleFavorite={onToggleFavorite} onNavigate={id => void navigate(id)} />
       <main className="main" id="main">
+        {live && gov.error && <p className="notice error-note">Could not reach the SyNECC API: {gov.error}. Is <code>pnpm run dev:api</code> running?</p>}
         {def ? (
           <CrudPage key={`${active}-${def.entity.customerScoped ? customer : ""}`} entity={def.entity} rows={rows}
             setRows={def.entity.customerScoped ? () => undefined : setRows} roleCanEdit={role === "platform-admin"}
             title={label} description={def.description} onRecordTitle={setRecord} onDirtyChange={setDirty}
-            request={request?.screen === active ? request.r : undefined} />
+            request={request?.screen === active ? request.r : undefined} ops={liveScreen?.ops} loading={!!liveScreen && gov.loading} />
         ) : active === "planner" ? <SubnetPlanner /> : active === "settings" ? <Settings /> : <Placeholder id={active} />}
       </main>
       {paletteOpen && <CommandPalette commands={commands} onRun={c => void run(c)} onClose={() => setPaletteOpen(false)} />}
+    </div>
+  );
+}
+
+/** Sign-in gate: Keycloak when configured; the demo (synthetic data, no API) stays available in Dev builds. */
+function AuthGate() {
+  const [state, setState] = useState<{ phase: "loading" | "signed-out" | "demo" | "error"; message?: string } | { phase: "live"; live: Live }>({ phase: authConfigured ? "loading" : "demo" });
+
+  useEffect(() => {
+    if (!authConfigured) return;
+    let cancelled = false;
+    const start = async (user: User | null) => {
+      if (!user) { if (!cancelled) setState({ phase: "signed-out" }); return; }
+      const api = new ApiClient(async () => (await userManager().getUser())?.access_token);
+      const me = await api.get<Me>("/me");
+      if (!cancelled) setState({ phase: "live", live: { api, me, signOut: () => void signOut() } });
+    };
+    restoreSession().then(start).catch((e: unknown) => {
+      if (!cancelled) setState({ phase: "error", message: e instanceof Error ? e.message : "Sign-in failed" });
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  if (state.phase === "live") return <Shell live={state.live} />;
+  if (state.phase === "demo") return <Shell />;
+  return (
+    <div className="signin">
+      <div className="signin-card">
+        <div className="brand">Sy<b>NECC</b></div>
+        <p className="muted">Systal Network Command Center</p>
+        {state.phase === "loading" ? <p>Signing you in…</p> : (
+          <>
+            {state.phase === "error" && <p className="ferr">{state.message}. Check that Keycloak and the API are running, then try again.</p>}
+            <button className="btn primary" onClick={() => void signIn()}>Sign in</button>
+            <p className="small muted">You sign in with your Systal or company account through Keycloak, with multi-factor authentication.</p>
+            {import.meta.env.DEV && <button className="link" onClick={() => setState({ phase: "demo" })}>Explore with demo data instead</button>}
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -180,7 +244,7 @@ export function App() {
   return (
     <ToastProvider>
       <ConfirmProvider>
-        <Shell />
+        <AuthGate />
       </ConfirmProvider>
     </ToastProvider>
   );

@@ -85,7 +85,7 @@ export function RecordDrawer({ entity, mode, row, position, onMove, onSave, onSa
         </header>
 
         {readOnly && (
-          <p className="notice"><Lock size={14} /> {entity.readOnly
+          <p className="notice"><Lock size={14} /> {entity.readOnlyReason ? entity.readOnlyReason : entity.readOnly
             ? "Read-only: this data is imported from the customer's platform. SyNECC v1 never writes back to platforms."
             : "Read-only: your role can view but not change this record."}</p>
         )}
@@ -95,7 +95,7 @@ export function RecordDrawer({ entity, mode, row, position, onMove, onSave, onSa
             const v = values[f.key];
             const common = {
               id: `fld-${f.key}`,
-              disabled: readOnly,
+              disabled: readOnly || f.readOnly,
               "aria-invalid": errors[f.key] ? true : undefined,
               "aria-describedby": errors[f.key] ? `err-${f.key}` : f.help ? `help-${f.key}` : undefined,
               ref: i === 0 ? (el: HTMLElement | null) => { firstField.current = el; } : undefined
@@ -103,7 +103,7 @@ export function RecordDrawer({ entity, mode, row, position, onMove, onSave, onSa
             const set = (val: string) => setValues(p => ({ ...p, [f.key]: val }));
             return (
               <div key={f.key} className={`field ${f.type === "textarea" ? "wide" : ""}`}>
-                <label htmlFor={common.id}>{f.label}{f.required && !readOnly && <span className="req" aria-hidden="true"> *</span>}</label>
+                <label htmlFor={common.id}>{f.label}{f.required && !readOnly && !f.readOnly && <span className="req" aria-hidden="true"> *</span>}</label>
                 {f.type === "select" ? (
                   <select {...common} value={v === undefined ? "" : String(v)} onChange={e => set(e.target.value)}>
                     <option value="">{f.required ? "Choose…" : "None"}</option>

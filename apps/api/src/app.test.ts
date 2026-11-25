@@ -38,7 +38,7 @@ describe("authentication", () => {
     const token = await sign({ email: "Engineer@Systal.example", name: "NOC Engineer" });
     const res = await app.inject({ method: "GET", url: "/api/v1/me", headers: { authorization: `Bearer ${token}` } });
     expect(res.statusCode).toBe(200);
-    expect(res.json().identity).toEqual({ subject: "kc-123", email: "engineer@systal.example", name: "NOC Engineer" });
+    expect(res.json().identity).toEqual({ subject: "kc-123", email: "engineer@systal.example", emailVerified: false, name: "NOC Engineer" });
   });
 });
 

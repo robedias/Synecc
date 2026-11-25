@@ -2,7 +2,7 @@
   "meta": {
     "product": "SyNECC",
     "fullName": "Systal Network Command Center",
-    "version": "0.4.0-shell",
+    "version": "0.5.0-p1",
     "updated": "2026-11-24",
     "owner": "Roberto",
     "stages": [
@@ -672,20 +672,23 @@
         },
         {
           "id": "M04.6",
-          "name": "CMDB and external sync",
-          "stage": "Not started",
+          "name": "CMDB connector (read-only)",
+          "stage": "Specified",
           "functions": [
-            "Read CIs from ServiceNow",
-            "Parity report SyNECC vs CMDB"
+            "Read configuration items (servers, endpoints, network devices) with IP, hostname, owner, location and status",
+            "Sources: ServiceNow CMDB REST API or a CSV export; more by plugin",
+            "Items join to subnets, IP addresses and DNS records on (customer, IP) for M05.7",
+            "Read-only in v1: never writes to the CMDB"
           ],
           "objects": [
-            "CI reference"
+            "CMDB configuration item",
+            "CMDB source"
           ],
           "screens": [
             "cmdb_ipam_global_sync_hub",
             "cmdb_ipam_synchronization_hub"
           ],
-          "help": "Shows which devices and IPs exist in the CMDB but not in SyNECC, and the reverse."
+          "help": "Add a CMDB source in Administration > Connectors. Its items appear in the Endpoints tab of every subnet."
         },
         {
           "id": "M04.7",
@@ -740,15 +743,25 @@
         {
           "target": "M11",
           "how": "Free space feeds the planner."
+        },
+        {
+          "target": "M07",
+          "how": "Each IP is joined to its A/AAAA and PTR records; mismatches become findings."
+        },
+        {
+          "target": "M04",
+          "how": "CMDB items arrive through the CMDB connector (M04.6) and join on IP address."
         }
       ],
       "concepts": [
-        "CIDR and VLSM",
-        "Supernet and subnet hierarchy",
         "Address utilization",
+        "CIDR and VLSM",
+        "Correlation by IP address",
+        "Forward/reverse DNS consistency",
+        "IPv6 /48-/64 planning",
         "Overlap and conflict detection",
         "RFC 1918 private space",
-        "IPv6 /48-/64 planning"
+        "Supernet and subnet hierarchy"
       ],
       "knowledge": [
         "RFC 4632 CIDR",
@@ -880,6 +893,25 @@
             "asset_aware_subnet_intelligence"
           ],
           "help": "IPv6 view groups prefixes by site and shows which subnets are dual-stack."
+        },
+        {
+          "id": "M05.7",
+          "name": "Network-to-endpoint correlation",
+          "stage": "Specified",
+          "functions": [
+            "Open a subnet and see every endpoint in it: IPAM addresses, DHCP leases and reservations, DNS records and CMDB items",
+            "Join on (customer, IP address): IP <-> DNS A/AAAA and PTR records <-> CMDB configuration item <-> device interface",
+            "Findings: A record with no matching PTR, PTR with no A record, A record pointing outside every known subnet, CMDB item with an IP in no subnet, IP in use but not in IPAM",
+            "Same view from any side: open a DNS record, an IP or a CMDB item and see its subnet, names and owner"
+          ],
+          "objects": [
+            "Endpoint",
+            "Correlation link",
+            "Correlation finding",
+            "CMDB configuration item"
+          ],
+          "screens": [],
+          "help": "Open a subnet and choose the Endpoints tab to see every address with its DNS names and CMDB item side by side. Mismatches are flagged in the Findings column."
         }
       ]
     },

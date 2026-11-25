@@ -10,6 +10,7 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 export function validate(fields: readonly FieldDef[], values: Values): Record<string, string> {
   const errors: Record<string, string> = {};
   for (const f of fields) {
+    if (f.readOnly) continue;
     const raw = values[f.key];
     const s = raw === undefined ? "" : String(raw).trim();
     if (!s) { if (f.required) errors[f.key] = `${f.label} is required.`; continue; }
@@ -29,6 +30,7 @@ export function validate(fields: readonly FieldDef[], values: Values): Record<st
 export function normalize(fields: readonly FieldDef[], values: Values): Values {
   const out: Values = {};
   for (const f of fields) {
+    if (f.readOnly) continue;
     const v = values[f.key];
     if (v === undefined || String(v).trim() === "") { out[f.key] = undefined; continue; }
     out[f.key] = f.type === "number" ? Number(v) : String(v).trim();

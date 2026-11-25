@@ -68,8 +68,10 @@ describe("row-level security by customer and module", () => {
     expect(await asPerson(null, "SELECT name AS v FROM synecc.customer")).toEqual([]);
   });
 
-  it("the application role cannot read grants directly", async () => {
-    await expect(asPerson(ids.engineer!, "SELECT id::text AS v FROM synecc.access_grant")).rejects.toThrow(/permission denied/);
+  it("a person sees only the grants that concern them (directly or through a team)", async () => {
+    expect(await asPerson(ids.engineer!, "SELECT array_to_string(modules, ',') AS v FROM synecc.access_grant")).toEqual(["ipam,dns"]);
+    expect(await asPerson(ids.dnsOnly!, "SELECT array_to_string(modules, ',') AS v FROM synecc.access_grant")).toEqual(["dns"]);
+    expect(await asPerson(null, "SELECT id::text AS v FROM synecc.access_grant")).toEqual([]);
   });
 
   it("keeps the same CIDR from two platforms as separate rows", async () => {

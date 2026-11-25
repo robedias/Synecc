@@ -12,7 +12,7 @@ Brings data from every DDI and network platform into one normalized, versioned m
 - **Microsoft importer** (Specified): Upload the Microsoft IPAM export folder (zip) in Admin > Imports.
 - **Snapshots and change detection** (Specified): Every import creates a snapshot. Audit > Changes lists what changed since the previous one.
 - **Credentials** (Specified): Credentials are stored in the vault; SyNECC shows only who set them and when.
-- **CMDB and external sync** (Not started): Shows which devices and IPs exist in the CMDB but not in SyNECC, and the reverse.
+- **CMDB connector (read-only)** (Specified): Add a CMDB source in Administration > Connectors. Its items appear in the Endpoints tab of every subnet.
 - **Infoblox Universal DDI (CSP) connector** (Specified): Admin > Connectors > Infoblox Universal DDI. Paste a read-only API key from the CSP portal; SyNECC reads IP spaces, subnets, ranges, zones and records.
 
 ## Where the data comes from
