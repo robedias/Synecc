@@ -104,8 +104,9 @@ export async function seedDemo(db: Sql, opts: { scale?: number; seed?: number; l
   let rows = 0;
   for (const c of DEMO_COMPANIES) {
     const id = customers.find(x => x.code === c.code)!.id;
-    for (const s of demoCompanySnapshots(c, { scale: opts.scale ?? 1, seed: opts.seed })) {
-      const sum = await loadSnapshot(db, { customerId: id, source: s.source, result: s.result });
+    const sources = demoCompanySnapshots(c, { scale: opts.scale ?? 1, seed: opts.seed });
+    for (const [i, s] of sources.entries()) {
+      const sum = await loadSnapshot(db, { customerId: id, source: s.source, result: s.result, skipDerived: i < sources.length - 1 });
       const n = sum.subnets + sum.ranges + sum.addresses + sum.records + sum.zones;
       rows += n;
       log(`${c.code} ${s.source}: ${n.toLocaleString("en-GB")} rows`);

@@ -28,6 +28,10 @@ function cellText(row: Row, f: FieldDef): string {
 
 function Cell({ row, field }: { row: Row; field: FieldDef }) {
   const text = cellText(row, field);
+  if (field.key === "health") {
+    const tone = text === "Critical" ? "crit" : text === "Warning" ? "warn" : text === "Info" ? "info" : "good";
+    return <span className={`pill ${tone}`}>{text}</span>;
+  }
   if (field.key === "status" || field.key === "dnssec") {
     const tone = /active|in use|signed/i.test(text) && !/unsigned|inactive/i.test(text) ? "good" : /conflict|disabled|inactive/i.test(text) ? "crit" : "warn";
     return <span className={`pill ${tone}`}>{text}</span>;

@@ -4573,6 +4573,12 @@
       "description": "One load of one platform source into one company, with counts and issues."
     },
     {
+      "table": "finding",
+      "module": "M05",
+      "object": "Finding",
+      "description": "Hygiene check results per company (overlaps, conflicts, DHCP and DNS problems), refreshed after every import."
+    },
+    {
       "table": "ipam_subnet",
       "module": "M05",
       "object": "Subnet / container",

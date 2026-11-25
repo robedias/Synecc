@@ -82,6 +82,8 @@ export function demoCompanySnapshots(company: DemoCompany, opts: { seed?: number
     { fqdn: "10.in-addr.arpa", kind: "reverse", ref }, { fqdn: `partners.${domain}`, kind: "delegated", ref });
   hit("ZONE_UNSIGNED_PUBLIC");
   zoneSnap(ms).push({ fqdn: `ad.${domain}`, kind: "authoritative", signed: false, ref }, { fqdn: `_msdcs.ad.${domain}`, kind: "authoritative", ref });
+  ms.records.push({ name: `ad.${domain}`, type: "TXT", value: "managed by Active Directory", zone: `ad.${domain}`, servers: ["dc01.example.net"], ref },
+    { name: `_ldap._tcp.dc._msdcs.ad.${domain}`, type: "SRV", value: `0 100 389 dc01.ad.${domain}`, zone: `_msdcs.ad.${domain}`, servers: ["dc01.example.net"], ref });
   for (let z = 0; z < 3; z++) { zoneSnap(ib).push({ fqdn: `legacy${z + 1}.${domain}`, kind: "authoritative", ref }); hit("ZONE_EMPTY"); }
 
   for (let s = 0; s < sites; s++) {
@@ -109,11 +111,13 @@ export function demoCompanySnapshots(company: DemoCompany, opts: { seed?: number
 
       // Utilisation: mostly typical, some full, some empty.
       const roll = r();
+      let full = false;
       let share = Math.min(0.97, Math.max(0, typical + (r() - 0.5) * 0.4));
       if (roll < 0.04) { share = 0; hit("SUBNET_UNUSED"); }
-      else if (roll > 0.94) { share = 0.92 + r() * 0.06; hit("SUBNET_FULL"); }
+      else if (roll > 0.94) { share = 0.92 + r() * 0.06; full = true; hit("SUBNET_FULL"); }
       const usable = size - 2;
-      const hosts = Math.min(usable, Math.round(usable * share), 220);
+      // Volumes stay bounded (220 hosts) except for subnets that must really be full.
+      const hosts = share === 0 ? 0 : Math.max(1, Math.min(usable, Math.round(usable * share), full ? usable : 220));
       const firstHost = (k: number) => { const off = k + 1; return ip4(o1, o2, startThird + Math.floor(off / 256), off % 256); };
 
       // DHCP pools for client roles: the upper part of the subnet.
@@ -144,12 +148,14 @@ export function demoCompanySnapshots(company: DemoCompany, opts: { seed?: number
         const m = mac();
         const x = r();
         let addrMac = m;
-        if (usedMacs.length > 50 && r() < 0.002) { addrMac = pick(usedMacs); hit("DUPLICATE_MAC"); } else if (usedMacs.length < 5000) usedMacs.push(m);
-        // IPAM / DHCP record (missing on purpose for NOT_IN_IPAM)
-        const notInIpam = x < 0.04;
+        // IPAM / DHCP record (missing on purpose for NOT_IN_IPAM; never in subnets that must be full)
+        const notInIpam = !full && x < 0.04;
+        let duplicateMac = false;
+        if (!notInIpam && usedMacs.length > 50 && r() < 0.002) { addrMac = usedMacs.splice(Math.floor(r() * usedMacs.length), 1)[0]!; duplicateMac = true; }
         if (!notInIpam) {
           const kind = inPool ? "reservation" : role === "Servers" || role === "DMZ" ? "fixed" : "ipam";
           target.addresses.push({ ip, kind, mac: addrMac, hostname: host, ref });
+          if (duplicateMac) hit("DUPLICATE_MAC"); else if (usedMacs.length < 5000) usedMacs.push(m);
           if (inPool && kind === "reservation" && r() < 0.05) hit("RESERVATION_IN_POOL");
           if (dup) {
             const conflict = r() < 0.01;

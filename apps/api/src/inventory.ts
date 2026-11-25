@@ -31,9 +31,84 @@ export function registerInventory(app: FastifyInstance, db: Database): void {
     const { id } = customerParams.parse(req.params);
     const a = await access(q, id);
     if (!a.ipam) throw new ApiError(403, "MODULE_NOT_GRANTED", "You have no IPAM access for this customer");
-    const r = await q.query(`SELECT s.id, s.network::text AS network, s.kind, s.name, s.view, s.vlan, s.comment, s.source, s.attributes
-      FROM synecc.ipam_subnet s WHERE s.customer_id = $1 ORDER BY s.network`, [id]);
+    const r = await q.query(`SELECT s.id, s.network::text AS network, s.kind, s.name, s.view, s.vlan, s.comment, s.source, s.attributes,
+        s.used_addresses AS used,
+        CASE WHEN family(s.network) = 4 AND masklen(s.network) <= 30 THEN (2 ^ (32 - masklen(s.network)) - 2)::bigint
+             WHEN family(s.network) = 4 THEN (2 ^ (32 - masklen(s.network)))::bigint END AS usable,
+        f.codes, coalesce(f.n, 0)::int AS findings, f.worst
+      FROM synecc.ipam_subnet s
+      LEFT JOIN (SELECT object_id, count(*) AS n, array_agg(DISTINCT code) AS codes,
+                        min(CASE severity WHEN 'critical' THEN 1 WHEN 'warning' THEN 2 ELSE 3 END) AS worst
+                   FROM synecc.finding WHERE customer_id = $1 AND object_type = 'subnet' GROUP BY object_id) f ON f.object_id = s.id
+      WHERE s.customer_id = $1 ORDER BY s.network`, [id]);
     return { items: r.rows };
+  }));
+
+  /** M05.4, M06.4, M07: stored hygiene findings (RLS shows only granted modules). */
+  app.get("/api/v1/customers/:id/findings", req => run(req, async q => {
+    const { id } = customerParams.parse(req.params);
+    await access(q, id);
+    const f = z.object({ code: z.string().regex(/^[A-Z0-9_]{3,60}$/).optional(), prefix: z.string().regex(/^M\d{2}(\.\d)?$/).optional() }).parse(req.query);
+    const summary = (await q.query(`SELECT code, severity, catalog_ref AS "catalogRef", count(*)::int AS count FROM synecc.finding
+      WHERE customer_id = $1 GROUP BY 1, 2, 3 ORDER BY CASE severity WHEN 'critical' THEN 1 WHEN 'warning' THEN 2 ELSE 3 END, 4 DESC`, [id])).rows;
+    const items = (await q.query(`SELECT id, code, severity, catalog_ref AS "catalogRef", object_type AS "objectType", object_id AS "objectId", subject, detail, sources, detected_at AS "detectedAt"
+      FROM synecc.finding WHERE customer_id = $1 AND ($2::text IS NULL OR code = $2) AND ($3::text IS NULL OR catalog_ref LIKE $3 || '%')
+      ORDER BY CASE severity WHEN 'critical' THEN 1 WHEN 'warning' THEN 2 ELSE 3 END, code, subject LIMIT 20000`, [id, f.code ?? null, f.prefix ?? null])).rows;
+    return { summary, items, truncated: items.length >= 20000 };
+  }));
+
+  /** M06.1: DHCP ranges with size and addresses in use inside them. */
+  app.get("/api/v1/customers/:id/ranges", req => run(req, async q => {
+    const { id } = customerParams.parse(req.params);
+    const a = await access(q, id);
+    if (!a.dhcp && !a.ipam) throw new ApiError(403, "MODULE_NOT_GRANTED", "You have no DHCP access for this customer");
+    const r = await q.query(`SELECT r.id, r.kind, host(r.start_ip) AS "start", host(r.end_ip) AS "end", r.name, r.scope, r.servers, r.source,
+        (r.end_ip - r.start_ip + 1)::bigint AS size,
+        (SELECT count(DISTINCT x.ip) FROM synecc.ipam_address x WHERE x.customer_id = r.customer_id AND x.ip >= r.start_ip AND x.ip <= r.end_ip AND family(x.ip) = family(r.start_ip))::int AS used,
+        (SELECT count(*) FROM synecc.finding f WHERE f.customer_id = r.customer_id AND f.object_id = r.id)::int AS findings
+      FROM synecc.ddi_range r WHERE r.customer_id = $1 ORDER BY r.start_ip`, [id]);
+    return { items: r.rows };
+  }));
+
+  /** M07.2: DNS records, searched on the server (large customers have hundreds of thousands). */
+  app.get("/api/v1/customers/:id/records", req => run(req, async q => {
+    const { id } = customerParams.parse(req.params);
+    const a = await access(q, id);
+    if (!a.dns) throw new ApiError(403, "MODULE_NOT_GRANTED", "You have no DNS access for this customer");
+    const f = z.object({ q: z.string().max(100).optional(), type: z.string().regex(/^[A-Z0-9]{1,10}$/).optional(), limit: z.coerce.number().int().min(1).max(20000).default(5000) }).parse(req.query);
+    const text = f.q?.trim().toLowerCase() || null;
+    const r = await q.query(`SELECT d.id, d.name, d.type, d.value, d.zone, d.ttl, d.source, d.servers,
+        (SELECT count(*) FROM synecc.finding x WHERE x.customer_id = d.customer_id AND x.object_id = d.id)::int AS findings
+      FROM synecc.dns_record d
+      WHERE d.customer_id = $1 AND ($2::text IS NULL OR d.type = $2)
+        AND ($3::text IS NULL OR d.name LIKE '%' || $3 || '%' OR d.value LIKE '%' || $3 || '%')
+      ORDER BY d.name, d.type LIMIT $4`, [id, f.type ?? null, text, f.limit]);
+    const total = (await q.query<{ n: number }>(`SELECT count(*)::int AS n FROM synecc.dns_record d WHERE d.customer_id = $1 AND ($2::text IS NULL OR d.type = $2)
+        AND ($3::text IS NULL OR d.name LIKE '%' || $3 || '%' OR d.value LIKE '%' || $3 || '%')`, [id, f.type ?? null, text])).rows[0]?.n ?? 0;
+    return { items: r.rows, total };
+  }));
+
+  /** M12.1: executive overview of one customer. */
+  app.get("/api/v1/customers/:id/dashboard", req => run(req, async q => {
+    const { id } = customerParams.parse(req.params);
+    const a = await access(q, id);
+    const one = async <T>(sql: string) => (await q.query<T>(sql, [id])).rows[0];
+    const ipam = a.ipam ? await one<Record<string, number>>(`SELECT count(*) FILTER (WHERE kind = 'network')::int AS subnets, count(*) FILTER (WHERE kind = 'container')::int AS containers,
+        count(*) FILTER (WHERE kind = 'network' AND family(network) = 6)::int AS v6,
+        coalesce(sum(used_addresses) FILTER (WHERE kind = 'network' AND family(network) = 4), 0)::bigint AS used,
+        coalesce(sum(CASE WHEN kind = 'network' AND family(network) = 4 AND masklen(network) <= 30 THEN 2 ^ (32 - masklen(network)) - 2 END), 0)::bigint AS usable
+      FROM synecc.ipam_subnet WHERE customer_id = $1`) : undefined;
+    const addresses = a.ipam ? await one<{ n: number }>("SELECT count(*)::int AS n FROM synecc.ipam_address WHERE customer_id = $1") : undefined;
+    const dns = a.dns ? await one<Record<string, number>>(`SELECT count(*)::int AS records, (SELECT count(*)::int FROM synecc.dns_zone WHERE customer_id = $1) AS zones FROM synecc.dns_record WHERE customer_id = $1`) : undefined;
+    const dhcp = a.dhcp ? await one<{ n: number }>("SELECT count(*)::int AS n FROM synecc.ddi_range WHERE customer_id = $1 AND kind = 'dhcp'") : undefined;
+    const findings = (await q.query(`SELECT code, severity, catalog_ref AS "catalogRef", count(*)::int AS count FROM synecc.finding WHERE customer_id = $1 GROUP BY 1, 2, 3 ORDER BY 4 DESC`, [id])).rows;
+    const fullest = a.ipam ? (await q.query(`SELECT id, network::text AS network, name, used_addresses AS used, (2 ^ (32 - masklen(network)) - 2)::bigint AS usable,
+        round(100.0 * used_addresses / (2 ^ (32 - masklen(network)) - 2))::int AS pct
+      FROM synecc.ipam_subnet WHERE customer_id = $1 AND kind = 'network' AND family(network) = 4 AND masklen(network) <= 30 AND used_addresses IS NOT NULL
+      ORDER BY used_addresses / (2 ^ (32 - masklen(network)) - 2) DESC, network LIMIT 10`, [id])).rows : [];
+    const imports = (await q.query(`SELECT source, platform, finished_at AS "finishedAt", totals FROM synecc.import_run WHERE customer_id = $1 AND status = 'succeeded'
+      ORDER BY finished_at DESC LIMIT 5`, [id])).rows;
+    return { access: a, ipam: ipam ? { ...ipam, addresses: addresses?.n ?? 0 } : null, dns: dns ?? null, dhcp: dhcp ? { ranges: dhcp.n } : null, findings, fullest, imports };
   }));
 
   app.get("/api/v1/customers/:id/zones", req => run(req, async q => {

@@ -5,8 +5,10 @@
 import { useCallback, useEffect, useState } from "react";
 import type { EntityDef, Row } from "../engine/types";
 import type { ApiClient } from "./api";
+import { FINDING_LABELS as FINDING_LABEL_LONG } from "./screens";
 
-interface ApiSubnet { id: string; network: string; kind: string; name: string | null; view: string; vlan: string | null; comment: string | null; source: string; attributes: Record<string, string> }
+interface ApiSubnet { id: string; network: string; kind: string; name: string | null; view: string; vlan: string | null; comment: string | null; source: string; attributes: Record<string, string>;
+  used: number | null; usable: number | string | null; findings: number; codes: string[] | null; worst: number | null }
 interface ApiZone { id: string; fqdn: string; kind: string; view: string; signed: boolean | null; source: string; records: number }
 interface Finding { code: string; severity: "info" | "warning"; message: string }
 interface Endpoint { ip: string; names: string[]; macs: string[]; sources: string[]; findings: Finding[] }
@@ -21,6 +23,10 @@ export const liveSubnetEntity: EntityDef = {
     { key: "name", label: "Name", type: "text", filter: "text" },
     { key: "kind", label: "Kind", type: "select", options: ["Network", "Container"], filter: "select" },
     { key: "vlan", label: "VLAN", type: "text", filter: "text" },
+    { key: "utilisation", label: "Utilisation", type: "number", unit: "%", filter: "range" },
+    { key: "used", label: "In use", type: "number", filter: "range" },
+    { key: "health", label: "Health", type: "select", options: ["Critical", "Warning", "Info", "OK"], filter: "select" },
+    { key: "issues", label: "Findings", type: "text", filter: "text" },
     { key: "site", label: "Site", type: "text", filter: "text" },
     { key: "view", label: "View", type: "text", filter: "text", inGrid: false },
     { key: "source", label: "Source", type: "text", filter: "text" }
@@ -56,7 +62,16 @@ export function useInventory(api: ApiClient | undefined, customerId: string | un
     try {
       if (screen === "subnets") {
         const r = await api.get<{ items: ApiSubnet[] }>(`/customers/${customerId}/subnets`);
-        setRows(r.items.map(s => ({ id: s.id, network: s.network, name: s.name ?? undefined, kind: cap(s.kind), vlan: s.vlan ?? undefined, site: s.attributes["Site"] ?? undefined, view: s.view || undefined, source: s.source })));
+        setRows(r.items.map(s => {
+          const usable = s.usable == null ? undefined : Number(s.usable);
+          return {
+            id: s.id, network: s.network, name: s.name ?? undefined, kind: cap(s.kind), vlan: s.vlan ?? undefined,
+            utilisation: s.used != null && usable ? Math.min(100, Math.round((100 * s.used) / usable)) : undefined, used: s.used ?? undefined,
+            health: s.worst === 1 ? "Critical" : s.worst === 2 ? "Warning" : s.worst === 3 ? "Info" : "OK",
+            issues: (s.codes ?? []).map(code => FINDING_LABEL_LONG[code] ?? code).join("; ") || undefined,
+            site: s.attributes["Site"] ?? undefined, view: s.view || undefined, source: s.source
+          };
+        }));
       } else {
         const r = await api.get<{ items: ApiZone[] }>(`/customers/${customerId}/zones`);
         setRows(r.items.map(z => ({ id: z.id, zone: z.fqdn, type: cap(z.kind), records: z.records, dnssec: z.signed === null ? "Unknown" : z.signed ? "Signed" : "Unsigned", view: z.view || undefined, source: z.source })));

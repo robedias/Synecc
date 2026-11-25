@@ -9,11 +9,13 @@ export const CONTEXTS: readonly ModuleContext[] = [
     id: "ddi", label: "DDI Operations", icon: "network", description: "DNS, DHCP and IPAM across every platform",
     groups: [
       { id: "overview", label: "Overview", icon: "gauge", items: [
-        { id: "dashboard", label: "Executive dashboard", catalog: "M12.1", keywords: ["kpi", "summary"] }
+        { id: "dashboard", label: "Executive dashboard", catalog: "M12.1", keywords: ["kpi", "summary"] },
+        { id: "issues", label: "Issues and conflicts", catalog: "M05.4", keywords: ["findings", "problems", "hygiene", "conflict", "dhcp", "dns", "ptr"] }
       ] },
       { id: "ipam", label: "IPAM", icon: "network", items: [
         { id: "subnets", label: "Subnets", catalog: "M05.2", keywords: ["networks", "cidr", "prefix", "vlan"] },
-        { id: "addresses", label: "IP addresses", catalog: "M05.3", keywords: ["ip", "host", "mac"] }
+        { id: "addresses", label: "IP addresses", catalog: "M05.3", keywords: ["ip", "host", "mac"] },
+        { id: "overlaps", label: "Overlaps and conflicts", catalog: "M05.4", keywords: ["overlap", "duplicate", "conflict", "mac", "full", "unused"] }
       ] },
       { id: "dns", label: "DNS", icon: "globe", items: [
         { id: "zones", label: "Zones", catalog: "M07.1", keywords: ["domain", "dnssec"] },

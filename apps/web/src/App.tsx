@@ -21,6 +21,7 @@ import { authConfigured, restoreSession, signIn, signOut, userManager } from "./
 import { useGovernance, type Me } from "./live/governance";
 import { liveSubnetEntity, liveZoneEntity, SubnetEndpoints, useInventory } from "./live/inventory";
 import { Capacity } from "./live/Capacity";
+import { ExecutiveDashboard, Issues, Ranges, Records } from "./live/screens";
 import type { User } from "oidc-client-ts";
 
 const ENTITIES: Record<string, { entity: EntityDef; seed: Row[]; description: string }> = {
@@ -208,7 +209,12 @@ function Shell({ live }: { live?: Live }) {
             title={label} description={def.description} onRecordTitle={setRecord} onDirtyChange={setDirty}
             request={request?.screen === active ? request.r : undefined} ops={liveScreen?.ops} loading={!!liveScreen && (inventoryScreen ? inv.loading : gov.loading)}
             extra={live && customerId && active === "subnets" ? row => <SubnetEndpoints api={live.api} customerId={customerId} subnetId={row.id} /> : undefined} />
-        ) : active === "capacity" ? (live ? <Capacity api={live.api} onRecordTitle={setRecord} onDirtyChange={setDirty} /> : <section className="page"><h1>Capacity and data volume</h1><p className="lead">Sign in to see the managed data per company. Demo mode has no database.</p></section>)
+        ) : live && active === "dashboard" ? <ExecutiveDashboard api={live.api} customerId={customerId} customerName={customer} onOpen={id => void navigate(id)} />
+        : live && active === "issues" ? <Issues key={customer} api={live.api} customerId={customerId} title="Issues and conflicts" description="Every problem SyNECC's checks found in this customer's imported DDI data: IPAM overlaps and conflicts, DHCP range problems and DNS consistency." onRecordTitle={setRecord} onDirtyChange={setDirty} />
+        : live && active === "overlaps" ? <Issues key={customer} api={live.api} customerId={customerId} scope="M05" title="Overlaps and conflicts" description="IPAM problems: subnets defined in several platforms, nested networks, IP conflicts, full and unused subnets, records outside every subnet." onRecordTitle={setRecord} onDirtyChange={setDirty} />
+        : live && active === "scopes" ? <Ranges key={customer} api={live.api} customerId={customerId} onRecordTitle={setRecord} onDirtyChange={setDirty} />
+        : live && active === "records" ? <Records key={customer} api={live.api} customerId={customerId} onRecordTitle={setRecord} onDirtyChange={setDirty} />
+        : active === "capacity" ? (live ? <Capacity api={live.api} onRecordTitle={setRecord} onDirtyChange={setDirty} /> : <section className="page"><h1>Capacity and data volume</h1><p className="lead">Sign in to see the managed data per company. Demo mode has no database.</p></section>)
         : active === "planner" ? <SubnetPlanner /> : active === "settings" ? <Settings /> : <Placeholder id={active} />}
       </main>
       {paletteOpen && <CommandPalette commands={commands} onRun={c => void run(c)} onClose={() => setPaletteOpen(false)} />}

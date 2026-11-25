@@ -15,6 +15,8 @@ export interface LoadOptions {
   source: string;
   result: ImportResult;
   chunkSize?: number;
+  /** Skip subnet usage and findings when another source of the same customer loads right after (bulk loads). */
+  skipDerived?: boolean;
 }
 
 export interface LoadSummary { runId: string; subnets: number; ranges: number; addresses: number; records: number; zones: number }
@@ -79,6 +81,12 @@ export async function loadSnapshot(db: Sql, opts: LoadOptions): Promise<LoadSumm
       FROM jsonb_to_recordset($1::jsonb) AS x(fqdn text, kind text, view text, signed boolean)`,
     s.zones.map(z => ({ fqdn: z.fqdn, kind: z.kind, view: z.view ?? "", signed: z.signed ?? null })), chunk, keys);
 
+  // Subnet usage spans every source of the customer, so refresh it for the whole customer.
+  if (!opts.skipDerived) {
+    await db.query("SELECT synecc.refresh_subnet_usage($1)", [customerId]);
+    // Hygiene checks (M05.4, M06.4, M07) run once per load and are stored for instant screens and dashboards.
+    await db.query("SELECT synecc.refresh_findings($1)", [customerId]);
+  }
   await db.query("UPDATE synecc.import_run SET status = 'succeeded', finished_at = now() WHERE id = $1", [run]);
   return { runId: run, subnets: subnets.length, ranges: s.ranges.length, addresses: s.addresses.length, records: s.records.length, zones: s.zones.length };
 }
