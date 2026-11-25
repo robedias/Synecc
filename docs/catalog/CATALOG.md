@@ -11,10 +11,10 @@ Generated from `synecc-catalog.json` (version 0.6.0-p1, updated 2026-11-24). Do 
 | M01 | Platform shell and experience | Platform | P2 | MVP | 55% |
 | M02 | Identity and access | Platform | P1 | MVP | 32% |
 | M03 | Governance | Platform | P1 | MVP | 45% |
-| M04 | Data integration and connectors | Data | P1 | MVP | 37% |
-| M05 | IPAM | Core DDI | P2 | MVP | 20% |
+| M04 | Data integration and connectors | Data | P1 | MVP | 40% |
+| M05 | IPAM | Core DDI | P2 | MVP | 26% |
 | M06 | DHCP | Core DDI | P2 | MVP | 12% |
-| M07 | DNS | Core DDI | P2 | MVP | 12% |
+| M07 | DNS | Core DDI | P2 | MVP | 20% |
 | M08 | Network discovery | Network | P4 | Later | 0% |
 | M09 | Network asset inventory | Network | P2 | MVP | 10% |
 | M10 | Topology and network explorer | Network | P4 | Later | 0% |
@@ -136,7 +136,7 @@ Brings data from every DDI and network platform into one normalized, versioned m
 | M04.1 Connector framework | Built | One plugin per vendor and method; Read-only contract; Schedules and retries; Run log with row-level errors | Connector, Platform instance, Import run, Import error | dashboard_10_integration_status, dashboard_6_integration_health |
 | M04.2 Infoblox importer | Built | Parse CSV export (header-* rows); Network views and DNS views kept apart; Extensible attributes to tags | Network, Network container, Range, Fixed address, Host record, Zone, Record, Member |  |
 | M04.3 Microsoft importer | Built | Parse the 16 IPAM export CSVs; Per-server scopes and zones; Exclusions and reservations | Subnet, Scope, Reservation, Exclusion, Zone, Record, Server |  |
-| M04.4 Snapshots and change detection | Specified | Snapshot per import run; Diff between runs (added, changed, removed); Feeds audit and trends | Snapshot, Change | api_sync_audit |
+| M04.4 Snapshots and change detection | Designed | Snapshot per import run; Diff between runs (added, changed, removed); Feeds audit and trends | Snapshot, Change | api_sync_audit |
 | M04.5 Credentials | Specified | Store connector credentials in the vault; Test connection; Rotation reminder | Credential reference | integration_credential_vault |
 | M04.6 CMDB connector (read-only) | Specified | Read configuration items (servers, endpoints, network devices) with IP, hostname, owner, location and status; Sources: ServiceNow CMDB REST API or a CSV export; more by plugin; Items join to subnets, IP addresses and DNS records on (customer, IP) for M05.7; Read-only in v1: never writes to the CMDB | CMDB configuration item, CMDB source | cmdb_ipam_global_sync_hub, cmdb_ipam_synchronization_hub |
 | M04.7 Infoblox Universal DDI (CSP) connector | Specified | Read IPAM, DNS and DHCP objects from the Infoblox Cloud Services Portal using the Universal DDI REST API; API key per customer from the vault, read-only role; Paging and incremental sync; Same normalized model as NIOS | Platform instance (UDDI), IP space, Address block, Subnet, Range, Fixed address, Auth zone, Record | dashboard_10_integration_status |
@@ -165,7 +165,7 @@ Every IPv4 and IPv6 block, subnet and address per customer, with hierarchy, util
 | Submodule | Stage | Functions | Objects | Stitch screens |
 | --- | --- | --- | --- | --- |
 | M05.1 IPAM dashboard | Specified | Total, used, free per customer; Top subnets near exhaustion; Growth trend | Address space | ipam_global_dashboard |
-| M05.2 Subnet tree and detail | Specified | Containers > subnets tree per network view; Subnet page with ranges, reservations, records, devices; IP heatmap per subnet | Network container, Subnet, IP address | subnet_management_with_tooltips, visual_ip_heatmap_with_tooltips |
+| M05.2 Subnet tree and detail | Built | Containers > subnets tree per network view; Subnet page with ranges, reservations, records, devices; IP heatmap per subnet | Network container, Subnet, IP address | subnet_management_with_tooltips, visual_ip_heatmap_with_tooltips |
 | M05.3 Address inventory | Specified | Search and filter every address; Export CSV | IP address | ip_asset_inventory |
 | M05.4 Overlaps and conflicts | Specified | Overlapping subnets across views and platforms; Same IP on two MACs; Reservations outside scope | Conflict | ipam_security_conflict_monitor |
 | M05.5 Reclamation | Not started | Stale addresses (not seen, no lease, no DNS); Reclaim candidates report | Reclaim candidate | ip_lifecycle_reclamation |
@@ -216,7 +216,7 @@ Zones, views and records across all DNS platforms, with zone health and record h
 
 | Submodule | Stage | Functions | Objects | Stitch screens |
 | --- | --- | --- | --- | --- |
-| M07.1 Zones and zone health | Specified | Zones per view and server; Checks: SOA, NS count, empty zone, missing reverse | Zone, View, Server | dashboard_15_dns_zone_health |
+| M07.1 Zones and zone health | Built | Zones per view and server; Checks: SOA, NS count, empty zone, missing reverse | Zone, View, Server | dashboard_15_dns_zone_health |
 | M07.2 Record explorer | Specified | Search records by name, type, value; Round-robin and multi-value records kept | Record |  |
 | M07.3 Record lifecycle | Specified | Stale records (no address, no device); Orphan CNAMEs; Missing PTR | Record finding | dashboard_19_dns_record_lifecycle |
 | M07.4 Propagation and DNSSEC | Not started | Serial consistency across servers; DNSSEC signing status | Zone serial, DNSSEC key | dns_propagation_monitor, dnssec_monitoring |

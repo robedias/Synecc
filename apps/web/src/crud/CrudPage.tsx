@@ -2,7 +2,7 @@
  * Standard CRUD page (M01.4): toolbar, smart data grid, floating bulk-action bar, advanced filters and record drawer.
  * The same page serves every record type; read-only entities (platform data in v1) only offer View and Export.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Download, Filter, Plus, Rows3, Rows4, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { applyQuery, emptyQuery, toCsv, type GridQuery } from "../engine/grid";
 import type { Values } from "../engine/form";
@@ -28,6 +28,8 @@ interface Props {
   /** Server-backed operations. When given, changes go through them and the list is refreshed from the server. */
   ops?: CrudOps;
   loading?: boolean;
+  /** Extra section in the record drawer. */
+  extra?: (row: Row) => ReactNode;
 }
 
 export interface CrudOps {
@@ -48,7 +50,7 @@ function download(name: string, content: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function CrudPage({ entity, rows, setRows, roleCanEdit, title, description, onRecordTitle, onDirtyChange, request, ops, loading }: Props) {
+export function CrudPage({ entity, rows, setRows, roleCanEdit, title, description, onRecordTitle, onDirtyChange, request, ops, loading, extra }: Props) {
   const canEdit = roleCanEdit && !entity.readOnly;
   const [query, setQuery] = useState<GridQuery>(() => emptyQuery(25));
   const [density, setDensity] = useStored<Density>("synecc.grid.density", "compact", isDensity);
@@ -212,7 +214,7 @@ export function CrudPage({ entity, rows, setRows, roleCanEdit, title, descriptio
           onSaveAndNew={(values, id) => void save(values, id).then(saved => { if (saved) setDrawer({ mode: "create", nonce: Date.now() }); })}
           onDelete={row => void remove([row]).then(ok => { if (ok) setDrawer(null); })}
           onClose={() => setDrawer(null)}
-          onDirtyChange={onDirtyChange} />
+          onDirtyChange={onDirtyChange} extra={extra} />
       )}
     </section>
   );

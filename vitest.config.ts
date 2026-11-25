@@ -9,7 +9,8 @@ export default defineConfig({
       "@synecc/ddi-model": src("ddi-model"),
       "@synecc/ui": src("ui"),
       "@synecc/db": src("db"),
-      "@synecc/connectors": src("connectors")
+      "@synecc/connectors": src("connectors"),
+      "@synecc/worker": fileURLToPath(new URL("./apps/worker/src/index.ts", import.meta.url))
     }
   },
   test: {

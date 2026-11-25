@@ -17,7 +17,8 @@
     "db:migrate": "tsx --env-file=.env packages/db/src/cli.ts migrate",
     "db:make-admin": "tsx --env-file=.env packages/db/src/cli.ts make-admin",
     "db:seed-dev": "tsx --env-file=.env packages/db/src/cli.ts seed-dev",
-    "import:dry-run": "tsx packages/connectors/src/cli.ts",
+    "import:dry-run": "tsx --conditions=source packages/connectors/src/cli.ts",
+    "import:load": "tsx --conditions=source --env-file=.env apps/worker/src/cli.ts",
     "dev:api":"pnpm --filter @synecc/api run dev",
     "dev:web": "pnpm --filter @synecc/web run dev",
     "check": "pnpm run typecheck && pnpm run lint && pnpm run test && pnpm run build"

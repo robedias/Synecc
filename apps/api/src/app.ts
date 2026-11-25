@@ -6,6 +6,7 @@ import { PALETTES, DEFAULT_PALETTE_ID } from "@synecc/ui";
 import type { Identity, TokenVerifier } from "./auth.js";
 import type { Database } from "./db.js";
 import { ApiError, registerGovernance } from "./governance.js";
+import { registerInventory } from "./inventory.js";
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -69,7 +70,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 
   app.get("/health", async () => ({ status: "ok", service: "synecc-api" }));
 
-  if (opts.db) registerGovernance(app, opts.db);
+  if (opts.db) { registerGovernance(app, opts.db); registerInventory(app, opts.db); }
   else app.get("/api/v1/me", async req => ({ identity: req.identity }));
 
   app.get("/api/v1/palettes", async () => ({ default: DEFAULT_PALETTE_ID, palettes: PALETTES }));

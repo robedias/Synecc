@@ -21,7 +21,9 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.2.17",
+    "@synecc/connectors": "workspace:*",
     "@synecc/db": "workspace:*",
+    "@synecc/worker": "workspace:*",
     "@types/pg": "^8.23.1"
   }
 }

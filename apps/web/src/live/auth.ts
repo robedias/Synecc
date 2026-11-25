@@ -47,7 +47,12 @@ async function doRestore(): Promise<User | null> {
     return user;
   }
   const user = await um.getUser();
-  return user && !user.expired ? user : null;
+  if (user && !user.expired) return user;
+  // Access tokens live 5 minutes; renew with the refresh token while the Keycloak session is still valid.
+  if (user?.refresh_token) {
+    try { return await um.signinSilent(); } catch { await um.removeUser(); }
+  }
+  return null;
 }
 
 export const signIn = () => userManager().signinRedirect();

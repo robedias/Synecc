@@ -1,0 +1,48 @@
+/**
+ * Operator command: import an export (or synthetic data) into the inventory of one customer.
+ * Runs with the owner connection in DATABASE_URL. Dev environments must use synthetic data only (AGENTS.md).
+ *   pnpm run import:load <customer code> synthetic [--source label]
+ *   pnpm run import:load <customer code> microsoft <export folder> [--source label]
+ *   pnpm run import:load <customer code> infoblox <file.csv> [--source label]
+ */
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import pg from "pg";
+import { importInfobloxCsv, importMicrosoftIpam, summarise, syntheticSnapshot, type ImportResult } from "@synecc/connectors";
+import { loadSnapshot } from "./load.js";
+
+async function main(): Promise<void> {
+  const args = process.argv.slice(2);
+  const sourceFlag = args.indexOf("--source");
+  const label = sourceFlag >= 0 ? args[sourceFlag + 1] : undefined;
+  const [code, kind, path] = args.filter((_, i) => sourceFlag < 0 || (i !== sourceFlag && i !== sourceFlag + 1));
+  if (!code || !kind) throw new Error("Usage: import:load <customer code> synthetic|microsoft <folder>|infoblox <file.csv> [--source label]");
+  if (process.env.SYNECC_ENV === "dev" && kind !== "synthetic") throw new Error("Dev uses synthetic data only (AGENTS.md). Load real exports in Staging with anonymised data.");
+
+  let result: ImportResult;
+  if (kind === "synthetic") result = syntheticSnapshot({ seed: [...code].reduce((a, c) => a + c.charCodeAt(0), 0) });
+  else if (kind === "microsoft" && path) result = importMicrosoftIpam(readdirSync(path).map(name => ({ name, text: readFileSync(join(path, name), "utf8") })));
+  else if (kind === "infoblox" && path) result = importInfobloxCsv(readFileSync(path, "utf8"), { file: path.replace(/^.*[\\/]/, "") });
+  else throw new Error("Unknown source kind or missing path");
+
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("DATABASE_URL is not set");
+  const client = new pg.Client({ connectionString: url });
+  await client.connect();
+  try {
+    const customer = (await client.query<{ id: string }>("SELECT id FROM synecc.customer WHERE code = $1", [code.toUpperCase()])).rows[0];
+    if (!customer) throw new Error(`No customer with code ${code}`);
+    await client.query("BEGIN");
+    const summary = await loadSnapshot(client, { customerId: customer.id, source: label ?? `${result.snapshot.platform}:${kind === "synthetic" ? "synthetic" : "file"}`, result });
+    await client.query("COMMIT");
+    console.info(summarise(result));
+    console.info(`\nLoaded into customer ${code.toUpperCase()} (import run ${summary.runId}).`);
+  } catch (e) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw e;
+  } finally {
+    await client.end();
+  }
+}
+
+main().catch((e: unknown) => { console.error(`Failed: ${e instanceof Error ? e.message : String(e)}`); process.exit(1); });

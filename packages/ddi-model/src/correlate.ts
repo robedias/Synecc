@@ -17,7 +17,7 @@ export type FindingCode =
   | "PTR_WITHOUT_A"        // PTR exists, its name has no A/AAAA pointing back to the address
   | "FORWARD_REVERSE_MISMATCH" // both exist but the PTR name is not one of the forward names
   | "OUTSIDE_SUBNETS"      // address is in no known subnet
-  | "NOT_IN_IPAM"          // address is in use (DNS, lease, CMDB) inside a known subnet but IPAM has no record
+  | "NOT_IN_IPAM"          // address is in use (DNS, lease, CMDB) inside a known subnet but has no IPAM record or reservation
   | "CMDB_NAME_MISMATCH";  // CMDB item name matches none of the DNS names for the address
 
 export interface Finding { code: FindingCode; severity: "info" | "warning"; message: string }
@@ -154,7 +154,8 @@ export function correlate(input: CorrelationInput): CorrelationResult {
       else if (!back.has(e.ip)) add("FORWARD_REVERSE_MISMATCH", "warning", `PTR for ${e.ip} names ${r}, but ${r} resolves to ${[...back].join(", ")}.`);
     }
     if (!e.subnetId) add("OUTSIDE_SUBNETS", "warning", `${e.ip} is not inside any known subnet.`);
-    else if (!e.addresses.some(a => a.kind === "ipam")) add("NOT_IN_IPAM", "info", `${e.ip} is in use but has no IPAM record.`);
+    // A DHCP reservation counts as managed; leases, DNS-only and CMDB-only addresses do not.
+    else if (!e.addresses.some(a => a.kind === "ipam" || a.kind === "reservation")) add("NOT_IN_IPAM", "info", `${e.ip} is in use but has no IPAM record or DHCP reservation.`);
     const dnsShort = new Set([...fwd, ...rev].map(shortName));
     for (const c of e.cmdb) {
       if (dnsShort.size && !dnsShort.has(shortName(c.name))) add("CMDB_NAME_MISMATCH", "info", `CMDB item ${c.name} has ${e.ip}, but DNS names it ${[...fwd, ...rev].join(", ")}.`);

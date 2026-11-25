@@ -638,7 +638,7 @@
         {
           "id": "M04.4",
           "name": "Snapshots and change detection",
-          "stage": "Specified",
+          "stage": "Designed",
           "functions": [
             "Snapshot per import run",
             "Diff between runs (added, changed, removed)",
@@ -806,7 +806,7 @@
         {
           "id": "M05.2",
           "name": "Subnet tree and detail",
-          "stage": "Specified",
+          "stage": "Built",
           "functions": [
             "Containers > subnets tree per network view",
             "Subnet page with ranges, reservations, records, devices",
@@ -1107,7 +1107,7 @@
         {
           "id": "M07.1",
           "name": "Zones and zone health",
-          "stage": "Specified",
+          "stage": "Built",
           "functions": [
             "Zones per view and server",
             "Checks: SOA, NS count, empty zone, missing reverse"

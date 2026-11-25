@@ -3,7 +3,7 @@
  * Fixed action bar: Delete on the left, Cancel / Save and new / Save on the right.
  * Keys: Ctrl+S saves, Esc cancels (asks first when there are unsaved changes).
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Lock, X } from "lucide-react";
 import { isDirty, normalize, validate, valuesOf, type Values } from "../engine/form";
 import type { EntityDef, Row } from "../engine/types";
@@ -22,9 +22,11 @@ interface Props {
   onDelete(row: Row): void;
   onClose(): void;
   onDirtyChange(dirty: boolean): void;
+  /** Extra read-only section under the form, for example the correlated endpoints of a subnet. */
+  extra?: (row: Row) => ReactNode;
 }
 
-export function RecordDrawer({ entity, mode, row, position, onMove, onSave, onSaveAndNew, onDelete, onClose, onDirtyChange }: Props) {
+export function RecordDrawer({ entity, mode, row, position, onMove, onSave, onSaveAndNew, onDelete, onClose, onDirtyChange, extra }: Props) {
   const initial = useRef<Values>(row ? valuesOf(row) : entity.blank());
   const [values, setValues] = useState<Values>(initial.current);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -122,6 +124,7 @@ export function RecordDrawer({ entity, mode, row, position, onMove, onSave, onSa
             );
           })}
           <button type="submit" hidden />
+          {row && extra && <div className="field wide drawer-extra">{extra(row)}</div>}
         </form>
 
         <footer className="drawer-foot">

@@ -40,11 +40,25 @@ docker compose -f infra/docker-compose.yml --env-file .env up -d
 pnpm run db:migrate   # applies packages/db/migrations to the Compose PostgreSQL
 pnpm run db:seed-dev  # synthetic customers, teams, people and grants (needs SYNECC_ENV=dev in .env)
 pnpm run db:make-admin you@systal.example   # first platform administrator (linked at first sign-in)
+pnpm run import:load CTSO synthetic          # synthetic subnets, addresses and DNS for the Dev customer CTSO
 pnpm run dev:api      # http://127.0.0.1:3000/health; /api/* requires a token from the synecc realm
 pnpm run dev:web      # http://localhost:5173 -> Sign in (Keycloak) or "Explore with demo data"
 ```
 
 Sign-in uses Keycloak (authorization code + PKCE). Create your user in the Keycloak admin console (realm `synecc`, http://localhost:8080/admin) with a verified email; new users must set up TOTP at first sign-in. What a person can see is decided by governance grants in PostgreSQL, never by the token.
+
+## Importing platform data
+
+Customer exports never enter the repository (`.gitignore` blocks `*.xlsx`, `*.pbix` and `data/customer-exports/`).
+
+```powershell
+# Parse only, print counts and issue codes (no record values); add --correlate for M05.7 finding counts
+pnpm run import:dry-run microsoft "<IPAM export folder>"
+python -I scripts/xlsx_sheets_to_csv.py "<Infoblox workbook.xlsx>" "<folder outside the repo>"
+pnpm run import:dry-run infoblox "<folder>\<sheet>.csv"
+# Load into one customer (replaces the previous snapshot of the same source). Dev accepts synthetic data only.
+pnpm run import:load <customer code> microsoft "<IPAM export folder>" --source microsoft-ipam:<label>
+```
 
 ## Documentation
 

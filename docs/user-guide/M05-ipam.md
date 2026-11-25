@@ -8,7 +8,7 @@ Every IPv4 and IPv6 block, subnet and address per customer, with hierarchy, util
 ## What you can do
 
 - **IPAM dashboard** (Specified): IPAM > Dashboard shows the customer's whole address space and where it is running out.
-- **Subnet tree and detail** (Specified): Expand the tree to a subnet. The heatmap shows each address: free, reserved, fixed, leased or conflict.
+- **Subnet tree and detail** (Built): Expand the tree to a subnet. The heatmap shows each address: free, reserved, fixed, leased or conflict.
 - **Address inventory** (Specified): IPAM > Addresses lists every known address with its source, device and DNS name.
 - **Overlaps and conflicts** (Specified): IPAM > Conflicts lists overlaps and duplicate assignments, worst first.
 - **Reclamation** (Not started): Lists addresses with no sign of use for N days, as candidates to free.
@@ -36,4 +36,24 @@ Address utilization, CIDR and VLSM, Correlation by IP address, Forward/reverse D
 
 ## How-to
 
-_To be written when the module is built._
+### See every endpoint in a subnet (M05.7)
+
+1. Sign in, pick the customer in the top bar and open **DDI Operations > IPAM > Subnets**.
+2. Open a subnet (eye icon or double-click). The drawer shows the subnet details and, below them, **Endpoints**: every address SyNECC knows in that subnet.
+3. Each row joins what the platforms say about the address: IPAM record or DHCP reservation, MAC address, DNS names (A/AAAA and PTR) and, once the CMDB connector is configured, the CMDB item.
+4. The **Findings** column flags inconsistencies. Hover a finding for the full sentence:
+   - **No PTR**: the name resolves to the address, but the address has no reverse (PTR) record.
+   - **PTR without A**: the reverse record names a host that does not resolve.
+   - **A/PTR mismatch**: the reverse record names a host that resolves to a different address.
+   - **Not in IPAM**: the address is in use (DNS, lease) but has no IPAM record or DHCP reservation.
+   - **Outside subnets**: the address is in no subnet known to SyNECC (shown in reports, not inside a subnet).
+5. Tick **Only with findings** to see just the addresses to fix.
+
+Without a DNS grant for the customer, DNS names and DNS checks are hidden and the drawer says so.
+
+### Load data (operators)
+
+Imports run outside the web app with the operator commands (see the README):
+
+- `pnpm run import:dry-run infoblox <file.csv>` or `... microsoft <export folder>`: parse an export and print counts only; nothing is written.
+- `pnpm run import:load <customer code> synthetic|microsoft|infoblox ...`: load a snapshot into one customer. A new load of the same source replaces the previous one. Dev environments accept synthetic data only.

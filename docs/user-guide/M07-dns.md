@@ -7,7 +7,7 @@ Zones, views and records across all DNS platforms, with zone health and record h
 
 ## What you can do
 
-- **Zones and zone health** (Specified): DNS > Zones lists zones with a health score; open one to see which checks failed.
+- **Zones and zone health** (Built): DNS > Zones lists zones with a health score; open one to see which checks failed.
 - **Record explorer** (Specified): DNS > Records. Filter by type; one name can hold several records.
 - **Record lifecycle** (Specified): DNS > Cleanup lists records that point nowhere, worst first.
 - **Propagation and DNSSEC** (Not started): Needs live queries to authoritative servers (P5).

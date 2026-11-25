@@ -19,6 +19,7 @@ import { ConfirmProvider, ToastProvider, UNSAVED, isBool, isString, isStringArra
 import { ApiClient } from "./live/api";
 import { authConfigured, restoreSession, signIn, signOut, userManager } from "./live/auth";
 import { useGovernance, type Me } from "./live/governance";
+import { liveSubnetEntity, liveZoneEntity, SubnetEndpoints, useInventory } from "./live/inventory";
 import type { User } from "oidc-client-ts";
 
 const ENTITIES: Record<string, { entity: EntityDef; seed: Row[]; description: string }> = {
@@ -166,7 +167,17 @@ function Shell({ live }: { live?: Live }) {
     if (kind === "rec" && id) setRequest({ screen, r: { kind: "open", id, nonce: Date.now() } });
   };
 
-  const liveScreen = live && LIVE_SCREENS.has(active) ? gov.screens?.[active as keyof NonNullable<typeof gov.screens>] : undefined;
+  const customerId = live ? gov.data.customers.find(c => c.name === customer)?.id : undefined;
+  const inv = useInventory(live?.api, customerId, active);
+  const inventoryScreen = live && (active === "subnets" || active === "zones") ? {
+    entity: active === "subnets" ? liveSubnetEntity : liveZoneEntity,
+    rows: inv.rows,
+    description: active === "subnets"
+      ? "Subnets imported from the selected customer's DDI platforms. Open one to see every endpoint in it, correlated across IPAM, DHCP and DNS."
+      : "DNS zones imported from the selected customer's platforms.",
+    ops: undefined
+  } : undefined;
+  const liveScreen = inventoryScreen ?? (live && LIVE_SCREENS.has(active) ? gov.screens?.[active as keyof NonNullable<typeof gov.screens>] : undefined);
   const def = liveScreen ? { entity: liveScreen.entity, seed: liveScreen.rows, description: liveScreen.description } : ENTITIES[active];
 
   // Save the palette to the profile when signed in (M02.5); per-browser storage stays as the fast path.
@@ -188,12 +199,14 @@ function Shell({ live }: { live?: Live }) {
         openGroups={openGroups} setOpenGroups={setOpenGroups} favorites={favorites} recents={recents}
         onToggleFavorite={onToggleFavorite} onNavigate={id => void navigate(id)} />
       <main className="main" id="main">
+        {inventoryScreen && inv.error && <p className="notice error-note">{inv.error}</p>}
         {live && gov.error && <p className="notice error-note">Could not reach the SyNECC API: {gov.error}. Is <code>pnpm run dev:api</code> running?</p>}
         {def ? (
-          <CrudPage key={`${active}-${def.entity.customerScoped ? customer : ""}`} entity={def.entity} rows={rows}
+          <CrudPage key={`${active}-${def.entity.customerScoped || inventoryScreen ? customer : ""}`} entity={def.entity} rows={rows}
             setRows={def.entity.customerScoped ? () => undefined : setRows} roleCanEdit={role === "platform-admin"}
             title={label} description={def.description} onRecordTitle={setRecord} onDirtyChange={setDirty}
-            request={request?.screen === active ? request.r : undefined} ops={liveScreen?.ops} loading={!!liveScreen && gov.loading} />
+            request={request?.screen === active ? request.r : undefined} ops={liveScreen?.ops} loading={!!liveScreen && (inventoryScreen ? inv.loading : gov.loading)}
+            extra={live && customerId && active === "subnets" ? row => <SubnetEndpoints api={live.api} customerId={customerId} subnetId={row.id} /> : undefined} />
         ) : active === "planner" ? <SubnetPlanner /> : active === "settings" ? <Settings /> : <Placeholder id={active} />}
       </main>
       {paletteOpen && <CommandPalette commands={commands} onRun={c => void run(c)} onClose={() => setPaletteOpen(false)} />}

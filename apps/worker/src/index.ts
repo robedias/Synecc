@@ -1,7 +1,10 @@
 /**
  * SyNECC worker (catalogue M04, M16): runs imports, snapshots, discovery and report jobs off the request path.
- * P0 stub: the job queue (pg-boss on PostgreSQL) and the first connectors arrive in phase P1.
+ * P1: file imports (Infoblox CSV, Microsoft IPAM export) loaded per customer and source. The job queue
+ * (pg-boss on PostgreSQL) arrives with scheduled API connectors.
  */
+export * from "./load.js";
+
 export interface Job {
   name: string;
   run(): Promise<void>;
