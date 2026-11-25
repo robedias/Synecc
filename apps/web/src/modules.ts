@@ -79,6 +79,9 @@ export const CONTEXTS: readonly ModuleContext[] = [
       { id: "integration", label: "Integration", icon: "plug", items: [
         { id: "connectors", label: "Connectors", catalog: "M04.1", keywords: ["infoblox", "microsoft", "api", "uddi"] }
       ] },
+      { id: "operations", label: "Operations", icon: "gauge", items: [
+        { id: "capacity", label: "Capacity and data volume", catalog: "M24.2", keywords: ["count", "records", "tables", "size", "report", "company", "volume"] }
+      ] },
       { id: "me", label: "My settings", icon: "user", items: [
         { id: "settings", label: "Time zones and clocks", catalog: "M02.5", keywords: ["gmt", "clock", "timezone"] }
       ] }

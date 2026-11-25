@@ -4,6 +4,7 @@
  * (pg-boss on PostgreSQL) arrives with scheduled API connectors.
  */
 export * from "./load.js";
+export * from "./demo-seed.js";
 
 export interface Job {
   name: string;

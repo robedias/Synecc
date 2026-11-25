@@ -1,6 +1,7 @@
 /**
  * Operator command: import an export (or synthetic data) into the inventory of one customer.
  * Runs with the owner connection in DATABASE_URL. Dev environments must use synthetic data only (AGENTS.md).
+ *   pnpm run db:seed-demo [--scale 0.5]       full synthetic demo: governance + two platforms per company (Dev only)
  *   pnpm run import:load <customer code> synthetic [--source label]
  *   pnpm run import:load <customer code> microsoft <export folder> [--source label]
  *   pnpm run import:load <customer code> infoblox <file.csv> [--source label]
@@ -10,9 +11,34 @@ import { join } from "node:path";
 import pg from "pg";
 import { importInfobloxCsv, importMicrosoftIpam, summarise, syntheticSnapshot, type ImportResult } from "@synecc/connectors";
 import { loadSnapshot } from "./load.js";
+import { seedDemo } from "./demo-seed.js";
+
+async function seedDemoCommand(args: string[]): Promise<void> {
+  if (process.env.SYNECC_ENV !== "dev") throw new Error("The demo dataset is for Dev only: set SYNECC_ENV=dev");
+  const i = args.indexOf("--scale");
+  const scale = i >= 0 ? Number(args[i + 1]) : 1;
+  if (!(scale > 0 && scale <= 5)) throw new Error("--scale must be between 0 and 5");
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("DATABASE_URL is not set");
+  const client = new pg.Client({ connectionString: url });
+  await client.connect();
+  try {
+    await client.query("BEGIN");
+    const s = await seedDemo(client, { scale, log: m => console.info(m) });
+    await client.query("COMMIT");
+    await client.query("ANALYZE");
+    console.info(`\nDemo loaded: ${s.customers} customers, ${s.teams} teams, ${s.people} people, ${s.grants} grants, ${s.rows.toLocaleString("en-GB")} inventory rows in ${s.seconds} s.`);
+  } catch (e) {
+    await client.query("ROLLBACK").catch(() => undefined);
+    throw e;
+  } finally {
+    await client.end();
+  }
+}
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
+  if (args[0] === "seed-demo") return seedDemoCommand(args.slice(1));
   const sourceFlag = args.indexOf("--source");
   const label = sourceFlag >= 0 ? args[sourceFlag + 1] : undefined;
   const [code, kind, path] = args.filter((_, i) => sourceFlag < 0 || (i !== sourceFlag && i !== sourceFlag + 1));

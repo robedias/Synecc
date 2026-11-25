@@ -54,6 +54,22 @@ export function registerInventory(app: FastifyInstance, db: Database): void {
     return { items: r.rows };
   }));
 
+  /** M24.2 managed data per company (counts only, per granted module) and M24.1 table inventory (administrators). */
+  app.get("/api/v1/admin/capacity", req => run(req, async q => {
+    const companies = (await q.query<{ customer_id: string; code: string | null; name: string; status: string; metrics: Record<string, number | string> }>(
+      "SELECT customer_id, code, name, status, metrics FROM synecc.capacity_report()")).rows;
+    const admin = (await q.query<{ ok: boolean }>("SELECT synecc.is_platform_admin() AS ok")).rows[0]?.ok ?? false;
+    const tables = admin ? (await q.query<{ table_name: string; row_count: string | number; total_bytes: string | number; index_bytes: string | number }>(
+      "SELECT table_name, row_count, total_bytes, index_bytes FROM synecc.table_inventory()")).rows
+      .map(t => ({ table: t.table_name, rows: Number(t.row_count), bytes: Number(t.total_bytes), indexBytes: Number(t.index_bytes) })) : [];
+    return {
+      generatedAt: new Date().toISOString(),
+      admin,
+      companies: companies.map(c => ({ id: c.customer_id, code: c.code, name: c.name, status: c.status, metrics: c.metrics })),
+      tables
+    };
+  }));
+
   /** M05.7: every endpoint inside one subnet, joined across IPAM, DHCP, DNS (and CMDB once its connector lands). */
   app.get("/api/v1/customers/:id/subnets/:subnetId/endpoints", req => run(req, async q => {
     const { id, subnetId } = subnetParams.parse(req.params);

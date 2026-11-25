@@ -26,3 +26,4 @@ write how-to steps and screenshots below the generated block as the module is bu
 - [M21 Public API and data feeds](M21-public-api-and-data-feeds.md)
 - [M22 Write-back and automation (v2)](M22-write-back-and-automation-v2.md)
 - [M23 ITSM and ticketing integration (Serval)](M23-itsm-and-ticketing-integration-serval.md)
+- [M24 Capacity and data volume](M24-capacity-and-data-volume.md)

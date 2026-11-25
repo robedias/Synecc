@@ -20,6 +20,7 @@ import { ApiClient } from "./live/api";
 import { authConfigured, restoreSession, signIn, signOut, userManager } from "./live/auth";
 import { useGovernance, type Me } from "./live/governance";
 import { liveSubnetEntity, liveZoneEntity, SubnetEndpoints, useInventory } from "./live/inventory";
+import { Capacity } from "./live/Capacity";
 import type { User } from "oidc-client-ts";
 
 const ENTITIES: Record<string, { entity: EntityDef; seed: Row[]; description: string }> = {
@@ -207,7 +208,8 @@ function Shell({ live }: { live?: Live }) {
             title={label} description={def.description} onRecordTitle={setRecord} onDirtyChange={setDirty}
             request={request?.screen === active ? request.r : undefined} ops={liveScreen?.ops} loading={!!liveScreen && (inventoryScreen ? inv.loading : gov.loading)}
             extra={live && customerId && active === "subnets" ? row => <SubnetEndpoints api={live.api} customerId={customerId} subnetId={row.id} /> : undefined} />
-        ) : active === "planner" ? <SubnetPlanner /> : active === "settings" ? <Settings /> : <Placeholder id={active} />}
+        ) : active === "capacity" ? (live ? <Capacity api={live.api} onRecordTitle={setRecord} onDirtyChange={setDirty} /> : <section className="page"><h1>Capacity and data volume</h1><p className="lead">Sign in to see the managed data per company. Demo mode has no database.</p></section>)
+        : active === "planner" ? <SubnetPlanner /> : active === "settings" ? <Settings /> : <Placeholder id={active} />}
       </main>
       {paletteOpen && <CommandPalette commands={commands} onRun={c => void run(c)} onClose={() => setPaletteOpen(false)} />}
     </div>

@@ -2,7 +2,7 @@
   "meta": {
     "product": "SyNECC",
     "fullName": "Systal Network Command Center",
-    "version": "0.6.0-p1",
+    "version": "0.7.0-p1",
     "updated": "2026-11-24",
     "owner": "Roberto",
     "stages": [
@@ -3004,6 +3004,106 @@
           "help": "Version 2."
         }
       ]
+    },
+    {
+      "id": "M24",
+      "name": "Capacity and data volume",
+      "group": "Platform",
+      "phase": "P1",
+      "priority": "MVP",
+      "purpose": "Shows how much data SyNECC manages: every table with its object and record count, and a consolidated report of managed objects per company for network engineers and administrators.",
+      "depends_on": [
+        "M03",
+        "M04"
+      ],
+      "integrations": [
+        {
+          "target": "M19",
+          "how": "Administration menu entry 'Capacity and data volume' for network engineers and administrators."
+        },
+        {
+          "target": "M20",
+          "how": "The Build Panel 'Capacity' tab lists every table, its module, object and record count from the latest snapshot."
+        },
+        {
+          "target": "M13",
+          "how": "The per-company report exports to CSV now, Word and HTML with the report engine."
+        }
+      ],
+      "concepts": [
+        "Capacity planning",
+        "Data volume per tenant",
+        "Licence object counting (Infoblox managed objects)",
+        "Storage growth",
+        "Row-level security on aggregates"
+      ],
+      "knowledge": [
+        "PostgreSQL statistics (pg_total_relation_size, pg_stat_user_tables)",
+        "Infoblox licensing by managed objects (DDI objects)"
+      ],
+      "books": [],
+      "personas": [
+        "Network Engineer",
+        "Network Architect",
+        "DDI Architect"
+      ],
+      "prerequisites": [
+        "Inventory tables (M04, done)",
+        "Governance grants (M03, done)"
+      ],
+      "submodules": [
+        {
+          "id": "M24.1",
+          "name": "Data model and table inventory",
+          "stage": "Built",
+          "functions": [
+            "Every database table with its module, object, record count and size",
+            "Build Panel Capacity tab generated from the Dev database (synthetic data)",
+            "Catalogue check: every table is documented"
+          ],
+          "objects": [
+            "Table",
+            "Object type",
+            "Record count"
+          ],
+          "screens": [],
+          "help": "Open the Build Panel, tab Capacity, to see every table, the object it stores and how many records it holds."
+        },
+        {
+          "id": "M24.2",
+          "name": "Managed data per company",
+          "stage": "Built",
+          "functions": [
+            "One row per company: subnets (IPv4, IPv6), containers, DHCP ranges, addresses, reservations, DNS records by type, zones, sources, last import, people and active grants",
+            "Totals across all companies",
+            "Counts only for modules the viewer is granted; administrators see every company",
+            "Export to CSV"
+          ],
+          "objects": [
+            "Capacity report",
+            "Company totals"
+          ],
+          "screens": [],
+          "help": "Open Administration > Capacity and data volume. Each row is one company; use Export for a CSV. You only see companies and modules you are granted."
+        },
+        {
+          "id": "M24.3",
+          "name": "Growth, thresholds and licence counting",
+          "stage": "Specified",
+          "functions": [
+            "Daily snapshot of counts to show growth",
+            "Thresholds and alerts when a company or table grows past a limit",
+            "Count Infoblox licensed DDI objects per company"
+          ],
+          "objects": [
+            "Capacity snapshot",
+            "Threshold"
+          ],
+          "screens": [],
+          "help": "Planned: trends and thresholds for managed data per company."
+        }
+      ],
+      "references": []
     }
   ],
   "apps": [
@@ -4428,5 +4528,85 @@
       "M01",
       "Reference"
     ]
+  ],
+  "tables": [
+    {
+      "table": "customer",
+      "module": "M03",
+      "object": "Customer (company)",
+      "description": "Every company served by the deployment; every other object belongs to one."
+    },
+    {
+      "table": "person",
+      "module": "M03",
+      "object": "Person",
+      "description": "Systal and customer staff; linked to Keycloak at first sign-in."
+    },
+    {
+      "table": "team",
+      "module": "M03",
+      "object": "Team",
+      "description": "Systal teams that receive grants."
+    },
+    {
+      "table": "team_member",
+      "module": "M03",
+      "object": "Team membership",
+      "description": "Which person belongs to which team."
+    },
+    {
+      "table": "access_grant",
+      "module": "M03",
+      "object": "Access grant",
+      "description": "Customer x modules x role, for a team or a person, with validity dates."
+    },
+    {
+      "table": "audit_event",
+      "module": "M16",
+      "object": "Audit event",
+      "description": "Append-only history of every governance change."
+    },
+    {
+      "table": "import_run",
+      "module": "M04",
+      "object": "Import run",
+      "description": "One load of one platform source into one company, with counts and issues."
+    },
+    {
+      "table": "ipam_subnet",
+      "module": "M05",
+      "object": "Subnet / container",
+      "description": "IPv4 and IPv6 networks and containers per platform source."
+    },
+    {
+      "table": "ddi_range",
+      "module": "M06",
+      "object": "Range",
+      "description": "DHCP pools, exclusions, reserved and IPAM ranges."
+    },
+    {
+      "table": "ipam_address",
+      "module": "M05",
+      "object": "IP address",
+      "description": "IPAM records, fixed addresses, host addresses and DHCP reservations."
+    },
+    {
+      "table": "dns_record",
+      "module": "M07",
+      "object": "DNS record",
+      "description": "A, AAAA, PTR, CNAME, MX, TXT, SRV and other records."
+    },
+    {
+      "table": "dns_zone",
+      "module": "M07",
+      "object": "DNS zone",
+      "description": "Authoritative, reverse, forward, delegated and conditional-forwarder zones."
+    },
+    {
+      "table": "synecc_migrations",
+      "module": "M20",
+      "object": "Migration",
+      "description": "Applied database migrations (operations)."
+    }
   ]
 }

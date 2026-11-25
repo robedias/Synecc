@@ -73,6 +73,17 @@ describe("inventory API", () => {
     expect(body.endpoints.find((e: { ip: string }) => e.ip === "10.20.24.10").names).toEqual(["srv-ex01"]); // IPAM host name only
   });
 
+  it("capacity: per-company counts respect grants; table inventory only for administrators", async () => {
+    const both = (await get("kc-both", "/api/v1/admin/capacity")).json();
+    expect(both.admin).toBe(false);
+    expect(both.tables).toEqual([]);
+    expect(both.companies.map((c: { name: string }) => c.name)).toEqual(["Acme"]);
+    expect(both.companies[0].metrics).toMatchObject({ subnets_v4: 2, containers: 1, addresses: 2, dns_records: 3, zones: 2, sources: 1 });
+    const ipamOnly = (await get("kc-ipam", "/api/v1/admin/capacity")).json();
+    expect(ipamOnly.companies.find((c: { name: string }) => c.name === "Acme").metrics.dns_records).toBeUndefined();
+    expect(ipamOnly.companies.find((c: { name: string }) => c.name === "Globex").metrics.subnets_v4).toBeUndefined();
+  });
+
   it("enforces module and customer isolation", async () => {
     expect((await get("kc-ipam", `/api/v1/customers/${ids.acme}/zones`)).json().error.code).toBe("MODULE_NOT_GRANTED");
     expect((await get("kc-ipam", `/api/v1/customers/${ids.globex}/subnets`)).statusCode).toBe(403);

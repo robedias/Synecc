@@ -41,6 +41,7 @@ Generated from `docs/catalog/synecc-catalog.json`. Do not edit by hand.
 
 ## D
 
+- **Data model and table inventory** (M24.1 Capacity and data volume): Open the Build Panel, tab Capacity, to see every table, the object it stores and how many records it holds.
 - **DDI** (Glossary): DNS, DHCP and IP address management, managed together.
 - **Device licence and software lifecycle** (M19.5 Administration and settings): Admin > Licences and versions. See what expires soon, which devices run old versions and which advisories affect them.
 - **Device list and detail** (M09.1 Network asset inventory): Devices > List. Each device shows the addresses, DNS names and reservations linked to it.
@@ -66,6 +67,7 @@ Generated from `docs/catalog/synecc-catalog.json`. Do not edit by hand.
 
 - **Geographic view** (M10.3 Topology and network explorer): Sites need coordinates (from governance or CMDB).
 - **Global search** (M01.3 Platform shell and experience): Press Ctrl+K anywhere and type a few words, for example 'subnets', 'add team' or a customer name. Use the arrow keys and Enter.
+- **Growth, thresholds and licence counting** (M24.3 Capacity and data volume): Planned: trends and thresholds for managed data per company.
 
 ## H
 
@@ -96,6 +98,7 @@ Generated from `docs/catalog/synecc-catalog.json`. Do not edit by hand.
 
 ## M
 
+- **Managed data per company** (M24.2 Capacity and data volume): Open Administration > Capacity and data volume. Each row is one company; use Export for a CSV. You only see companies and modules you are granted.
 - **Microsoft importer** (M04.3 Data integration and connectors): Upload the Microsoft IPAM export folder (zip) in Admin > Imports.
 - **Module catalogue and panel** (M20.1 Documentation and help): docs/panel/index.html. Regenerate with python docs/catalog/build_catalog.py.
 

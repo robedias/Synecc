@@ -40,7 +40,8 @@ docker compose -f infra/docker-compose.yml --env-file .env up -d
 pnpm run db:migrate   # applies packages/db/migrations to the Compose PostgreSQL
 pnpm run db:seed-dev  # synthetic customers, teams, people and grants (needs SYNECC_ENV=dev in .env)
 pnpm run db:make-admin you@systal.example   # first platform administrator (linked at first sign-in)
-pnpm run import:load CTSO synthetic          # synthetic subnets, addresses and DNS for the Dev customer CTSO
+pnpm run db:seed-demo                        # full fake dataset: 8 companies, 2 platforms each, ~830k records, injected network issues
+pnpm run capacity:snapshot                   # refresh the Build Panel Capacity tab (docs/panel/capacity.json)
 pnpm run dev:api      # http://127.0.0.1:3000/health; /api/* requires a token from the synecc realm
 pnpm run dev:web      # http://localhost:5173 -> Sign in (Keycloak) or "Explore with demo data"
 ```

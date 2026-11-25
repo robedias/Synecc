@@ -1,6 +1,6 @@
 # SyNECC module catalogue
 
-Generated from `synecc-catalog.json` (version 0.6.0-p1, updated 2026-11-24). Do not edit by hand.
+Generated from `synecc-catalog.json` (version 0.7.0-p1, updated 2026-11-24). Do not edit by hand.
 
 > Every change to a module updates this file (stage, functions, objects), the help entries and the user guide in the same pull request.
 
@@ -31,6 +31,7 @@ Generated from `synecc-catalog.json` (version 0.6.0-p1, updated 2026-11-24). Do 
 | M21 | Public API and data feeds | Data | P3 | Later | 0% |
 | M22 | Write-back and automation (v2) | Data | P6 | v2 | 0% |
 | M23 | ITSM and ticketing integration (Serval) | Data | P3 | MVP | 7% |
+| M24 | Capacity and data volume | Platform | P1 | MVP | 47% |
 
 ## M01 Platform shell and experience
 
@@ -603,3 +604,27 @@ Connects SyNECC to the Serval ticket tool: read tickets and alerts linked to cus
 | M23.1 Serval connector | Specified | Read tickets and alerts; Map Serval accounts to SyNECC customers | Ticket, Ticket link | incident_triage_center |
 | M23.2 Ticket context in SyNECC | Not started | Show open tickets on device, subnet and zone pages; Ticket history per customer | Ticket link |  |
 | M23.3 Ticket creation (v2) | Not started | Open a Serval ticket from an alert or plan | Ticket request |  |
+
+## M24 Capacity and data volume
+
+Shows how much data SyNECC manages: every table with its object and record count, and a consolidated report of managed objects per company for network engineers and administrators.
+
+- **Group / phase / priority:** Platform / P1 / MVP
+- **Depends on:** M03 Governance, M04 Data integration and connectors
+- **Personas:** Network Engineer, Network Architect, DDI Architect
+- **Concepts:** Capacity planning, Data volume per tenant, Licence object counting (Infoblox managed objects), Storage growth, Row-level security on aggregates
+- **Network knowledge and standards:** PostgreSQL statistics (pg_total_relation_size, pg_stat_user_tables), Infoblox licensing by managed objects (DDI objects)
+- **Books:** 
+- **Prerequisites:** Inventory tables (M04, done); Governance grants (M03, done)
+
+**Correlations**
+
+- Administration and settings: Administration menu entry 'Capacity and data volume' for network engineers and administrators.
+- Documentation and help: The Build Panel 'Capacity' tab lists every table, its module, object and record count from the latest snapshot.
+- Reports and compliance: The per-company report exports to CSV now, Word and HTML with the report engine.
+
+| Submodule | Stage | Functions | Objects | Stitch screens |
+| --- | --- | --- | --- | --- |
+| M24.1 Data model and table inventory | Built | Every database table with its module, object, record count and size; Build Panel Capacity tab generated from the Dev database (synthetic data); Catalogue check: every table is documented | Table, Object type, Record count |  |
+| M24.2 Managed data per company | Built | One row per company: subnets (IPv4, IPv6), containers, DHCP ranges, addresses, reservations, DNS records by type, zones, sources, last import, people and active grants; Totals across all companies; Counts only for modules the viewer is granted; administrators see every company; Export to CSV | Capacity report, Company totals |  |
+| M24.3 Growth, thresholds and licence counting | Specified | Daily snapshot of counts to show growth; Thresholds and alerts when a company or table grows past a limit; Count Infoblox licensed DDI objects per company | Capacity snapshot, Threshold |  |

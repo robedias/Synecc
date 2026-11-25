@@ -5,3 +5,4 @@ export * from "./infoblox-csv.js";
 export * from "./microsoft-ipam.js";
 export * from "./summary.js";
 export * from "./synthetic.js";
+export * from "./demo.js";

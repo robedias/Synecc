@@ -185,6 +185,7 @@ td.wide { min-width: 220px; }
     <a href="#tree">Tree view</a>
     <a href="#map">Application map</a>
     <a href="#catalogue">Catalogue table</a>
+    <a href="#capacity">Capacity</a>
     <a href="#screens">Stitch screens</a>
     <a href="#knowledge">Knowledge</a>
     <a href="#help">Help</a>
@@ -199,6 +200,7 @@ td.wide { min-width: 220px; }
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script src="catalog.js"></script>
 <script src="layouts.js"></script>
+<script src="capacity.js"></script>
 <script>
 (function () {
   const STAGES = ["Not started", "Specified", "Designed", "Built", "Tested", "Documented"];
@@ -315,6 +317,39 @@ td.wide { min-width: 220px; }
       <div class="toolbar"><input id="catq" type="search" placeholder="Filter the table" aria-label="Filter catalogue"><span class="muted" id="catn"></span></div>
       <div class="table-wrap"><table class="wide-table"><thead><tr><th>Module</th><th>Submodule</th><th>Objects</th><th>Functional concepts</th><th>Functions</th><th>Stitch screens</th><th>Stage</th><th>Documentation (help)</th></tr></thead>
       <tbody id="catbody">${rows.map(({ m, s }) => `<tr><td><span class="mono">${esc(m.id)}</span> ${esc(m.name)}</td><td><span class="mono">${esc(s.id)}</span> ${esc(s.name)}</td><td>${esc(s.objects.join(", "))}</td><td class="wide">${esc(m.concepts.slice(0, 4).join(", "))}</td><td class="wide">${esc(s.functions.join("; "))}</td><td class="mono">${esc(s.screens.join(", "))}</td><td><span class="stage" data-s="${stageIdx(s.stage)}">${esc(s.stage)}</span></td><td class="wide">${esc(s.help)}</td></tr>`).join("")}</tbody></table></div>`;
+  }
+
+  // ---------- Capacity (M24.1): every table, its module and object, record counts per company ----------
+  function viewCapacity() {
+    const K = window.SYNECC_CAPACITY;
+    const docs = C.tables || [];
+    if (!K) return `<p class="lead">No capacity snapshot yet. Run <span class="mono">pnpm run capacity:snapshot</span> against the Dev database.</p>`;
+    const fmt = n => Number(n || 0).toLocaleString("en-GB");
+    const mb = b => (b / 1048576).toLocaleString("en-GB", { maximumFractionDigits: 1 });
+    const byTable = Object.fromEntries(K.tables.map(t => [t.table, t]));
+    const all = [...new Set([...docs.map(d => d.table), ...K.tables.map(t => t.table)])];
+    const totalRows = K.tables.reduce((n, t) => n + t.rows, 0), totalBytes = K.tables.reduce((n, t) => n + t.bytes, 0);
+    const companyTables = ["ipam_subnet", "ddi_range", "ipam_address", "dns_record", "dns_zone", "import_run", "access_grant"];
+    const label = t => (docs.find(d => d.table === t) || {}).object || t;
+    const undocumented = K.tables.filter(t => !docs.some(d => d.table === t.table));
+    return `<p class="lead">Every table of the SyNECC database with the module and object it stores, and how many records it holds. Snapshot of <b>${esc(K.environment)}</b>, ${esc(K.generatedAt.replace("T", " ").slice(0, 16))} UTC. Refresh with <span class="mono">pnpm run capacity:snapshot</span>. The same numbers per company are in the application under Administration &gt; Capacity and data volume (M24.2).</p>
+      <div class="kpis">
+        <div class="kpi"><div class="v">${all.length}</div><div class="l">Tables</div></div>
+        <div class="kpi"><div class="v">${fmt(totalRows)}</div><div class="l">Records</div></div>
+        <div class="kpi"><div class="v">${mb(totalBytes)} MB</div><div class="l">Size incl. indexes</div></div>
+        <div class="kpi"><div class="v">${K.companies.length}</div><div class="l">Companies</div></div>
+        <div class="kpi"><div class="v">${undocumented.length}</div><div class="l">Undocumented tables</div></div>
+      </div>
+      <h2>Tables</h2>
+      <div class="toolbar"><input id="capq" type="search" placeholder="Filter tables, modules or objects" aria-label="Filter tables"></div>
+      <div class="table-wrap" style="max-height:none"><table><thead><tr><th>Table</th><th>Module</th><th>Object</th><th>What it stores</th><th style="text-align:right">Records</th><th style="text-align:right">Size (MB)</th><th style="text-align:right">Indexes (MB)</th></tr></thead><tbody id="capbody">
+      ${all.map(t => { const d = docs.find(x => x.table === t) || {}; const s = byTable[t] || { rows: 0, bytes: 0, indexBytes: 0 };
+        return `<tr><td class="mono">${esc(t)}</td><td>${d.module ? `<span class="mono">${esc(d.module)}</span> ${esc(nameOf(d.module))}` : '<span class="prio" data-p="Gated">Undocumented</span>'}</td><td>${esc(d.object || "")}</td><td class="wide">${esc(d.description || "")}</td><td class="mono" style="text-align:right">${fmt(s.rows)}</td><td class="mono" style="text-align:right">${mb(s.bytes)}</td><td class="mono" style="text-align:right">${mb(s.indexBytes)}</td></tr>`; }).join("")}
+      </tbody></table></div>
+      <h2>Records per company</h2>
+      <div class="table-wrap"><table class="wide-table" style="min-width:900px"><thead><tr><th>Company</th>${companyTables.map(t => `<th style="text-align:right">${esc(label(t))}</th>`).join("")}<th style="text-align:right">Total</th></tr></thead><tbody>
+      ${K.companies.map(c => `<tr><td>${esc(c.name)} <span class="mono muted">${esc(c.code || "")}</span></td>${companyTables.map(t => `<td class="mono" style="text-align:right">${fmt(c.counts[t])}</td>`).join("")}<td class="mono" style="text-align:right"><b>${fmt(companyTables.reduce((n, t) => n + (c.counts[t] || 0), 0))}</b></td></tr>`).join("")}
+      </tbody></table></div>`;
   }
 
   function viewScreens() {
@@ -453,7 +488,7 @@ td.wide { min-width: 220px; }
   }
 
   // ---------- Routing ----------
-  const VIEWS = { overview: viewOverview, modules: viewModules, tree: viewTree, map: viewMap, catalogue: viewCatalogue, screens: viewScreens, knowledge: viewKnowledge, help: viewHelp, guide: viewGuide, present: viewPresent,
+  const VIEWS = { overview: viewOverview, modules: viewModules, tree: viewTree, map: viewMap, catalogue: viewCatalogue, capacity: viewCapacity, screens: viewScreens, knowledge: viewKnowledge, help: viewHelp, guide: viewGuide, present: viewPresent,
     layouts: () => window.SynLayouts ? window.SynLayouts.view() : '<p>Layouts could not be loaded.</p>' };
   if (window.SynLayouts) { const st = document.createElement("style"); st.textContent = window.SynLayouts.css; document.head.appendChild(st); }
   let pendingTree = null;
@@ -465,6 +500,10 @@ td.wide { min-width: 220px; }
     const app = document.getElementById("app");
     app.innerHTML = `<section class="view">${VIEWS[current]()}</section>`;
     wire();
+    if (current === "capacity") {
+      const q = document.getElementById("capq");
+      if (q) q.addEventListener("input", () => { const v = q.value.trim().toLowerCase(); document.querySelectorAll("#capbody tr").forEach(tr => { tr.style.display = !v || tr.textContent.toLowerCase().includes(v) ? "" : "none"; }); });
+    }
     if (current === "map") drawGraph();
     if (current === "layouts" && window.SynLayouts) window.SynLayouts.mount(app, render);
     if (current === "modules" && pendingOpen) { const d = document.getElementById("mod-" + pendingOpen); if (d) { d.open = true; d.scrollIntoView({ block: "start" }); } pendingOpen = null; }

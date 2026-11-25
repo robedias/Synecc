@@ -58,6 +58,9 @@ def validate(c):
     for s in c["screens"]:
         if s[2] not in mods:
             errors.append(f"screen {s[0]}: unknown module {s[2]}")
+    for t in c.get("tables", []):
+        if t["module"] not in mods:
+            errors.append(f"table {t['table']}: unknown module {t['module']}")
     return errors
 
 
