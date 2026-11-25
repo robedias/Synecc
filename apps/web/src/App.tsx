@@ -15,13 +15,14 @@ import { WorldClocks } from "./WorldClocks";
 import { Sidebar } from "./shell/Sidebar";
 import { TopBar, type Role } from "./shell/TopBar";
 import { CommandPalette } from "./shell/CommandPalette";
+import { HelpCentre, HelpDrawer } from "./shell/Help";
 import { ConfirmProvider, ToastProvider, UNSAVED, isBool, isString, isStringArray, useConfirm, useStored, useToast } from "./shell/common";
 import { ApiClient } from "./live/api";
 import { authConfigured, restoreSession, signIn, signOut, userManager } from "./live/auth";
 import { useGovernance, type Me } from "./live/governance";
 import { liveSubnetEntity, liveZoneEntity, SubnetEndpoints, useInventory } from "./live/inventory";
 import { Capacity } from "./live/Capacity";
-import { Devices, ExecutiveDashboard, Issues, Ranges, Records } from "./live/screens";
+import { Addresses, Devices, ExecutiveDashboard, Issues, Ranges, Records } from "./live/screens";
 import type { User } from "oidc-client-ts";
 
 const ENTITIES: Record<string, { entity: EntityDef; seed: Row[]; description: string }> = {
@@ -76,6 +77,7 @@ function Shell({ live }: { live?: Live }) {
   const customer = customerNames.includes(customerPick) ? customerPick : customerNames[0] ?? "";
   const [contextId, setContextId] = useState(() => locate(CONTEXTS, active)?.context.id ?? "governance");
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [record, setRecord] = useState<string | undefined>();
   const [dirty, setDirty] = useState(false);
   const [request, setRequest] = useState<{ screen: string; r: { kind: "open"; id: string; nonce: number } | { kind: "new"; nonce: number } } | undefined>();
@@ -130,6 +132,7 @@ function Shell({ live }: { live?: Live }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPaletteOpen(o => !o); }
+      if (e.key === "F1") { e.preventDefault(); setHelpOpen(o => !o); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -196,7 +199,7 @@ function Shell({ live }: { live?: Live }) {
       <TopBar contexts={CONTEXTS} context={context} onSwitchContext={switchContext} trail={breadcrumbs(CONTEXTS, active, record)}
         onOpenPalette={() => setPaletteOpen(true)} customers={customerNames} customer={customer} setCustomer={c => void (async () => { if (!dirty || await confirm(UNSAVED)) { setCustomer(c); setDirty(false); } })()}
         palette={palette} setPalette={setPalette} role={role} setRole={setRole}
-        user={live ? { name: live.me.person.displayName, email: live.me.person.email, grants: live.me.grants.length } : undefined} onSignOut={live?.signOut} />
+        user={live ? { name: live.me.person.displayName, email: live.me.person.email, grants: live.me.grants.length } : undefined} onSignOut={live?.signOut} onHelp={() => setHelpOpen(true)} />
       <Sidebar contexts={CONTEXTS} context={context} active={active} collapsed={collapsed} setCollapsed={setCollapsed}
         openGroups={openGroups} setOpenGroups={setOpenGroups} favorites={favorites} recents={recents}
         onToggleFavorite={onToggleFavorite} onNavigate={id => void navigate(id)} />
@@ -212,12 +215,15 @@ function Shell({ live }: { live?: Live }) {
         ) : live && active === "dashboard" ? <ExecutiveDashboard api={live.api} customerId={customerId} customerName={customer} onOpen={id => void navigate(id)} />
         : live && active === "issues" ? <Issues key={customer} api={live.api} customerId={customerId} title="Issues and conflicts" description="Every problem SyNECC's checks found in this customer's imported DDI data: IPAM overlaps and conflicts, DHCP range problems and DNS consistency." onRecordTitle={setRecord} onDirtyChange={setDirty} />
         : live && active === "overlaps" ? <Issues key={customer} api={live.api} customerId={customerId} scope="M05" title="Overlaps and conflicts" description="IPAM problems: subnets defined in several platforms, nested networks, IP conflicts, full and unused subnets, records outside every subnet." onRecordTitle={setRecord} onDirtyChange={setDirty} />
+        : live && active === "addresses" ? <Addresses key={customer} api={live.api} customerId={customerId} onRecordTitle={setRecord} onDirtyChange={setDirty} />
         : live && active === "devices" ? <Devices key={customer} api={live.api} customerId={customerId} onRecordTitle={setRecord} onDirtyChange={setDirty} />
         : live && active === "scopes" ? <Ranges key={customer} api={live.api} customerId={customerId} onRecordTitle={setRecord} onDirtyChange={setDirty} />
         : live && active === "records" ? <Records key={customer} api={live.api} customerId={customerId} onRecordTitle={setRecord} onDirtyChange={setDirty} />
+        : active === "help" ? <HelpCentre />
         : active === "capacity" ? (live ? <Capacity api={live.api} onRecordTitle={setRecord} onDirtyChange={setDirty} /> : <section className="page"><h1>Capacity and data volume</h1><p className="lead">Sign in to see the managed data per company. Demo mode has no database.</p></section>)
         : active === "planner" ? <SubnetPlanner /> : active === "settings" ? <Settings /> : <Placeholder id={active} />}
       </main>
+      {helpOpen && <HelpDrawer contexts={CONTEXTS} screenId={active} onClose={() => setHelpOpen(false)} onOpenCentre={() => { setHelpOpen(false); void navigate("help"); }} />}
       {paletteOpen && <CommandPalette commands={commands} onRun={c => void run(c)} onClose={() => setPaletteOpen(false)} />}
     </div>
   );

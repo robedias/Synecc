@@ -170,6 +170,58 @@ export function Records({ api, customerId, onRecordTitle, onDirtyChange }: Commo
   );
 }
 
+/* ---------- IP addresses (M05.3) ---------- */
+interface ApiAddress { ip: string; kinds: string[]; sources: string[]; macs: string[]; hosts: string[]; names: string[] | null; ptr: string[] | null; device: string | null; subnet: string | null; codes: string[] | null }
+const addressEntity: EntityDef = {
+  id: "addresses", singular: "IP address", plural: "IP addresses", readOnly: true, readOnlyReason: "Joined from every platform of this customer. SyNECC v1 never writes back.",
+  fields: [
+    { key: "ip", label: "Address", type: "text", mono: true, filter: "text" },
+    { key: "subnet", label: "Subnet", type: "text", mono: true, filter: "text" },
+    { key: "hosts", label: "Host name (IPAM)", type: "text", filter: "text" },
+    { key: "names", label: "DNS (A/AAAA)", type: "text", mono: true, filter: "text" },
+    { key: "ptr", label: "Reverse (PTR)", type: "text", mono: true, filter: "text" },
+    { key: "macs", label: "MAC", type: "text", mono: true, filter: "text" },
+    { key: "kinds", label: "Type", type: "text", filter: "text" },
+    { key: "device", label: "Device", type: "text", filter: "text" },
+    { key: "health", label: "Health", type: "select", options: ["Warning", "Info", "OK"], filter: "select" },
+    { key: "issues", label: "Findings", type: "text", filter: "text" },
+    { key: "sources", label: "Platforms", type: "text", filter: "text" }
+  ],
+  titleOf: r => String(r.ip ?? ""),
+  blank: () => ({})
+};
+
+export function Addresses({ api, customerId, onRecordTitle, onDirtyChange }: Common) {
+  const [q, setQ] = useState("");
+  const [kind, setKind] = useState("");
+  const [applied, setApplied] = useState({ q: "", kind: "" });
+  useEffect(() => { const t = setTimeout(() => setApplied({ q, kind }), 400); return () => clearTimeout(t); }, [q, kind]);
+  const params = new URLSearchParams({ limit: "5000", ...(applied.q ? { q: applied.q } : {}), ...(applied.kind ? { kind: applied.kind } : {}) });
+  const { data, error, loading } = useLoad<{ items: ApiAddress[]; total: number; access: { dns: boolean } }>(api, customerId ? `/customers/${customerId}/addresses?${params.toString()}` : undefined);
+  const rows = useMemo<Row[]>(() => (data?.items ?? []).map(a => {
+    const codes = a.codes ?? [];
+    return {
+      id: a.ip, ip: a.ip, subnet: a.subnet ?? undefined, hosts: a.hosts.join(", ") || undefined, names: (a.names ?? []).join(", ") || undefined,
+      ptr: (a.ptr ?? []).join(", ") || undefined, macs: a.macs.join(", ") || undefined, kinds: a.kinds.join(", "), device: a.device ?? undefined,
+      health: codes.includes("IP_CONFLICT") ? "Warning" : codes.length ? "Info" : "OK", issues: codes.map(c => FINDING_LABELS[c] ?? c).join("; ") || undefined,
+      sources: a.sources.join(", ")
+    };
+  }), [data]);
+  return (
+    <>
+      {error && <p className="notice error-note">{error}</p>}
+      <div className="server-search">
+        <label>Search all addresses <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Address prefix, host name or MAC, for example 10.12. or printer" /></label>
+        <label>Type <select value={kind} onChange={e => setKind(e.target.value)}><option value="">Any</option><option value="ipam">IPAM</option><option value="fixed">Fixed</option><option value="host">Host</option><option value="reservation">Reservation</option></select></label>
+        {data && <span className="muted small">{fmt(data.total)} address{data.total === 1 ? "" : "es"}{data.total > rows.length ? `, showing the first ${fmt(rows.length)}` : ""}{data.access.dns ? "" : " · no DNS access: names hidden"}</span>}
+      </div>
+      <CrudPage entity={addressEntity} rows={rows} setRows={() => undefined} roleCanEdit={false} title="IP addresses" loading={loading}
+        description="Every address known in any platform, one row per IP: IPAM and DHCP records, DNS names both ways, MAC, the device that owns it and the subnet it sits in."
+        onRecordTitle={onRecordTitle} onDirtyChange={onDirtyChange} />
+    </>
+  );
+}
+
 /* ---------- Devices (M09.1) ---------- */
 interface ApiDevice { id: string; hostname: string; mgmtIp: string | null; role: string; vendor: string | null; model: string | null; os: string | null; osVersion: string | null;
   serial: string | null; site: string | null; status: string; lastSeen: string | null; endOfLife: string | null; licenceExpiry: string | null; source: string; interfaces: number;

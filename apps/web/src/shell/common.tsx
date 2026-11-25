@@ -1,14 +1,14 @@
 /** Shared shell pieces: icons, stored preferences, toasts and the confirmation dialog. */
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  Bell, Building2, Calculator, CalendarClock, Gauge, Globe, KeyRound, Network, Plug, Router, Ruler,
+  Bell, BookOpen, Building2, Calculator, CalendarClock, Gauge, Globe, KeyRound, Network, Plug, Router, Ruler,
   ScrollText, Server, Settings, Shield, User, Users, type LucideIcon
 } from "lucide-react";
 
 export const ICONS: Record<string, LucideIcon> = {
   network: Network, gauge: Gauge, globe: Globe, router: Router, server: Server, calendar: CalendarClock,
   ruler: Ruler, calculator: Calculator, shield: Shield, scroll: ScrollText, bell: Bell, users: Users,
-  building: Building2, key: KeyRound, settings: Settings, plug: Plug, user: User
+  building: Building2, book: BookOpen, key: KeyRound, settings: Settings, plug: Plug, user: User
 };
 
 export function Icon({ name, size = 18 }: { name: string; size?: number }) {

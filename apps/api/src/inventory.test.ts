@@ -84,6 +84,17 @@ describe("inventory API", () => {
     expect(ipamOnly.companies.find((c: { name: string }) => c.name === "Globex").metrics.subnets_v4).toBeUndefined();
   });
 
+  it("lists addresses across platforms with DNS names and search", async () => {
+    const all = (await get("kc-both", `/api/v1/customers/${ids.acme}/addresses`)).json();
+    expect(all.total).toBe(2);
+    const srv = all.items.find((x: { ip: string }) => x.ip === "10.20.24.10");
+    expect(srv).toMatchObject({ kinds: ["ipam"], macs: ["00:11:22:33:44:55"], names: ["srv-ex01.corp.example.net"], ptr: ["srv-ex01.corp.example.net"], subnet: "10.20.24.0/23" });
+    expect((await get("kc-both", `/api/v1/customers/${ids.acme}/addresses?q=10.20.24.9`)).json().items.map((x: { ip: string }) => x.ip)).toEqual(["10.20.24.95"]);
+    expect((await get("kc-both", `/api/v1/customers/${ids.acme}/addresses?kind=reservation`)).json().total).toBe(1);
+    const ipamOnly = (await get("kc-ipam", `/api/v1/customers/${ids.acme}/addresses`)).json();
+    expect(ipamOnly.items.find((x: { ip: string }) => x.ip === "10.20.24.10").names).toBeNull();
+  });
+
   it("enforces module and customer isolation", async () => {
     expect((await get("kc-ipam", `/api/v1/customers/${ids.acme}/zones`)).json().error.code).toBe("MODULE_NOT_GRANTED");
     expect((await get("kc-ipam", `/api/v1/customers/${ids.globex}/subnets`)).statusCode).toBe(403);

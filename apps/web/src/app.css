@@ -280,3 +280,16 @@ h1 { font-size: 22px; } h2 { font-size: 17px; }
 .server-search input { min-width: 320px; }
 @media (max-width: 720px) { .dash-grid { grid-template-columns: 1fr; } .server-search input { min-width: 0; width: 100%; } .bars li { grid-template-columns: 1fr 1fr 50px; } }
 
+
+/* ---------- Help (M20.2) ---------- */
+.help-drawer { width: min(520px, 100vw); }
+.help-body { grid-template-columns: 1fr; }
+.help-topic { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--surface); }
+.help-topic.current { border-color: var(--accent); }
+.help-topic header { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.help-topic p { margin: 6px 0 0; }
+.help-topic ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted); }
+.help-search { width: 100%; }
+.help-centre .help-module { margin-top: 18px; display: grid; gap: 8px; max-width: 1000px; }
+.help-centre h2 { font-size: 16px; }
+

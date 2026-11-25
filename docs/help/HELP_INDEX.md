@@ -9,7 +9,7 @@ Generated from `docs/catalog/synecc-catalog.json`. Do not edit by hand.
 - **Access grant** (Glossary): Role plus module scope given to a team or person on one customer.
 - **Access matrix** (M03.3 Governance): Governance > Access matrix. Pick a team or person, a customer, a role and the modules. Use Preview to see exactly what that person will see.
 - **Access review** (M03.4 Governance): Run an access review each quarter; owners confirm or remove each grant.
-- **Address inventory** (M05.3 IPAM): IPAM > Addresses lists every known address with its source, device and DNS name.
+- **Address inventory** (M05.3 IPAM): Open DDI Operations > IPAM > IP addresses. One row per address across every platform: IPAM or DHCP record, MAC, DNS names both ways, owning device, subnet and findings. The search box above the grid searches all addresses on the server (address prefix, host name or MAC).
 - **Alert feed** (M14.2 Alerts and notifications): Alerts > Feed.
 - **Alert intake from mailboxes and Serval** (M14.4 Alerts and notifications): Alerts > Sources. Add a mailbox or the Serval connector; parsing rules turn messages into alerts on the right customer.
 - **Alert rules** (M14.1 Alerts and notifications): Alerts > Rules. Thresholds can differ per customer.
@@ -76,7 +76,7 @@ Generated from `docs/catalog/synecc-catalog.json`. Do not edit by hand.
 ## I
 
 - **Imports and connector admin** (M19.1 Administration and settings): Admin > Imports.
-- **Indexed help** (M20.2 Documentation and help): Press ? anywhere or open Help in the user menu.
+- **Indexed help** (M20.2 Documentation and help): Press F1 or the ? button on any screen to see its help and search all topics. Administration > Help > Help centre lists every topic by module and says whether it is available yet.
 - **Infoblox importer** (M04.2 Data integration and connectors): Upload an Infoblox CSV export in Admin > Imports, or schedule the WAPI connector.
 - **Infoblox Universal DDI (CSP) connector** (M04.7 Data integration and connectors): Admin > Connectors > Infoblox Universal DDI. Paste a read-only API key from the CSP portal; SyNECC reads IP spaces, subnets, ranges, zones and records.
 - **IP and network request portal** (M22.1 Write-back and automation (v2)): v2.

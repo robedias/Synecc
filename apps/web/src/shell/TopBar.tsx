@@ -3,7 +3,7 @@
  * customer switcher, world clocks, notifications, light/dark toggle and the profile menu.
  */
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Bell, ChevronRight, LayoutGrid, Moon, Search, Sun, UserCircle } from "lucide-react";
+import { Bell, ChevronRight, CircleHelp, LayoutGrid, Moon, Search, Sun, UserCircle } from "lucide-react";
 import { DEFAULT_PALETTE_ID, PALETTES } from "@synecc/ui";
 import type { ModuleContext } from "../engine/nav";
 import { WorldClocks } from "../WorldClocks";
@@ -57,9 +57,10 @@ interface Props {
   /** Signed-in person; undefined in demo mode. */
   user?: { name: string; email: string; grants: number };
   onSignOut?(): void;
+  onHelp(): void;
 }
 
-export function TopBar({ contexts, context, onSwitchContext, trail, onOpenPalette, customers, customer, setCustomer, palette, setPalette, role, setRole, user, onSignOut }: Props) {
+export function TopBar({ contexts, context, onSwitchContext, trail, onOpenPalette, customers, customer, setCustomer, palette, setPalette, role, setRole, user, onSignOut, onHelp }: Props) {
   const mode = PALETTES.find(p => p.id === palette)?.mode ?? "dark";
   const toggleTheme = () => setPalette(mode === "dark" ? "systal-light" : DEFAULT_PALETTE_ID);
 
@@ -124,6 +125,8 @@ export function TopBar({ contexts, context, onSwitchContext, trail, onOpenPalett
           </div>
         )}
       </Menu>
+
+      <button className="icon-btn" onClick={onHelp} aria-label="Help for this screen (F1)" title="Help (F1)"><CircleHelp size={18} /></button>
 
       <button className="icon-btn" onClick={toggleTheme} aria-label={mode === "dark" ? "Switch to light theme" : "Switch to dark theme"} title="Light / dark">
         {mode === "dark" ? <Sun size={18} /> : <Moon size={18} />}

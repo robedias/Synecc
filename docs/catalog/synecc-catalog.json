@@ -826,7 +826,7 @@
         {
           "id": "M05.3",
           "name": "Address inventory",
-          "stage": "Specified",
+          "stage": "Built",
           "functions": [
             "Search and filter every address",
             "Export CSV"
@@ -837,7 +837,7 @@
           "screens": [
             "ip_asset_inventory"
           ],
-          "help": "IPAM > Addresses lists every known address with its source, device and DNS name."
+          "help": "Open DDI Operations > IPAM > IP addresses. One row per address across every platform: IPAM or DHCP record, MAC, DNS names both ways, owning device, subnet and findings. The search box above the grid searches all addresses on the server (address prefix, host name or MAC)."
         },
         {
           "id": "M05.4",
@@ -2748,7 +2748,7 @@
         {
           "id": "M20.2",
           "name": "Indexed help",
-          "stage": "Specified",
+          "stage": "Built",
           "functions": [
             "Help entry per submodule",
             "A-Z glossary",
@@ -2759,7 +2759,7 @@
             "Glossary term"
           ],
           "screens": [],
-          "help": "Press ? anywhere or open Help in the user menu."
+          "help": "Press F1 or the ? button on any screen to see its help and search all topics. Administration > Help > Help centre lists every topic by module and says whether it is available yet."
         },
         {
           "id": "M20.3",

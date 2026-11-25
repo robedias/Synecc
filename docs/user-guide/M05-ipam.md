@@ -9,7 +9,7 @@ Every IPv4 and IPv6 block, subnet and address per customer, with hierarchy, util
 
 - **IPAM dashboard** (Built): IPAM > Dashboard shows the customer's whole address space and where it is running out.
 - **Subnet tree and detail** (Built): Expand the tree to a subnet. The heatmap shows each address: free, reserved, fixed, leased or conflict.
-- **Address inventory** (Specified): IPAM > Addresses lists every known address with its source, device and DNS name.
+- **Address inventory** (Built): Open DDI Operations > IPAM > IP addresses. One row per address across every platform: IPAM or DHCP record, MAC, DNS names both ways, owning device, subnet and findings. The search box above the grid searches all addresses on the server (address prefix, host name or MAC).
 - **Overlaps and conflicts** (Built): Open DDI Operations > IPAM > Overlaps and conflicts (or Overview > Issues and conflicts for every check). Each finding names the object, the problem and the platforms involved. The Subnets list shows each subnet's health and utilisation.
 - **Reclamation** (Built): Lists addresses with no sign of use for N days, as candidates to free.
 - **IPv6 and VLAN views** (Not started): IPv6 view groups prefixes by site and shows which subnets are dual-stack.

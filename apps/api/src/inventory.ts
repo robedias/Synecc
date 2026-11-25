@@ -88,6 +88,29 @@ export function registerInventory(app: FastifyInstance, db: Database): void {
     return { items: r.rows, total };
   }));
 
+  /** M05.3: address inventory, one row per IP across every platform, joined with DNS, device and findings. */
+  app.get("/api/v1/customers/:id/addresses", req => run(req, async q => {
+    const { id } = customerParams.parse(req.params);
+    const a = await access(q, id);
+    if (!a.ipam) throw new ApiError(403, "MODULE_NOT_GRANTED", "You have no IPAM access for this customer");
+    const f = z.object({ q: z.string().trim().toLowerCase().max(100).optional(), kind: z.enum(["ipam", "fixed", "host", "reservation"]).optional(), limit: z.coerce.number().int().min(1).max(20000).default(5000) }).parse(req.query);
+    const text = f.q || null;
+    const where = `customer_id = $1 AND ($2::text IS NULL OR host(ip) LIKE $2 || '%' OR lower(hostname) LIKE '%' || $2 || '%' OR mac LIKE '%' || $2 || '%')
+      AND ($3::text IS NULL OR kind = $3)`;
+    const r = await q.query(`WITH a AS (
+        SELECT ip, array_agg(DISTINCT kind) AS kinds, array_agg(DISTINCT source) AS sources, (array_agg(subnet_id))[1] AS subnet_id,
+               array_remove(array_agg(DISTINCT mac), NULL) AS macs, array_remove(array_agg(DISTINCT lower(hostname)), NULL) AS hosts, array_agg(id) AS ids
+          FROM synecc.ipam_address WHERE ${where} GROUP BY ip ORDER BY ip LIMIT $4),
+      dn AS (SELECT d.ip, array_agg(DISTINCT d.name) FILTER (WHERE d.type IN ('A', 'AAAA')) AS names, array_agg(DISTINCT d.value) FILTER (WHERE d.type = 'PTR') AS ptr
+               FROM synecc.dns_record d JOIN a ON a.ip = d.ip WHERE d.customer_id = $1 AND d.type IN ('A', 'AAAA', 'PTR') GROUP BY d.ip),
+      dv AS (SELECT DISTINCT ON (v.mgmt_ip) v.mgmt_ip AS ip, v.hostname FROM synecc.device v JOIN a ON a.ip = v.mgmt_ip WHERE v.customer_id = $1),
+      fx AS (SELECT a.ip, array_agg(DISTINCT x.code) AS codes FROM a JOIN synecc.finding x ON x.customer_id = $1 AND x.object_id = ANY (a.ids) GROUP BY a.ip)
+      SELECT host(a.ip) AS ip, a.kinds, a.sources, a.macs, a.hosts, dn.names, dn.ptr, dv.hostname AS device, s.network::text AS subnet, fx.codes      FROM a LEFT JOIN dn ON dn.ip = a.ip LEFT JOIN dv ON dv.ip = a.ip LEFT JOIN fx ON fx.ip = a.ip LEFT JOIN synecc.ipam_subnet s ON s.id = a.subnet_id
+      ORDER BY a.ip`, [id, text, f.kind ?? null, f.limit]);
+    const total = (await q.query<{ n: number }>(`SELECT count(DISTINCT ip)::int AS n FROM synecc.ipam_address WHERE ${where}`, [id, text, f.kind ?? null])).rows[0]?.n ?? 0;
+    return { items: r.rows, total, access: a };
+  }));
+
   /** M09.1: network devices with lifecycle, licence and findings (grant 'devices'). */
   app.get("/api/v1/customers/:id/devices", req => run(req, async q => {
     const { id } = customerParams.parse(req.params);

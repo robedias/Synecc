@@ -8,7 +8,7 @@ This catalogue, the module panel, the indexed in-app help and the user guide, up
 ## What you can do
 
 - **Module catalogue and panel** (Built): docs/panel/index.html. Regenerate with python docs/catalog/build_catalog.py.
-- **Indexed help** (Specified): Press ? anywhere or open Help in the user menu.
+- **Indexed help** (Built): Press F1 or the ? button on any screen to see its help and search all topics. Administration > Help > Help centre lists every topic by module and says whether it is available yet.
 - **User and admin guides** (Specified): docs/user-guide/ and docs/admin-guide/.
 - **Presentation mode** (Built): Open the Presentation tab in the build panel. Use the arrow keys to move between slides.
 

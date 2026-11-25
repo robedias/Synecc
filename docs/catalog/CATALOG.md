@@ -12,7 +12,7 @@ Generated from `synecc-catalog.json` (version 0.8.0-p2, updated 2026-11-24). Do 
 | M02 | Identity and access | Platform | P1 | MVP | 32% |
 | M03 | Governance | Platform | P1 | MVP | 45% |
 | M04 | Data integration and connectors | Data | P1 | MVP | 40% |
-| M05 | IPAM | Core DDI | P2 | MVP | 46% |
+| M05 | IPAM | Core DDI | P2 | MVP | 51% |
 | M06 | DHCP | Core DDI | P2 | MVP | 32% |
 | M07 | DNS | Core DDI | P2 | MVP | 32% |
 | M08 | Network discovery | Network | P4 | Later | 0% |
@@ -27,7 +27,7 @@ Generated from `synecc-catalog.json` (version 0.8.0-p2, updated 2026-11-24). Do 
 | M17 | Performance and service monitoring | Insight | P5 | Later | 5% |
 | M18 | Network tools | Network | P5 | Gated | 5% |
 | M19 | Administration and settings | Platform | P1 | MVP | 12% |
-| M20 | Documentation and help | Platform | P0 | MVP | 40% |
+| M20 | Documentation and help | Platform | P0 | MVP | 50% |
 | M21 | Public API and data feeds | Data | P3 | Later | 0% |
 | M22 | Write-back and automation (v2) | Data | P6 | v2 | 0% |
 | M23 | ITSM and ticketing integration (Serval) | Data | P3 | MVP | 7% |
@@ -167,7 +167,7 @@ Every IPv4 and IPv6 block, subnet and address per customer, with hierarchy, util
 | --- | --- | --- | --- | --- |
 | M05.1 IPAM dashboard | Built | Total, used, free per customer; Top subnets near exhaustion; Growth trend | Address space | ipam_global_dashboard |
 | M05.2 Subnet tree and detail | Built | Containers > subnets tree per network view; Subnet page with ranges, reservations, records, devices; IP heatmap per subnet | Network container, Subnet, IP address | subnet_management_with_tooltips, visual_ip_heatmap_with_tooltips |
-| M05.3 Address inventory | Specified | Search and filter every address; Export CSV | IP address | ip_asset_inventory |
+| M05.3 Address inventory | Built | Search and filter every address; Export CSV | IP address | ip_asset_inventory |
 | M05.4 Overlaps and conflicts | Built | Overlapping subnets across views and platforms; Same IP on two MACs; Reservations outside scope | Conflict | ipam_security_conflict_monitor |
 | M05.5 Reclamation | Built | Stale addresses (not seen, no lease, no DNS); Reclaim candidates report | Reclaim candidate | ip_lifecycle_reclamation |
 | M05.6 IPv6 and VLAN views | Not started | IPv6 prefix hierarchy; Dual-stack mapping; VLAN to subnet distribution | IPv6 prefix, VLAN | dashboard_14_ipv6_management, ipv6_global_transition, ipv4_ipv6_subnet_mapper, vlan_logical_distribution, asset_aware_subnet_intelligence |
@@ -535,7 +535,7 @@ This catalogue, the module panel, the indexed in-app help and the user guide, up
 | Submodule | Stage | Functions | Objects | Stitch screens |
 | --- | --- | --- | --- | --- |
 | M20.1 Module catalogue and panel | Built | synecc-catalog.json as the source; HTML panel: overview, modules, tree view, application map, catalogue table, screens, knowledge, help, user guide, presentation | Catalogue entry |  |
-| M20.2 Indexed help | Specified | Help entry per submodule; A-Z glossary; Search | Help entry, Glossary term |  |
+| M20.2 Indexed help | Built | Help entry per submodule; A-Z glossary; Search | Help entry, Glossary term |  |
 | M20.3 User and admin guides | Specified | User guide page per module generated from the catalogue, then extended by hand; Admin guide; Release notes | Guide page |  |
 | M20.4 Presentation mode | Built | Slides generated from the catalogue: system overview and one slide per module; Always current with the build stage; Present full screen from the panel | Slide |  |
 
