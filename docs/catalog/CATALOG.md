@@ -21,7 +21,7 @@ Generated from `synecc-catalog.json` (version 0.8.0-p2, updated 2026-11-24). Do 
 | M11 | Network planning and architecture | Network | P2 | MVP | 20% |
 | M12 | Overview and analytics dashboards | Insight | P2 | MVP | 25% |
 | M13 | Reports and compliance | Insight | P3 | MVP | 7% |
-| M14 | Alerts and notifications | Insight | P3 | MVP | 5% |
+| M14 | Alerts and notifications | Insight | P3 | MVP | 35% |
 | M15 | Security posture | Insight | P5 | Later | 5% |
 | M16 | Audit | Insight | P2 | MVP | 20% |
 | M17 | Performance and service monitoring | Insight | P5 | Later | 5% |
@@ -387,8 +387,8 @@ Rules that turn capacity, conflict and sync problems into alerts and notify the 
 
 | Submodule | Stage | Functions | Objects | Stitch screens |
 | --- | --- | --- | --- | --- |
-| M14.1 Alert rules | Not started | Capacity 70/85/90%; New conflict; Connector failure; Stale data | Alert rule | dashboard_12_alert_management |
-| M14.2 Alert feed | Not started | Open alerts per customer; Acknowledge, resolve, comment | Alert | dashboard_9_global_alert_feed, incident_triage_center |
+| M14.1 Alert rules | Built | Capacity 70/85/90%; New conflict; Connector failure; Stale data | Alert rule | dashboard_12_alert_management |
+| M14.2 Alert feed | Built | Open alerts per customer; Acknowledge, resolve, comment | Alert | dashboard_9_global_alert_feed, incident_triage_center |
 | M14.3 Channels | Not started | Email, Teams; Per-team routing | Channel | notification_prefixes_alerts |
 | M14.4 Alert intake from mailboxes and Serval | Specified | Read alert emails from monitored mailboxes (Microsoft Graph or IMAP, read-only); Parse sender, subject and body with rules (regular expressions) into alerts; Import alerts raised in Serval; De-duplicate and link to customer, device or subnet | Mailbox, Parsing rule, Imported alert | dashboard_9_global_alert_feed |
 

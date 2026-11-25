@@ -10,9 +10,9 @@ Generated from `docs/catalog/synecc-catalog.json`. Do not edit by hand.
 - **Access matrix** (M03.3 Governance): Governance > Access matrix. Pick a team or person, a customer, a role and the modules. Use Preview to see exactly what that person will see.
 - **Access review** (M03.4 Governance): Run an access review each quarter; owners confirm or remove each grant.
 - **Address inventory** (M05.3 IPAM): Open DDI Operations > IPAM > IP addresses. One row per address across every platform: IPAM or DHCP record, MAC, DNS names both ways, owning device, subnet and findings. The search box above the grid searches all addresses on the server (address prefix, host name or MAC).
-- **Alert feed** (M14.2 Alerts and notifications): Alerts > Feed.
+- **Alert feed** (M14.2 Alerts and notifications): The bell in the top bar shows open alerts of the selected company. Security and Logs > Alerts > Alert inbox lists them; open one to acknowledge, resolve or comment. Alerts resolve automatically when the condition disappears.
 - **Alert intake from mailboxes and Serval** (M14.4 Alerts and notifications): Alerts > Sources. Add a mailbox or the Serval connector; parsing rules turn messages into alerts on the right customer.
-- **Alert rules** (M14.1 Alerts and notifications): Alerts > Rules. Thresholds can differ per customer.
+- **Alert rules** (M14.1 Alerts and notifications): Open Security and Logs > Alerts > Alert rules (administrators change them). Default rules: subnet 90% full, critical findings (IP conflict, licence expired, device down), connector failed, data older than 48 hours.
 - **App shell and navigation** (M01.1 Platform shell and experience): Open the grid icon at the top left to switch module. Pin a screen with the star next to it in the sidebar. Collapse the sidebar with the button at its bottom; hover an icon to see its submenu.
 - **ARP table** (Glossary): A router's list of IP-to-MAC pairs.
 - **Availability and SLA** (M17.2 Performance and service monitoring): Later.

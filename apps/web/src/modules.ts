@@ -57,7 +57,8 @@ export const CONTEXTS: readonly ModuleContext[] = [
         { id: "bundles", label: "Support bundles", catalog: "M16.6", keywords: ["gz", "archive"] }
       ] },
       { id: "alerts", label: "Alerts", icon: "bell", items: [
-        { id: "alerts", label: "Alert inbox", catalog: "M14.4", keywords: ["mailbox", "serval", "incident"] }
+        { id: "alerts", label: "Alert inbox", catalog: "M14.2", keywords: ["alarm", "incident", "acknowledge", "resolve"] },
+        { id: "alert-rules", label: "Alert rules", catalog: "M14.1", keywords: ["threshold", "rule", "notification"] }
       ] }
     ]
   },

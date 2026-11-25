@@ -60,3 +60,11 @@ export async function runDueConnectors(deps: SchedulerDeps): Promise<number> {
     }
   }
 }
+
+/** Re-evaluates alert rules for every company (time-based rules such as stale data change without an import). */
+export async function evaluateAllAlerts(deps: Pick<SchedulerDeps, "transaction">): Promise<number> {
+  return deps.transaction(async q => {
+    const r = await q.query<{ n: number }>("SELECT coalesce(sum(synecc.evaluate_alerts(id)), 0)::int AS n FROM synecc.customer");
+    return r.rows[0]?.n ?? 0;
+  });
+}

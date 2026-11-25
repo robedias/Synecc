@@ -1,0 +1,230 @@
+<title>SyNECC Acceptance Tests</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a test runner sheet. Sticky summary bar, filters, then one card per test case grouped by area. */
+:root {
+  --bg: #f5f7f9; --surface: #ffffff; --surface-2: #eef2f5; --fg: #15202b; --muted: #55636f; --line: #d4dde4;
+  --accent: #006a75; --accent-ink: #ffffff; --pass: #1b7f4b; --fail: #b42318; --blocked: #8a5a00;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif; --body: "Inter", "Segoe UI", system-ui, sans-serif; --mono: "JetBrains Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111318; --surface: #1a1d23; --surface-2: #252931; --fg: #e3e6ec; --muted: #a3afba; --line: #343b45;
+  --accent: #00c2cf; --accent-ink: #00363a; --pass: #4edea3; --fail: #ff6b81; --blocked: #ffb020; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #111318; --surface: #1a1d23; --surface-2: #252931; --fg: #e3e6ec; --muted: #a3afba; --line: #343b45;
+  --accent: #00c2cf; --accent-ink: #00363a; --pass: #4edea3; --fail: #ff6b81; --blocked: #ffb020; color-scheme: dark }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font: 14px/1.55 var(--body); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 48px; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.wrap { max-width: 1100px; margin: 0 auto; }
+header.intro { padding-block: 28px 8px; display: grid; gap: 6px; }
+h1 { font-family: var(--display); font-size: 28px; margin: 0; text-wrap: balance; }
+h2 { font-family: var(--display); font-size: 18px; margin: 28px 0 10px; }
+.lead { color: var(--muted); max-width: 72ch; margin: 0; }
+code, .mono { font-family: var(--mono); font-size: 12.5px; }
+code { background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
+.setup { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-top: 14px; }
+.setup ol { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 4px; }
+.bar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); padding-block: 12px; border-bottom: 1px solid var(--line); display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.counts { display: flex; gap: 8px; flex-wrap: wrap; }
+.count { display: inline-flex; gap: 6px; align-items: baseline; border: 1px solid var(--line); border-radius: 999px; padding: 3px 12px; background: var(--surface); font-variant-numeric: tabular-nums; }
+.count b { font-family: var(--display); font-size: 16px; }
+.count.pass b { color: var(--pass); } .count.fail b { color: var(--fail); } .count.blocked b { color: var(--blocked); }
+.progress { flex: 1; min-width: 160px; height: 8px; background: var(--surface-2); border-radius: 4px; overflow: hidden; display: flex; }
+.progress span { display: block; height: 100%; }
+.filters { display: flex; gap: 8px; flex-wrap: wrap; }
+select, input[type="search"], textarea { font: inherit; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+.state { color: var(--muted); font-size: 12.5px; }
+.area { display: grid; gap: 10px; }
+.case { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 8px; padding: 12px 14px; display: grid; gap: 8px; }
+.case[data-status="pass"] { border-left-color: var(--pass); }
+.case[data-status="fail"] { border-left-color: var(--fail); }
+.case[data-status="blocked"] { border-left-color: var(--blocked); }
+.case-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.case-head h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.cid { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.cols > div { min-width: 0; }
+.cols h4 { margin: 0 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.cols ol, .cols ul { margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+.actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.actions button { font: inherit; font-weight: 500; border-radius: 6px; padding: 5px 12px; cursor: pointer; border: 1px solid var(--line); background: transparent; color: var(--fg); }
+.actions button[aria-pressed="true"].pass { background: var(--pass); border-color: var(--pass); color: var(--surface); }
+.actions button[aria-pressed="true"].fail { background: var(--fail); border-color: var(--fail); color: var(--surface); }
+.actions button[aria-pressed="true"].blocked { background: var(--blocked); border-color: var(--blocked); color: var(--surface); }
+.actions button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.actions textarea { flex: 1; min-width: 220px; min-height: 34px; resize: vertical; }
+.saved { font-size: 12px; color: var(--muted); }
+@media (max-width: 720px) { .cols { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header class="intro">
+    <h1>SyNECC Acceptance Tests</h1>
+    <p class="lead">One card per test case for the build delivered so far (P0 to P3). Follow the steps, compare with the expected result, then mark <b>Pass</b>, <b>Fail</b> or <b>Blocked</b> and add a note. Results are saved here and I read them to fix what fails.</p>
+    <div class="setup">
+      <b>Before you start</b>
+      <ol>
+        <li>Open Docker Desktop and wait for “Engine running”. In PowerShell, in <code>E:\Projetos\GitHub\SYNECC</code>: <code>docker compose -f infra/docker-compose.yml --env-file .env up -d</code></li>
+        <li>Start the API and the web app in two terminals: <code>pnpm run dev:api</code> and <code>pnpm run dev:web</code>, then open <code>http://localhost:5173</code>.</li>
+        <li>Sign in as <code>dev.admin@systal.example</code>; the password is in <code>.env</code> (line <code>DEV_LOGIN_PASSWORD</code>).</li>
+        <li>All data is synthetic (8 fictional companies). To restore it at any time: <code>pnpm run db:seed-demo</code></li>
+      </ol>
+    </div>
+  </header>
+
+  <div class="bar" role="region" aria-label="Progress">
+    <div class="counts" id="counts"></div>
+    <div class="progress" id="progress" aria-hidden="true"></div>
+    <div class="filters">
+      <label for="f-area" class="state">Area</label><select id="f-area"></select>
+      <label for="f-status" class="state">Status</label>
+      <select id="f-status"><option value="">All</option><option value="todo">Not tested</option><option value="pass">Pass</option><option value="fail">Fail</option><option value="blocked">Blocked</option></select>
+      <input id="f-q" type="search" placeholder="Search tests" aria-label="Search tests">
+    </div>
+    <span class="state" id="store-state">Loading saved results…</span>
+  </div>
+
+  <main id="cases"></main>
+</div>
+
+<script>
+const AREAS = [
+  ["sign", "Sign-in and profile"], ["shell", "Shell and navigation"], ["crud", "Lists and records"], ["gov", "Governance and access"],
+  ["ipam", "IPAM"], ["dhcp", "DHCP"], ["dns", "DNS"], ["dev", "Devices"], ["dash", "Dashboard and issues"], ["cap", "Capacity"],
+  ["help", "Help"], ["conn", "Connectors"], ["alert", "Alerts"], ["plan", "Subnet planner"], ["panel", "Build panel"], ["sec", "Security"]
+];
+// [id, area, title, steps[], expected[]]
+const CASES = [
+  ["SIGN-01", "sign", "Sign in with Keycloak", ["Open http://localhost:5173 and click Sign in.", "Enter the Dev user and password."], ["You return to SyNECC signed in, with the People screen or your last screen.", "The profile menu (person icon) shows dev.admin@systal.example and 'platform administrator'."]],
+  ["SIGN-02", "sign", "Account lockout after failed passwords", ["Sign out. Sign in with the right user and a wrong password 5 times.", "Then try the right password."], ["After 5 failures Keycloak refuses sign-in for a while (brute-force protection).", "After the wait, the right password works again."]],
+  ["SIGN-03", "sign", "Sign out", ["Profile menu > Sign out."], ["You land on the SyNECC sign-in card; going back does not show data."]],
+  ["SIGN-04", "sign", "Palette is remembered", ["Profile menu: choose another palette.", "Reload the page."], ["The new palette stays after reload (saved to your profile)."]],
+  ["SHELL-01", "shell", "Module switcher", ["Click the grid icon at the top left.", "Choose Network Assets, then Governance."], ["The sidebar changes to that module's menu without reloading.", "The breadcrumb shows Module > Group > Screen."]],
+  ["SHELL-02", "shell", "Command palette", ["Press Ctrl+K and type 'add team', press Enter.", "Press Ctrl+K and type a customer name."], ["'Add team' opens Teams with a new empty form.", "Typing a record name jumps to that record."]],
+  ["SHELL-03", "shell", "Sidebar collapse, favorites and recents", ["Collapse the sidebar (button at its bottom) and hover a group icon.", "Expand it, pin a screen with its star, open three screens."], ["Collapsed: icons only, hovering shows the submenu.", "Favorites shows the pinned screen (max 5); Recent shows the last screens."]],
+  ["SHELL-04", "shell", "Customer switcher", ["Open IPAM > Subnets.", "Change the customer in the top bar to Fabrikam Media."], ["The list reloads with Fabrikam's subnets only."]],
+  ["SHELL-05", "shell", "Light and dark", ["Click the sun/moon button in the top bar."], ["The whole app switches theme and stays readable."]],
+  ["SHELL-06", "shell", "Phone width", ["Make the browser window narrow (about 400 px)."], ["No sideways scrolling; sidebar becomes icons; drawers use the full width."]],
+  ["CRUD-01", "crud", "Search, filters, sort and paging", ["Open IPAM > Subnets for Contoso.", "Type in Search, open Column filters and Advanced (e.g. Utilisation from 90).", "Click a column header twice; change rows per page."], ["Results narrow instantly; advanced filters show as removable chips.", "Sort cycles ascending, descending, none; paging respects 10/25/50/100."]],
+  ["CRUD-02", "crud", "Density and export", ["Switch compact/comfortable rows.", "Click Export."], ["Row height changes.", "A CSV downloads with the filtered rows."]],
+  ["CRUD-03", "crud", "Add with Alt+N and Save with Ctrl+S", ["Governance > Teams. Press Alt+N, type a name, press Ctrl+S."], ["The team appears in the list and a confirmation toast shows.", "The drawer stays open on the saved record."]],
+  ["CRUD-04", "crud", "Unsaved changes warning", ["Open a team, change the description, press Esc."], ["A dialog asks 'There are unsaved changes. Do you really want to leave?'"]],
+  ["CRUD-05", "crud", "Previous / Next in a record", ["Open the first subnet and click Next three times."], ["Each click shows the next record of the filtered list with its position (e.g. 4 of 2,227)."]],
+  ["CRUD-06", "crud", "Delete needs acknowledgement", ["Delete the team created in CRUD-03 (bin icon)."], ["A dialog explains the impact; Delete is disabled until you tick 'I understand'.", "After deleting, a toast confirms it."]],
+  ["CRUD-07", "crud", "Bulk actions", ["Governance > People: tick several rows."], ["A floating bar offers Export CSV, Change status and Delete selected."]],
+  ["GOV-01", "gov", "Customers, teams and people", ["Open Governance > Customers, Teams, People."], ["8 demo companies, 10 teams, about 210 people with type, team and status."]],
+  ["GOV-02", "gov", "Grant access", ["Governance > Access grants: add a grant for a team on Litware Health, modules 'dns, ipam', role Viewer."], ["The grant appears with State 'Active'."]],
+  ["GOV-03", "gov", "Audit log", ["Governance > Audit log."], ["The changes you just made appear with your name, time and changed fields."]],
+  ["GOV-04", "gov", "Customer staff isolation (optional, needs a 2nd user)", ["In Keycloak admin (http://localhost:8080/admin, realm synecc) create a user with a verified email that matches a person of Contoso.", "Sign in as that user."], ["They see only Contoso and only the modules granted to them; no Governance changes."]],
+  ["IPAM-01", "ipam", "Subnets with utilisation and health", ["IPAM > Subnets for Contoso. Filter Health = Critical or Warning."], ["Each subnet shows utilisation (%), in-use count, health and findings."]],
+  ["IPAM-02", "ipam", "Endpoints of a subnet", ["Open a 'Users' subnet."], ["The drawer lists every endpoint with names, MAC, sources and findings; 'Only with findings' filters them."]],
+  ["IPAM-03", "ipam", "Overlaps and conflicts", ["IPAM > Overlaps and conflicts."], ["Cards count IP conflicts, subnets in several platforms, nested networks, full and unused subnets; the list shows each finding."]],
+  ["IPAM-04", "ipam", "IP addresses search", ["IPAM > IP addresses. Search '10.12.' then 'printer'."], ["One row per address with subnet, IPAM host, DNS names, PTR, MAC, device and findings; results in well under a second."]],
+  ["DHCP-01", "dhcp", "Scopes and ranges", ["DHCP > Scopes and ranges. Sort by Utilisation descending."], ["Pools with size, in use, utilisation and findings (overlapping or crossing ranges)."]],
+  ["DNS-01", "dns", "Zones", ["DNS > Zones."], ["Zones with type, record count, DNSSEC and source."]],
+  ["DNS-02", "dns", "Records search", ["DNS > Records. Search 'old-app' with type A."], ["Matching records with a count of all matches; stale 'old-app' records show findings."]],
+  ["DEV-01", "dev", "Devices and interfaces", ["Network Assets > Devices. Filter Status = Down; open one device."], ["Devices with vendor, model, OS, site, health, end of support and licence expiry.", "The drawer lists interfaces with IP, VLAN, MAC and subnet."]],
+  ["DASH-01", "dash", "Executive dashboard", ["Overview > Executive dashboard."], ["Totals, IPv4 space in use, critical findings, devices down, findings by check and fullest subnets."]],
+  ["DASH-02", "dash", "Issues and conflicts", ["Click a bar in 'Findings by check' or open Overview > Issues and conflicts."], ["All checks for the customer with severity, object, detail and platforms."]],
+  ["CAP-01", "cap", "Capacity per company", ["Administration > Operations > Capacity and data volume."], ["Totals plus one row per company; Export gives a CSV.", "As administrator you also see every table with record counts and sizes."]],
+  ["HELP-01", "help", "Help on every screen", ["Press F1 on any screen; search 'grant'.", "Open Administration > Help > Help centre."], ["The help for the current screen shows first, with a search across all topics.", "The Help centre lists every topic by module with Available / Planned."]],
+  ["CONN-01", "conn", "Add and test a Microsoft collector", ["Administration > Integration > Connectors > Add (Alt+N). Platform 'Microsoft … (collector)', drop folder = a folder with an IPAM_Export_<time> subfolder (a copy of packages/connectors/fixtures/microsoft is fine).", "Save, open it, click Test connection."], ["Test shows 'Found IPAM_Export_… with 9 files'."]],
+  ["CONN-02", "conn", "Run a connector with the worker", ["Click Run now, then in a terminal run: pnpm run worker -- --once", "Reopen the connector."], ["Status Active with a result such as '3 subnets, 2 addresses…'; the data appears for that company."]],
+  ["CONN-03", "conn", "Secrets are write-only", ["Edit an Infoblox connector, type a password, save, reopen it."], ["The password field is empty again; the Audit log shows 'secret_changed' but never the value."]],
+  ["CONN-04", "conn", "Failure keeps old data", ["Point an Infoblox NIOS connector at https://127.0.0.1:1, Run now, run the worker once."], ["Status Failed with the reason; previously imported data of that company is unchanged."]],
+  ["ALERT-01", "alert", "Alert inbox and bell", ["Pick Contoso Group. Look at the bell in the top bar, then open Security and Logs > Alerts > Alert inbox."], ["The bell shows the number of open alerts and the latest ones.", "The inbox lists alerts (devices down, IP conflicts, full subnets, expired licences) with severity, status and rule."]],
+  ["ALERT-02", "alert", "Acknowledge and resolve", ["Open an alert, type a comment, click Acknowledge.", "Open another and click Resolve."], ["Status changes to Acknowledged with your name and comment; the resolved one leaves the default list (choose 'All, including resolved' to see it)."]],
+  ["ALERT-03", "alert", "Alert rules", ["Security and Logs > Alerts > Alert rules: change 'Subnet 90% full' to 80%, save.", "Run: pnpm run worker -- --once and reopen the inbox."], ["More 'Subnet … at …%' alerts appear; rules changes appear in the Audit log."]],
+  ["PLAN-01", "plan", "Subnet planner (IPv4 and IPv6)", ["Planning > Subnet planner. Plan 10.40.0.0/21 with Users 400 hosts, Voice 200, Management 20.", "Try an IPv6 /48 split into /56."], ["Best-fit allocations without overlaps; divide/join works; IPv6 respects nibble boundaries."]],
+  ["PANEL-01", "panel", "Build panel and Stitch review", ["Open the Build Panel, tab Stitch screens. Open a screen, Approve one, Reject one."], ["Full-size viewer with versions; your decisions are saved and counted."]],
+  ["PANEL-02", "panel", "Capacity tab", ["Build Panel > Capacity."], ["Every table with module, object, records and size, plus records per company."]],
+  ["SEC-01", "sec", "Platform data is read-only", ["Open any subnet, zone, record or device."], ["The drawer says it is imported and read-only; there is no Save or Delete."]],
+  ["SEC-02", "sec", "Viewer cannot change governance", ["Profile menu shows your role. (With a 2nd non-admin user from GOV-04:) try Alt+N on Teams."], ["No Add button and no edit; the API refuses changes for non-administrators."]],
+  ["SEC-03", "sec", "Real exports refused in Dev", ["Run: pnpm run import:load CTSO microsoft \"<any folder>\""], ["The command refuses: 'Dev uses synthetic data only'."]]
+];
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let results = {};           // id -> {status, note, at}
+let db = null;
+const $ = id => document.getElementById(id);
+
+function renderCounts() {
+  const n = { pass: 0, fail: 0, blocked: 0 };
+  for (const [id] of CASES) { const s = results[id]?.status; if (n[s] !== undefined) n[s]++; }
+  const todo = CASES.length - n.pass - n.fail - n.blocked;
+  $("counts").innerHTML = `<span class="count pass"><b>${n.pass}</b> pass</span><span class="count fail"><b>${n.fail}</b> fail</span><span class="count blocked"><b>${n.blocked}</b> blocked</span><span class="count"><b>${todo}</b> not tested</span>`;
+  const pct = k => (100 * n[k]) / CASES.length;
+  $("progress").innerHTML = `<span style="width:${pct("pass")}%;background:var(--pass)"></span><span style="width:${pct("fail")}%;background:var(--fail)"></span><span style="width:${pct("blocked")}%;background:var(--blocked)"></span>`;
+}
+
+function render() {
+  const area = $("f-area").value, status = $("f-status").value, q = $("f-q").value.trim().toLowerCase();
+  const html = AREAS.map(([key, label]) => {
+    const cases = CASES.filter(c => c[1] === key).filter(c => {
+      const st = results[c[0]]?.status || "todo";
+      return (!area || area === key) && (!status || status === st) && (!q || (c.join(" ") + " " + (results[c[0]]?.note || "")).toLowerCase().includes(q));
+    });
+    if (!cases.length) return "";
+    return `<h2>${esc(label)}</h2><div class="area">${cases.map(([id, , title, steps, expected]) => {
+      const r = results[id] || {};
+      const btn = (s, l) => `<button type="button" class="${s}" data-id="${id}" data-status="${s}" aria-pressed="${r.status === s}">${l}</button>`;
+      return `<article class="case" data-status="${esc(r.status || "")}">
+        <div class="case-head"><span class="cid">${id}</span><h3>${esc(title)}</h3></div>
+        <div class="cols"><div><h4>Steps</h4><ol>${steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol></div>
+          <div><h4>Expected</h4><ul>${expected.map(s => `<li>${esc(s)}</li>`).join("")}</ul></div></div>
+        <div class="actions">${btn("pass", "Pass")}${btn("fail", "Fail")}${btn("blocked", "Blocked")}
+          <textarea id="note-${id}" data-note="${id}" placeholder="Note (what you saw, screenshot name…)" ${db ? "" : "disabled"}>${esc(r.note || "")}</textarea>
+          <span class="saved" id="saved-${id}">${r.at ? "Saved " + esc(r.at.replace("T", " ").slice(0, 16)) + " UTC" : ""}</span></div>
+      </article>`;
+    }).join("")}</div>`;
+  }).join("");
+  $("cases").innerHTML = html || `<p class="state">No test matches these filters.</p>`;
+  renderCounts();
+}
+
+async function save(id, patch) {
+  if (!db) return;
+  const next = { ...(results[id] || {}), ...patch, at: new Date().toISOString() };
+  results[id] = next;
+  renderCounts();
+  try { await db.collection("results").doc(id).set(next); const el = $("saved-" + id); if (el) el.textContent = "Saved"; }
+  catch (e) { const el = $("saved-" + id); if (el) el.textContent = "Not saved: " + (e && e.message ? e.message : "error"); }
+}
+
+$("f-area").innerHTML = `<option value="">All areas</option>` + AREAS.map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join("");
+["f-area", "f-status", "f-q"].forEach(id => $(id).addEventListener("input", render));
+$("cases").addEventListener("click", e => {
+  const b = e.target.closest("button[data-status]"); if (!b) return;
+  if (!db) { $("store-state").textContent = "Saving needs the published page on claude.ai, signed in."; return; }
+  const id = b.dataset.id, cur = results[id]?.status;
+  const status = cur === b.dataset.status ? "" : b.dataset.status;
+  void save(id, { status, note: $("note-" + id)?.value || "" }).then(render);
+});
+let noteTimer = {};
+$("cases").addEventListener("input", e => {
+  const t = e.target.closest("textarea[data-note]"); if (!t) return;
+  clearTimeout(noteTimer[t.dataset.note]);
+  noteTimer[t.dataset.note] = setTimeout(() => void save(t.dataset.note, { note: t.value.slice(0, 1000) }), 800);
+});
+render();
+
+(async () => {
+  const api = window.claude && window.claude.use ? await window.claude.use("db") : null;
+  if (!api) { $("store-state").textContent = "Read-only here: open the published page signed in to record results."; return; }
+  const timer = setTimeout(() => { $("store-state").textContent = "Saved results are taking long to load."; }, 10000);
+  api.collection("results").onSnapshot(snap => {
+    clearTimeout(timer);
+    const first = db === null;
+    db = api;
+    results = {};
+    snap.docs.forEach(d => { if (d.exists) results[d.id] = d.data(); });
+    $("store-state").textContent = `${Object.values(results).filter(r => r.status).length} result(s) saved`;
+    const focused = document.activeElement && document.activeElement.matches && document.activeElement.matches("textarea");
+    if (first || !focused) render(); else renderCounts();
+  }, () => { clearTimeout(timer); $("store-state").textContent = "You can view but not record results."; });
+})();
+</script>

@@ -23,6 +23,7 @@ import { useGovernance, type Me } from "./live/governance";
 import { liveSubnetEntity, liveZoneEntity, SubnetEndpoints, useInventory } from "./live/inventory";
 import { Capacity } from "./live/Capacity";
 import { Connectors } from "./live/Connectors";
+import { AlertInbox, AlertRules } from "./live/Alerts";
 import { Addresses, Devices, ExecutiveDashboard, Issues, Ranges, Records } from "./live/screens";
 import type { User } from "oidc-client-ts";
 
@@ -79,6 +80,8 @@ function Shell({ live }: { live?: Live }) {
   const [contextId, setContextId] = useState(() => locate(CONTEXTS, active)?.context.id ?? "governance");
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [alertTick, setAlertTick] = useState(0);
+  const [bell, setBell] = useState<{ title: string; severity: string; when: string }[] | undefined>();
   const [record, setRecord] = useState<string | undefined>();
   const [dirty, setDirty] = useState(false);
   const [request, setRequest] = useState<{ screen: string; r: { kind: "open"; id: string; nonce: number } | { kind: "new"; nonce: number } } | undefined>();
@@ -175,6 +178,17 @@ function Shell({ live }: { live?: Live }) {
 
   const customerId = live ? gov.data.customers.find(c => c.name === customer)?.id : undefined;
   const inv = useInventory(live?.api, customerId, active);
+  // Notification bell (M14.2): open alerts of the selected company, refreshed every minute and after changes.
+  useEffect(() => {
+    if (!live || !customerId) { setBell(undefined); return; }
+    let cancelled = false;
+    const load = () => live.api.get<{ items: { title: string; severity: string; status: string; lastSeen: string }[] }>(`/customers/${customerId}/alerts?status=active`)
+      .then(r => { if (!cancelled) setBell(r.items.filter(a => a.status === "open").map(a => ({ title: a.title, severity: a.severity, when: a.lastSeen.replace("T", " ").slice(0, 16) + " UTC" }))); },
+        () => { if (!cancelled) setBell(undefined); });
+    void load();
+    const t = setInterval(() => void load(), 60000);
+    return () => { cancelled = true; clearInterval(t); };
+  }, [live, customerId, alertTick]);
   const inventoryScreen = live && (active === "subnets" || active === "zones") ? {
     entity: active === "subnets" ? liveSubnetEntity : liveZoneEntity,
     rows: inv.rows,
@@ -200,7 +214,8 @@ function Shell({ live }: { live?: Live }) {
       <TopBar contexts={CONTEXTS} context={context} onSwitchContext={switchContext} trail={breadcrumbs(CONTEXTS, active, record)}
         onOpenPalette={() => setPaletteOpen(true)} customers={customerNames} customer={customer} setCustomer={c => void (async () => { if (!dirty || await confirm(UNSAVED)) { setCustomer(c); setDirty(false); } })()}
         palette={palette} setPalette={setPalette} role={role} setRole={setRole}
-        user={live ? { name: live.me.person.displayName, email: live.me.person.email, grants: live.me.grants.length } : undefined} onSignOut={live?.signOut} onHelp={() => setHelpOpen(true)} />
+        user={live ? { name: live.me.person.displayName, email: live.me.person.email, grants: live.me.grants.length } : undefined} onSignOut={live?.signOut} onHelp={() => setHelpOpen(true)}
+        alerts={bell} onOpenAlerts={() => void navigate("alerts")} />
       <Sidebar contexts={CONTEXTS} context={context} active={active} collapsed={collapsed} setCollapsed={setCollapsed}
         openGroups={openGroups} setOpenGroups={setOpenGroups} favorites={favorites} recents={recents}
         onToggleFavorite={onToggleFavorite} onNavigate={id => void navigate(id)} />
@@ -216,6 +231,8 @@ function Shell({ live }: { live?: Live }) {
         ) : live && active === "dashboard" ? <ExecutiveDashboard api={live.api} customerId={customerId} customerName={customer} onOpen={id => void navigate(id)} />
         : live && active === "issues" ? <Issues key={customer} api={live.api} customerId={customerId} title="Issues and conflicts" description="Every problem SyNECC's checks found in this customer's imported DDI data: IPAM overlaps and conflicts, DHCP range problems and DNS consistency." onRecordTitle={setRecord} onDirtyChange={setDirty} />
         : live && active === "overlaps" ? <Issues key={customer} api={live.api} customerId={customerId} scope="M05" title="Overlaps and conflicts" description="IPAM problems: subnets defined in several platforms, nested networks, IP conflicts, full and unused subnets, records outside every subnet." onRecordTitle={setRecord} onDirtyChange={setDirty} />
+        : live && active === "alerts" ? <AlertInbox key={customer} api={live.api} customerId={customerId} onRecordTitle={setRecord} onDirtyChange={setDirty} onChanged={() => setAlertTick(t => t + 1)} />
+        : live && active === "alert-rules" ? <AlertRules api={live.api} isAdmin={role === "platform-admin"} customers={gov.data.customers.map(c => ({ id: c.id, name: c.name }))} onRecordTitle={setRecord} onDirtyChange={setDirty} />
         : live && active === "connectors" ? <Connectors api={live.api} isAdmin={role === "platform-admin"} customers={gov.data.customers.map(c => ({ id: c.id, name: c.name }))} onRecordTitle={setRecord} onDirtyChange={setDirty} />
         : live && active === "addresses" ? <Addresses key={customer} api={live.api} customerId={customerId} onRecordTitle={setRecord} onDirtyChange={setDirty} />
         : live && active === "devices" ? <Devices key={customer} api={live.api} customerId={customerId} onRecordTitle={setRecord} onDirtyChange={setDirty} />

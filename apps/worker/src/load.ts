@@ -103,6 +103,8 @@ export async function loadSnapshot(db: Sql, opts: LoadOptions): Promise<LoadSumm
     await db.query("SELECT synecc.refresh_subnet_usage($1)", [customerId]);
     // Hygiene checks (M05.4, M06.4, M07) run once per load and are stored for instant screens and dashboards.
     await db.query("SELECT synecc.refresh_findings($1)", [customerId]);
+    // Alert rules (M14.1) run on the fresh findings and usage.
+    await db.query("SELECT synecc.evaluate_alerts($1)", [customerId]);
   }
   await db.query("UPDATE synecc.import_run SET status = 'succeeded', finished_at = now() WHERE id = $1", [run]);
   return { runId: run, subnets: subnets.length, ranges: s.ranges.length, addresses: s.addresses.length, records: s.records.length, zones: s.zones.length, devices: devices.length };

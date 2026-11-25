@@ -1940,7 +1940,7 @@
         {
           "id": "M14.1",
           "name": "Alert rules",
-          "stage": "Not started",
+          "stage": "Built",
           "functions": [
             "Capacity 70/85/90%",
             "New conflict",
@@ -1953,12 +1953,12 @@
           "screens": [
             "dashboard_12_alert_management"
           ],
-          "help": "Alerts > Rules. Thresholds can differ per customer."
+          "help": "Open Security and Logs > Alerts > Alert rules (administrators change them). Default rules: subnet 90% full, critical findings (IP conflict, licence expired, device down), connector failed, data older than 48 hours."
         },
         {
           "id": "M14.2",
           "name": "Alert feed",
-          "stage": "Not started",
+          "stage": "Built",
           "functions": [
             "Open alerts per customer",
             "Acknowledge, resolve, comment"
@@ -1970,7 +1970,7 @@
             "dashboard_9_global_alert_feed",
             "incident_triage_center"
           ],
-          "help": "Alerts > Feed."
+          "help": "The bell in the top bar shows open alerts of the selected company. Security and Logs > Alerts > Alert inbox lists them; open one to acknowledge, resolve or comment. Alerts resolve automatically when the condition disappears."
         },
         {
           "id": "M14.3",
@@ -4631,6 +4631,18 @@
       "module": "M04",
       "object": "Connector",
       "description": "One configured platform source per company (Infoblox NIOS WAPI, Infoblox Universal DDI, Microsoft collector): schedule, last run, status; credentials encrypted."
+    },
+    {
+      "table": "alert_rule",
+      "module": "M14",
+      "object": "Alert rule",
+      "description": "Conditions that open alerts: subnet utilisation, findings, connector failure, stale data; global or per company."
+    },
+    {
+      "table": "alert",
+      "module": "M14",
+      "object": "Alert",
+      "description": "Open, acknowledged and resolved alerts per company, deduplicated, with comments."
     }
   ]
 }

@@ -58,9 +58,14 @@ interface Props {
   user?: { name: string; email: string; grants: number };
   onSignOut?(): void;
   onHelp(): void;
+  /** Open alerts of the selected company (live mode); undefined shows the demo notifications. */
+  alerts?: { title: string; severity: string; when: string }[];
+  onOpenAlerts?(): void;
 }
 
-export function TopBar({ contexts, context, onSwitchContext, trail, onOpenPalette, customers, customer, setCustomer, palette, setPalette, role, setRole, user, onSignOut, onHelp }: Props) {
+export function TopBar({ contexts, context, onSwitchContext, trail, onOpenPalette, customers, customer, setCustomer, palette, setPalette, role, setRole, user, onSignOut, onHelp, alerts, onOpenAlerts }: Props) {
+  const notes = alerts ? alerts.slice(0, 6).map((a, i) => ({ id: `a${i}`, tone: a.severity === "critical" ? "crit" : a.severity === "warning" ? "warn" : "info", text: a.title, when: a.when })) : NOTIFICATIONS;
+  const count = alerts ? alerts.length : NOTIFICATIONS.length;
   const mode = PALETTES.find(p => p.id === palette)?.mode ?? "dark";
   const toggleTheme = () => setPalette(mode === "dark" ? "systal-light" : DEFAULT_PALETTE_ID);
 
@@ -112,16 +117,18 @@ export function TopBar({ contexts, context, onSwitchContext, trail, onOpenPalett
       <div className="clock-slot"><WorldClocks /></div>
 
       <Menu label="Notifications" button={(open, toggle) => (
-        <button className="icon-btn badge-host" aria-haspopup="menu" aria-expanded={open} onClick={toggle} aria-label={`Notifications, ${NOTIFICATIONS.length} new`}>
-          <Bell size={18} /><span className="dot">{NOTIFICATIONS.length}</span>
+        <button className="icon-btn badge-host" aria-haspopup="menu" aria-expanded={open} onClick={toggle} aria-label={`Notifications, ${count} open`}>
+          <Bell size={18} />{count > 0 && <span className="dot">{count > 99 ? "99+" : count}</span>}
         </button>
       )}>
         {() => (
           <div className="notes">
             <div className="pop-title">Notifications</div>
-            {NOTIFICATIONS.map(n => (
+            {notes.length === 0 && <p className="muted small">No open alerts for this company.</p>}
+            {notes.map(n => (
               <div key={n.id} className={`note ${n.tone}`}><span>{n.text}</span><em>{n.when}</em></div>
             ))}
+            {onOpenAlerts && <button className="btn neutral sm" onClick={onOpenAlerts}>Open alert inbox ({count})</button>}
           </div>
         )}
       </Menu>

@@ -10,7 +10,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import pg from "pg";
 import { importInfobloxCsv, importMicrosoftIpam, secretKey, summarise, syntheticSnapshot, type ImportResult } from "@synecc/connectors";
-import { runDueConnectors } from "./scheduler.js";
+import { evaluateAllAlerts, runDueConnectors } from "./scheduler.js";
 import { loadSnapshot } from "./load.js";
 import { seedDemo } from "./demo-seed.js";
 
@@ -54,9 +54,14 @@ async function workerCommand(args: string[]): Promise<void> {
   };
   const once = args.includes("--once");
   console.info(`SyNECC worker started${once ? " (one pass)" : ", checking connectors every 60 s"}`);
+  let lastAlerts = 0;
   for (;;) {
     try { await runDueConnectors({ transaction, key, log: m => console.info(new Date().toISOString(), m) }); }
     catch (e) { console.error(`Scheduler error: ${e instanceof Error ? e.message : String(e)}`); }
+    if (once || Date.now() - lastAlerts > 15 * 60000) {
+      try { const open = await evaluateAllAlerts({ transaction }); lastAlerts = Date.now(); console.info(new Date().toISOString(), `Alert rules evaluated: ${open} open alerts`); }
+      catch (e) { console.error(`Alert evaluation error: ${e instanceof Error ? e.message : String(e)}`); }
+    }
     if (once) break;
     await new Promise(r => setTimeout(r, 60000));
   }

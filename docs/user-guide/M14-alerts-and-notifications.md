@@ -7,8 +7,8 @@ Rules that turn capacity, conflict and sync problems into alerts and notify the 
 
 ## What you can do
 
-- **Alert rules** (Not started): Alerts > Rules. Thresholds can differ per customer.
-- **Alert feed** (Not started): Alerts > Feed.
+- **Alert rules** (Built): Open Security and Logs > Alerts > Alert rules (administrators change them). Default rules: subnet 90% full, critical findings (IP conflict, licence expired, device down), connector failed, data older than 48 hours.
+- **Alert feed** (Built): The bell in the top bar shows open alerts of the selected company. Security and Logs > Alerts > Alert inbox lists them; open one to acknowledge, resolve or comment. Alerts resolve automatically when the condition disappears.
 - **Channels** (Not started): Admin > Notifications.
 - **Alert intake from mailboxes and Serval** (Specified): Alerts > Sources. Add a mailbox or the Serval connector; parsing rules turn messages into alerts on the right customer.
 
