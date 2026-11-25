@@ -1,6 +1,6 @@
 # SyNECC module catalogue
 
-Generated from `synecc-catalog.json` (version 0.3.0-p0, updated 2026-11-24). Do not edit by hand.
+Generated from `synecc-catalog.json` (version 0.4.0-shell, updated 2026-11-24). Do not edit by hand.
 
 > Every change to a module updates this file (stage, functions, objects), the help entries and the user guide in the same pull request.
 
@@ -8,7 +8,7 @@ Generated from `synecc-catalog.json` (version 0.3.0-p0, updated 2026-11-24). Do 
 
 | ID | Module | Group | Phase | Priority | Progress |
 | --- | --- | --- | --- | --- | --- |
-| M01 | Platform shell and experience | Platform | P2 | MVP | 35% |
+| M01 | Platform shell and experience | Platform | P2 | MVP | 55% |
 | M02 | Identity and access | Platform | P1 | MVP | 28% |
 | M03 | Governance | Platform | P1 | MVP | 20% |
 | M04 | Data integration and connectors | Data | P1 | MVP | 17% |
@@ -34,12 +34,12 @@ Generated from `synecc-catalog.json` (version 0.3.0-p0, updated 2026-11-24). Do 
 
 ## M01 Platform shell and experience
 
-The frame every screen lives in: navigation, customer switcher, platform badge, global search, palettes and notifications bell.
+The persistent frame every screen lives in: app switcher, top bar with breadcrumbs, global command palette, profile and notifications, a collapsible sidebar, and one standard CRUD engine (data grid + drawer) for every record type.
 
 - **Group / phase / priority:** Platform / P2 / MVP
 - **Depends on:** M02 Identity and access, M03 Governance
 - **Personas:** Network Architect, DDI Architect, Network Engineer
-- **Concepts:** Information architecture, Design tokens, Accessibility (WCAG 2.1 AA), Responsive layout, Global search indexing, Dockable workbench layout, Linked views (shared context), Command palette
+- **Concepts:** Information architecture, Persistent app shell, Collapsible hierarchical navigation, Command palette, Standard CRUD lifecycle, Data grid (filter, sort, page, bulk actions), Design tokens, Accessibility (WCAG 2.1 AA), Responsive layout, Global search indexing
 - **Network knowledge and standards:** WCAG 2.1, CSS custom properties, Stitch design systems (SyNECC Command Console, Systal Command Center, Nexus Command, Systal Command, Systal Light)
 - **Books:** Information Dashboard Design (2nd edition); Storytelling with Data
 - **Prerequisites:** Palette decision (done); Identity (M02) for the user menu; Governance (M03) for the customer switcher
@@ -51,10 +51,10 @@ The frame every screen lives in: navigation, customer switcher, platform badge, 
 
 | Submodule | Stage | Functions | Objects | Stitch screens |
 | --- | --- | --- | --- | --- |
-| M01.1 App shell and navigation | Designed | Top bar with customer switcher and platform badge; Left navigation rail by module; Breadcrumbs and deep links | Navigation item, User preference | dashboard_1_executive_overview |
+| M01.1 App shell and navigation | Built | App switcher (3x3 grid, top left) swaps the sidebar between module contexts without reloading; Top bar: breadcrumbs, global search (Ctrl+K), customer switcher, world clocks, notifications, light/dark toggle, profile; Collapsible sidebar: icons only when collapsed, floating submenu on hover; Accordion groups with indented submenus; Favorites (up to 5 pinned screens) and recent screens on top of the sidebar | Module context, Navigation group, Navigation item, Favorite, Recent screen, User preference | dashboard_1_executive_overview |
 | M01.2 Palettes and appearance | Built | Five palettes, one default; Dropdown switcher in the top-right corner; Choice saved to the user profile | Palette, Design token | appearance_interface_settings |
-| M01.3 Global search | Specified | Search by IP, CIDR, MAC, hostname, zone, device; Results limited to customers and modules the user is granted | Search index entry | search_index_configuration |
-| M01.4 Unified workspace engine (one screen) | Specified | Whole tool reachable from one screen; Dockable panels or widget grid bound to one customer/site/object context; Command palette (Ctrl+K) to open any module, object or action; Saved layouts per user and role | Workspace layout, Panel, Context | dashboard_25_custom_metrics_dashboard |
+| M01.3 Global search | Designed | Command palette (Ctrl+K): jump to any screen, record or action by keywords; Search by IP, CIDR, MAC, hostname, zone, device (server-side index in P2); Results limited to customers and modules the user is granted | Search index entry | search_index_configuration |
+| M01.4 Standard CRUD engine (data grid + drawer) | Built | Data grid: instant search, column filters, advanced filter panel, sorting, 10/25/50/100 rows, compact or comfortable density; Bulk actions on selected rows: export CSV, change status, delete (with confirmation); Row actions: edit (pencil) or view (eye) when the role cannot edit; delete (bin) always asks first; Record drawer with Previous / Next across the filtered list; Fixed action bar: Save (Ctrl+S), Save and new, Cancel (Esc) with unsaved-changes warning, Delete on the opposite side; Add with Alt+N; toasts confirm every save; Platform data (DNS, DHCP, IPAM) opens in view mode only: v1 never writes back | Entity definition, Grid query, Saved view, Bulk action, Record form |  |
 
 ## M02 Identity and access
 

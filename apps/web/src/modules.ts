@@ -1,0 +1,87 @@
+/**
+ * Module contexts shown in the app switcher (top-left grid). Each context swaps the sidebar menu.
+ * Item ids are screen ids; `catalog` links the screen to its submodule in docs/catalog/synecc-catalog.json.
+ */
+import type { ModuleContext } from "./engine/nav";
+
+export const CONTEXTS: readonly ModuleContext[] = [
+  {
+    id: "ddi", label: "DDI Operations", icon: "network", description: "DNS, DHCP and IPAM across every platform",
+    groups: [
+      { id: "overview", label: "Overview", icon: "gauge", items: [
+        { id: "dashboard", label: "Executive dashboard", catalog: "M12.1", keywords: ["kpi", "summary"] }
+      ] },
+      { id: "ipam", label: "IPAM", icon: "network", items: [
+        { id: "subnets", label: "Subnets", catalog: "M05.2", keywords: ["networks", "cidr", "prefix", "vlan"] },
+        { id: "addresses", label: "IP addresses", catalog: "M05.3", keywords: ["ip", "host", "mac"] }
+      ] },
+      { id: "dns", label: "DNS", icon: "globe", items: [
+        { id: "zones", label: "Zones", catalog: "M07.1", keywords: ["domain", "dnssec"] },
+        { id: "records", label: "Records", catalog: "M07.2", keywords: ["a", "aaaa", "cname", "ptr"] },
+        { id: "dns-trace", label: "DNS path tracer", catalog: "M18.4", keywords: ["dig", "trace", "resolution"] }
+      ] },
+      { id: "dhcp", label: "DHCP", icon: "router", items: [
+        { id: "scopes", label: "Scopes and ranges", catalog: "M06.1", keywords: ["pool", "range"] },
+        { id: "leases", label: "Leases", catalog: "M06.5", keywords: ["lease", "mac"] }
+      ] }
+    ]
+  },
+  {
+    id: "assets", label: "Network Assets", icon: "server", description: "Devices, discovery and lifecycle",
+    groups: [
+      { id: "inventory", label: "Inventory", icon: "server", items: [
+        { id: "devices", label: "Devices", catalog: "M09.1", keywords: ["switch", "router", "firewall"] },
+        { id: "discovery", label: "Discovery runs", catalog: "M08.1", keywords: ["snmp", "lldp", "cdp"] }
+      ] },
+      { id: "lifecycle", label: "Lifecycle", icon: "calendar", items: [
+        { id: "licences", label: "Licences and software", catalog: "M19.5", keywords: ["expiry", "os", "vulnerability"] }
+      ] }
+    ]
+  },
+  {
+    id: "planning", label: "Planning", icon: "ruler", description: "Addressing, sites and capacity decisions",
+    groups: [
+      { id: "addressing", label: "Addressing", icon: "calculator", items: [
+        { id: "planner", label: "Subnet planner", catalog: "M11.1", keywords: ["vlsm", "calculator", "ipv6", "divide", "join"] },
+        { id: "sites", label: "Sites", catalog: "M09.2", keywords: ["location", "branch"] }
+      ] }
+    ]
+  },
+  {
+    id: "security", label: "Security and Logs", icon: "shield", description: "Findings, syslog and alerts",
+    groups: [
+      { id: "logs", label: "Logs", icon: "scroll", items: [
+        { id: "syslog", label: "Syslog explorer", catalog: "M16.4", keywords: ["regex", "pattern"] },
+        { id: "bundles", label: "Support bundles", catalog: "M16.6", keywords: ["gz", "archive"] }
+      ] },
+      { id: "alerts", label: "Alerts", icon: "bell", items: [
+        { id: "alerts", label: "Alert inbox", catalog: "M14.4", keywords: ["mailbox", "serval", "incident"] }
+      ] }
+    ]
+  },
+  {
+    id: "governance", label: "Governance", icon: "users", description: "Customers, teams, people and access",
+    groups: [
+      { id: "directory", label: "Directory", icon: "building", items: [
+        { id: "customers", label: "Customers", catalog: "M03.1", keywords: ["tenant", "company"] },
+        { id: "teams", label: "Teams", catalog: "M03.2", keywords: ["group"] },
+        { id: "people", label: "People", catalog: "M03.2", keywords: ["user", "staff"] }
+      ] },
+      { id: "access", label: "Access", icon: "key", items: [
+        { id: "grants", label: "Access grants", catalog: "M03.3", keywords: ["permission", "rights", "role"] },
+        { id: "audit", label: "Audit log", catalog: "M16.2", keywords: ["history", "who"] }
+      ] }
+    ]
+  },
+  {
+    id: "admin", label: "Administration", icon: "settings", description: "Connectors, settings and help",
+    groups: [
+      { id: "integration", label: "Integration", icon: "plug", items: [
+        { id: "connectors", label: "Connectors", catalog: "M04.1", keywords: ["infoblox", "microsoft", "api", "uddi"] }
+      ] },
+      { id: "me", label: "My settings", icon: "user", items: [
+        { id: "settings", label: "Time zones and clocks", catalog: "M02.5", keywords: ["gmt", "clock", "timezone"] }
+      ] }
+    ]
+  }
+];

@@ -10,7 +10,7 @@
 | Test database | PGlite (in-process PostgreSQL) for unit and isolation tests | Real PostgreSQL 16 in integration tests from P1 |
 | Jobs | pg-boss | Imports, snapshots, discovery, reports |
 | Identity | Keycloak (OIDC, MFA) | Platform-independent; awaiting approval |
-| Frontend | React 19, Vite, Tailwind 4, TanStack Query/Table, Recharts, React Router | Stitch shell, five palettes |
+| Frontend | React 18, Vite 6, lucide-react icons, plain CSS on palette tokens; own CRUD engine (`apps/web/src/engine`, `crud`, `shell`) | Persistent shell + collapsible sidebar + data grid/drawer (ADR 2026-11-25); TanStack Query and React Router arrive with the API in P1 |
 | Secrets | Pluggable vault (HashiCorp Vault or cloud key vault) | Hosting-neutral |
 | Discovery collector | Container per customer network, SNMPv3 read-only | Phase P4 |
 | Testing | Vitest (unit, state-freeze), Playwright smoke tests | Isolation suite mandatory |

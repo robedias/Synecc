@@ -13,7 +13,7 @@ Generated from `docs/catalog/synecc-catalog.json`. Do not edit by hand.
 - **Alert feed** (M14.2 Alerts and notifications): Alerts > Feed.
 - **Alert intake from mailboxes and Serval** (M14.4 Alerts and notifications): Alerts > Sources. Add a mailbox or the Serval connector; parsing rules turn messages into alerts on the right customer.
 - **Alert rules** (M14.1 Alerts and notifications): Alerts > Rules. Thresholds can differ per customer.
-- **App shell and navigation** (M01.1 Platform shell and experience): Use the customer switcher (top left) to change the customer; every screen then shows only that customer's data.
+- **App shell and navigation** (M01.1 Platform shell and experience): Open the grid icon at the top left to switch module. Pin a screen with the star next to it in the sidebar. Collapse the sidebar with the button at its bottom; hover an icon to see its submenu.
 - **ARP table** (Glossary): A router's list of IP-to-MAC pairs.
 - **Availability and SLA** (M17.2 Performance and service monitoring): Later.
 
@@ -65,7 +65,7 @@ Generated from `docs/catalog/synecc-catalog.json`. Do not edit by hand.
 ## G
 
 - **Geographic view** (M10.3 Topology and network explorer): Sites need coordinates (from governance or CMDB).
-- **Global search** (M01.3 Platform shell and experience): Type an IP, a subnet (10.1.0.0/16), a MAC or a name in the search box. Results open the object page.
+- **Global search** (M01.3 Platform shell and experience): Press Ctrl+K anywhere and type a few words, for example 'subnets', 'add team' or a customer name. Use the arrow keys and Enter.
 
 ## H
 
@@ -156,6 +156,7 @@ Generated from `docs/catalog/synecc-catalog.json`. Do not edit by hand.
 - **SNMPv3** (Glossary): Secure version of the protocol used to read device tables.
 - **SOA** (Glossary): Start of Authority record: a zone's serial and timers.
 - **Stale record** (Glossary): A DNS record whose address or device no longer exists.
+- **Standard CRUD engine (data grid + drawer)** (M01.4 Platform shell and experience): Use the search box above any list, or Column filters and Advanced for precise filters. Tick rows to act on several at once. Double-click a row to open it; use Previous and Next in the drawer to review records one after another. Ctrl+S saves, Esc cancels.
 - **Subnet calculator and VLSM planner** (M11.1 Network planning and architecture): Planning > Calculator. Start from a free block, click Divide until the sizes fit, and save the result as a plan.
 - **Subnet tree and detail** (M05.2 IPAM): Expand the tree to a subnet. The heatmap shows each address: free, reserved, fixed, leased or conflict.
 - **Supernet / container** (Glossary): A block that holds smaller subnets.
@@ -174,7 +175,6 @@ Generated from `docs/catalog/synecc-catalog.json`. Do not edit by hand.
 
 ## U
 
-- **Unified workspace engine (one screen)** (M01.4 Platform shell and experience): Open the workspace to keep several modules side by side. Pick a customer, site or object once and every panel follows it. Press Ctrl+K to jump anywhere.
 - **Universal DDI** (Glossary): Infoblox's SaaS DDI managed from the Cloud Services Portal (CSP), read by API.
 - **Unmanaged asset triage** (M09.4 Network asset inventory): Review devices that appear in discovery or leases but in no inventory.
 - **User and admin guides** (M20.3 Documentation and help): docs/user-guide/ and docs/admin-guide/.

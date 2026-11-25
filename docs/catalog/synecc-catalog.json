@@ -2,7 +2,7 @@
   "meta": {
     "product": "SyNECC",
     "fullName": "Systal Network Command Center",
-    "version": "0.3.0-p0",
+    "version": "0.4.0-shell",
     "updated": "2026-11-24",
     "owner": "Roberto",
     "stages": [
@@ -81,7 +81,7 @@
       "group": "Platform",
       "phase": "P2",
       "priority": "MVP",
-      "purpose": "The frame every screen lives in: navigation, customer switcher, platform badge, global search, palettes and notifications bell.",
+      "purpose": "The persistent frame every screen lives in: app switcher, top bar with breadcrumbs, global command palette, profile and notifications, a collapsible sidebar, and one standard CRUD engine (data grid + drawer) for every record type.",
       "depends_on": [
         "M02",
         "M03"
@@ -98,13 +98,15 @@
       ],
       "concepts": [
         "Information architecture",
+        "Persistent app shell",
+        "Collapsible hierarchical navigation",
+        "Command palette",
+        "Standard CRUD lifecycle",
+        "Data grid (filter, sort, page, bulk actions)",
         "Design tokens",
         "Accessibility (WCAG 2.1 AA)",
         "Responsive layout",
-        "Global search indexing",
-        "Dockable workbench layout",
-        "Linked views (shared context)",
-        "Command palette"
+        "Global search indexing"
       ],
       "knowledge": [
         "WCAG 2.1",
@@ -129,20 +131,26 @@
         {
           "id": "M01.1",
           "name": "App shell and navigation",
-          "stage": "Designed",
+          "stage": "Built",
           "functions": [
-            "Top bar with customer switcher and platform badge",
-            "Left navigation rail by module",
-            "Breadcrumbs and deep links"
+            "App switcher (3x3 grid, top left) swaps the sidebar between module contexts without reloading",
+            "Top bar: breadcrumbs, global search (Ctrl+K), customer switcher, world clocks, notifications, light/dark toggle, profile",
+            "Collapsible sidebar: icons only when collapsed, floating submenu on hover",
+            "Accordion groups with indented submenus",
+            "Favorites (up to 5 pinned screens) and recent screens on top of the sidebar"
           ],
           "objects": [
+            "Module context",
+            "Navigation group",
             "Navigation item",
+            "Favorite",
+            "Recent screen",
             "User preference"
           ],
           "screens": [
             "dashboard_1_executive_overview"
           ],
-          "help": "Use the customer switcher (top left) to change the customer; every screen then shows only that customer's data."
+          "help": "Open the grid icon at the top left to switch module. Pin a screen with the star next to it in the sidebar. Collapse the sidebar with the button at its bottom; hover an icon to see its submenu."
         },
         {
           "id": "M01.2",
@@ -165,9 +173,10 @@
         {
           "id": "M01.3",
           "name": "Global search",
-          "stage": "Specified",
+          "stage": "Designed",
           "functions": [
-            "Search by IP, CIDR, MAC, hostname, zone, device",
+            "Command palette (Ctrl+K): jump to any screen, record or action by keywords",
+            "Search by IP, CIDR, MAC, hostname, zone, device (server-side index in P2)",
             "Results limited to customers and modules the user is granted"
           ],
           "objects": [
@@ -176,32 +185,33 @@
           "screens": [
             "search_index_configuration"
           ],
-          "help": "Type an IP, a subnet (10.1.0.0/16), a MAC or a name in the search box. Results open the object page."
+          "help": "Press Ctrl+K anywhere and type a few words, for example 'subnets', 'add team' or a customer name. Use the arrow keys and Enter."
         },
         {
           "id": "M01.4",
-          "name": "Unified workspace engine (one screen)",
-          "stage": "Specified",
+          "name": "Standard CRUD engine (data grid + drawer)",
+          "stage": "Built",
           "functions": [
-            "Whole tool reachable from one screen",
-            "Dockable panels or widget grid bound to one customer/site/object context",
-            "Command palette (Ctrl+K) to open any module, object or action",
-            "Saved layouts per user and role"
+            "Data grid: instant search, column filters, advanced filter panel, sorting, 10/25/50/100 rows, compact or comfortable density",
+            "Bulk actions on selected rows: export CSV, change status, delete (with confirmation)",
+            "Row actions: edit (pencil) or view (eye) when the role cannot edit; delete (bin) always asks first",
+            "Record drawer with Previous / Next across the filtered list",
+            "Fixed action bar: Save (Ctrl+S), Save and new, Cancel (Esc) with unsaved-changes warning, Delete on the opposite side",
+            "Add with Alt+N; toasts confirm every save",
+            "Platform data (DNS, DHCP, IPAM) opens in view mode only: v1 never writes back"
           ],
           "objects": [
-            "Workspace layout",
-            "Panel",
-            "Context"
+            "Entity definition",
+            "Grid query",
+            "Saved view",
+            "Bulk action",
+            "Record form"
           ],
-          "screens": [
-            "dashboard_25_custom_metrics_dashboard"
-          ],
-          "help": "Open the workspace to keep several modules side by side. Pick a customer, site or object once and every panel follows it. Press Ctrl+K to jump anywhere."
+          "screens": [],
+          "help": "Use the search box above any list, or Column filters and Advanced for precise filters. Tick rows to act on several at once. Double-click a row to open it; use Previous and Next in the drawer to review records one after another. Ctrl+S saves, Esc cancels."
         }
       ],
       "references": [
-        "dockview",
-        "react-grid-layout",
         "grafana"
       ]
     },

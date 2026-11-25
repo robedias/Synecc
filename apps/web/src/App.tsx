@@ -1,67 +1,187 @@
-import { useEffect, useMemo, useState } from "react";
+/**
+ * SyNECC app shell (M01.1): persistent layout with an app switcher, top bar and collapsible sidebar;
+ * only the content area changes. Data screens use the standard CRUD engine (M01.4).
+ */
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { DEFAULT_PALETTE_ID, PALETTES } from "@synecc/ui";
+import { CONTEXTS } from "./modules";
+import { breadcrumbs, locate, pushRecent, screenCommands, toggleFavorite, type Command } from "./engine/nav";
+import type { EntityDef, Row } from "./engine/types";
+import { CUSTOMERS, customers, grants, people, subnets, teams, zones } from "./demo/data";
+import { customerEntity, grantEntity, personEntity, subnetEntity, teamEntity, zoneEntity } from "./demo/entities";
+import { CrudPage } from "./crud/CrudPage";
 import { SubnetPlanner } from "./SubnetPlanner";
 import { WorldClocks } from "./WorldClocks";
+import { Sidebar } from "./shell/Sidebar";
+import { TopBar, type Role } from "./shell/TopBar";
+import { CommandPalette } from "./shell/CommandPalette";
+import { ConfirmProvider, ToastProvider, UNSAVED, isBool, isString, isStringArray, useConfirm, useStored, useToast } from "./shell/common";
 
-const MODULES = [
-  { id: "overview", label: "Overview", ready: false },
-  { id: "ipam", label: "IPAM", ready: false },
-  { id: "dhcp", label: "DHCP", ready: false },
-  { id: "dns", label: "DNS", ready: false },
-  { id: "devices", label: "Devices", ready: false },
-  { id: "planner", label: "Subnet planner", ready: true },
-  { id: "audit", label: "Audit", ready: false },
-  { id: "governance", label: "Governance", ready: false }
-] as const;
+const ENTITIES: Record<string, { entity: EntityDef; seed: Row[]; description: string }> = {
+  customers: { entity: customerEntity, seed: customers, description: "Every object in SyNECC belongs to one customer. Customers are SyNECC's own records, so they can be edited here." },
+  teams: { entity: teamEntity, seed: teams, description: "Systal teams. Grant a team access to a customer and module once, and every member inherits it." },
+  people: { entity: personEntity, seed: people, description: "Systal and customer staff who can sign in. Customer staff only ever see their own customer." },
+  grants: { entity: grantEntity, seed: grants, description: "Who can see which customer and which modules, with what role and for how long." },
+  subnets: { entity: subnetEntity, seed: subnets, description: "Subnets imported from every DDI platform of the selected customer, correlated in one list." },
+  zones: { entity: zoneEntity, seed: zones, description: "DNS zones imported from the selected customer's platforms." }
+};
 
-type ModuleId = (typeof MODULES)[number]["id"];
+const isRole = (v: unknown): v is Role => v === "platform-admin" || v === "analyst";
 
-function readStored(key: string, fallback: string): string {
-  try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; }
+function Placeholder({ id }: { id: string }) {
+  const at = locate(CONTEXTS, id);
+  return (
+    <section className="page placeholder">
+      <h1>{at?.item.label}</h1>
+      <p className="lead">This screen is planned in the build catalogue{at?.item.catalog ? ` as ${at.item.catalog}` : ""}. It will use the same shell and the same grid and drawer as the screens that are already live, so it will look and behave the same way.</p>
+      <p className="muted">Live now: Customers, Teams, People, Access grants, Subnets, DNS zones, Subnet planner, Time zones and clocks.</p>
+    </section>
+  );
 }
 
-export function App() {
-  const [palette, setPalette] = useState(() => readStored("synecc.palette", DEFAULT_PALETTE_ID));
-  const [active, setActive] = useState<ModuleId>("planner");
+function Settings() {
+  return (
+    <section className="page">
+      <h1>Time zones and clocks</h1>
+      <p className="lead">Your default time zone is GMT unless you change it in your profile. Click your clock to add clocks for other zones; remove one with its × button.</p>
+      <div className="card"><WorldClocks /></div>
+    </section>
+  );
+}
+
+function Shell() {
+  const [palette, setPalette] = useStored("synecc.palette", DEFAULT_PALETTE_ID, (v): v is string => typeof v === "string" && PALETTES.some(p => p.id === v));
+  const [active, setActive] = useStored("synecc.screen", "customers", (v): v is string => isString(v) && !!locate(CONTEXTS, v));
+  const [collapsed, setCollapsed] = useStored("synecc.sidebar.collapsed", false, isBool);
+  const [openGroups, setOpenGroups] = useStored<string[]>("synecc.sidebar.groups", ["directory", "ipam"], isStringArray);
+  const [favorites, setFavorites] = useStored<string[]>("synecc.favorites", ["subnets", "planner"], isStringArray);
+  const [recents, setRecents] = useStored<string[]>("synecc.recents", [], isStringArray);
+  const [role, setRole] = useStored<Role>("synecc.demo.role", "platform-admin", isRole);
+  const [customer, setCustomer] = useState<string>(CUSTOMERS[0]);
+  const [contextId, setContextId] = useState(() => locate(CONTEXTS, active)?.context.id ?? "governance");
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [record, setRecord] = useState<string | undefined>();
+  const [dirty, setDirty] = useState(false);
+  const [request, setRequest] = useState<{ screen: string; r: { kind: "open"; id: string; nonce: number } | { kind: "new"; nonce: number } } | undefined>();
+  const [data, setData] = useState<Record<string, Row[]>>(() => Object.fromEntries(Object.entries(ENTITIES).map(([k, v]) => [k, v.seed])));
+  const confirm = useConfirm();
+  const toast = useToast();
 
   useEffect(() => {
     if (palette === DEFAULT_PALETTE_ID) document.documentElement.removeAttribute("data-palette");
     else document.documentElement.setAttribute("data-palette", palette);
-    try { localStorage.setItem("synecc.palette", palette); } catch { /* storage unavailable: keep the choice for this session */ }
   }, [palette]);
 
-  const current = useMemo(() => MODULES.find(m => m.id === active), [active]);
+  // Warn before closing the browser tab with unsaved changes.
+  useEffect(() => {
+    if (!dirty) return;
+    const h = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+    window.addEventListener("beforeunload", h);
+    return () => window.removeEventListener("beforeunload", h);
+  }, [dirty]);
+
+  const context = CONTEXTS.find(c => c.id === contextId) ?? CONTEXTS[0]!;
+
+  const navigate = useCallback(async (id: string) => {
+    if (dirty && !(await confirm(UNSAVED))) return false;
+    const at = locate(CONTEXTS, id);
+    if (!at) return false;
+    setActive(id);
+    setContextId(at.context.id);
+    setRecents(r => pushRecent(r, id));
+    setRecord(undefined);
+    setDirty(false);
+    setRequest(undefined);
+    return true;
+  }, [dirty, confirm, setActive, setRecents]);
+
+  const switchContext = (id: string) => {
+    const ctx = CONTEXTS.find(c => c.id === id);
+    if (!ctx) return;
+    const inCtx = locate(CONTEXTS, active)?.context.id === id;
+    if (inCtx) { setContextId(id); return; }
+    const first = ctx.groups[0]?.items[0]?.id;
+    if (first) void navigate(first);
+  };
+
+  const onToggleFavorite = (id: string) => {
+    const res = toggleFavorite(favorites, id);
+    if (res.full) toast("You can pin up to 5 favorites. Unpin one first.", "warn");
+    setFavorites(res.favorites);
+  };
+
+  // Ctrl+K anywhere opens the command palette.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPaletteOpen(o => !o); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const commands = useMemo<Command[]>(() => {
+    const screens = screenCommands(CONTEXTS);
+    const actions: Command[] = [
+      ...(role === "platform-admin" ? [
+        { id: "new:customers", label: "Add customer", hint: "Governance > Directory", kind: "action" as const, keywords: ["new", "create"] },
+        { id: "new:teams", label: "Add team", hint: "Governance > Directory", kind: "action" as const, keywords: ["new", "create"] },
+        { id: "new:people", label: "Add person", hint: "Governance > Directory", kind: "action" as const, keywords: ["new", "create", "user"] },
+        { id: "new:grants", label: "Grant access", hint: "Governance > Access", kind: "action" as const, keywords: ["new", "permission"] }
+      ] : []),
+      { id: "theme", label: "Toggle light / dark theme", hint: "Appearance", kind: "action", keywords: ["palette", "theme"] },
+      { id: "sidebar", label: collapsed ? "Expand menu" : "Collapse menu", hint: "Layout", kind: "action", keywords: ["sidebar"] }
+    ];
+    const records: Command[] = Object.entries(ENTITIES).flatMap(([screen, { entity }]) =>
+      (data[screen] ?? []).filter(r => !entity.customerScoped || r.customer === customer).map(r => ({
+        id: `rec:${screen}:${r.id}`, label: entity.titleOf(r), hint: `${entity.plural[0]?.toUpperCase()}${entity.plural.slice(1)}`, kind: "record" as const
+      })));
+    return [...screens, ...actions, ...records];
+  }, [role, collapsed, data, customer]);
+
+  const run = async (c: Command) => {
+    setPaletteOpen(false);
+    if (c.kind === "screen") { await navigate(c.id); return; }
+    if (c.id === "theme") { setPalette(PALETTES.find(p => p.id === palette)?.mode === "dark" ? "systal-light" : DEFAULT_PALETTE_ID); return; }
+    if (c.id === "sidebar") { setCollapsed(!collapsed); return; }
+    const [kind, screen, id] = c.id.split(":");
+    if (!screen || !(await navigate(screen))) return;
+    if (kind === "new") setRequest({ screen, r: { kind: "new", nonce: Date.now() } });
+    if (kind === "rec" && id) setRequest({ screen, r: { kind: "open", id, nonce: Date.now() } });
+  };
+
+  const def = ENTITIES[active];
+  const label = locate(CONTEXTS, active)?.item.label ?? "";
+  const setRows = useCallback((update: (rows: Row[]) => Row[]) => setData(d => ({ ...d, [active]: update(d[active] ?? []) })), [active]);
+  const all = data[active] ?? [];
+  const rows = def?.entity.customerScoped ? all.filter(r => r.customer === customer) : all;
 
   return (
-    <div className="shell">
-      <header className="topbar">
-        <div className="brand">Sy<b>NECC</b></div>
-        <label className="ctx">Customer
-          <select aria-label="Customer" defaultValue="example"><option value="example">Example Customer</option></select>
-        </label>
-        <span className="badge" title="Platforms feeding this customer">Infoblox · Microsoft</span>
-        <span className="grow" />
-        <WorldClocks />
-        <label className="ctx" htmlFor="palette">Palette</label>
-        <select id="palette" value={palette} onChange={e => setPalette(e.target.value)}>
-          {PALETTES.map(p => <option key={p.id} value={p.id}>{p.name}{p.id === DEFAULT_PALETTE_ID ? " (default)" : ""}</option>)}
-        </select>
-      </header>
-      <nav className="rail" aria-label="Modules">
-        {MODULES.map(m => (
-          <button key={m.id} className={m.id === active ? "on" : ""} onClick={() => setActive(m.id)} aria-current={m.id === active ? "page" : undefined}>
-            {m.label}{!m.ready && <span className="soon">soon</span>}
-          </button>
-        ))}
-      </nav>
-      <main className="main">
-        {active === "planner" ? <SubnetPlanner /> : (
-          <section className="placeholder">
-            <h1>{current?.label}</h1>
-            <p>This module is planned in the build catalogue and arrives in a later phase. Phase P0 delivers the shell, palettes, world clocks and the subnet planner engine.</p>
-          </section>
-        )}
+    <div className={`shell ${collapsed ? "is-collapsed" : ""}`}>
+      <TopBar contexts={CONTEXTS} context={context} onSwitchContext={switchContext} trail={breadcrumbs(CONTEXTS, active, record)}
+        onOpenPalette={() => setPaletteOpen(true)} customers={CUSTOMERS} customer={customer} setCustomer={c => void (async () => { if (!dirty || await confirm(UNSAVED)) { setCustomer(c); setDirty(false); } })()}
+        palette={palette} setPalette={setPalette} role={role} setRole={setRole} />
+      <Sidebar contexts={CONTEXTS} context={context} active={active} collapsed={collapsed} setCollapsed={setCollapsed}
+        openGroups={openGroups} setOpenGroups={setOpenGroups} favorites={favorites} recents={recents}
+        onToggleFavorite={onToggleFavorite} onNavigate={id => void navigate(id)} />
+      <main className="main" id="main">
+        {def ? (
+          <CrudPage key={`${active}-${def.entity.customerScoped ? customer : ""}`} entity={def.entity} rows={rows}
+            setRows={def.entity.customerScoped ? () => undefined : setRows} roleCanEdit={role === "platform-admin"}
+            title={label} description={def.description} onRecordTitle={setRecord} onDirtyChange={setDirty}
+            request={request?.screen === active ? request.r : undefined} />
+        ) : active === "planner" ? <SubnetPlanner /> : active === "settings" ? <Settings /> : <Placeholder id={active} />}
       </main>
+      {paletteOpen && <CommandPalette commands={commands} onRun={c => void run(c)} onClose={() => setPaletteOpen(false)} />}
     </div>
+  );
+}
+
+export function App() {
+  return (
+    <ToastProvider>
+      <ConfirmProvider>
+        <Shell />
+      </ConfirmProvider>
+    </ToastProvider>
   );
 }
