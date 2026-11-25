@@ -113,7 +113,7 @@ Generated from `docs/catalog/synecc-catalog.json`. Do not edit by hand.
 
 - **Options** (M06.3 DHCP): DHCP > Options compares scope options with the customer's standard set.
 - **OUI** (Glossary): First 24 bits of a MAC address, identifying the vendor.
-- **Overlaps and conflicts** (M05.4 IPAM): IPAM > Conflicts lists overlaps and duplicate assignments, worst first.
+- **Overlaps and conflicts** (M05.4 IPAM): Open DDI Operations > IPAM > Overlaps and conflicts (or Overview > Issues and conflicts for every check). Each finding names the object, the problem and the platforms involved. The Subnets list shows each subnet's health and utilisation.
 
 ## P
 

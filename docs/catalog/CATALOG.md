@@ -1,6 +1,6 @@
 # SyNECC module catalogue
 
-Generated from `synecc-catalog.json` (version 0.7.0-p1, updated 2026-11-24). Do not edit by hand.
+Generated from `synecc-catalog.json` (version 0.8.0-p2, updated 2026-11-24). Do not edit by hand.
 
 > Every change to a module updates this file (stage, functions, objects), the help entries and the user guide in the same pull request.
 
@@ -12,14 +12,14 @@ Generated from `synecc-catalog.json` (version 0.7.0-p1, updated 2026-11-24). Do 
 | M02 | Identity and access | Platform | P1 | MVP | 32% |
 | M03 | Governance | Platform | P1 | MVP | 45% |
 | M04 | Data integration and connectors | Data | P1 | MVP | 40% |
-| M05 | IPAM | Core DDI | P2 | MVP | 26% |
-| M06 | DHCP | Core DDI | P2 | MVP | 12% |
-| M07 | DNS | Core DDI | P2 | MVP | 20% |
+| M05 | IPAM | Core DDI | P2 | MVP | 46% |
+| M06 | DHCP | Core DDI | P2 | MVP | 32% |
+| M07 | DNS | Core DDI | P2 | MVP | 32% |
 | M08 | Network discovery | Network | P4 | Later | 0% |
 | M09 | Network asset inventory | Network | P2 | MVP | 10% |
 | M10 | Topology and network explorer | Network | P4 | Later | 0% |
 | M11 | Network planning and architecture | Network | P2 | MVP | 20% |
-| M12 | Overview and analytics dashboards | Insight | P2 | MVP | 15% |
+| M12 | Overview and analytics dashboards | Insight | P2 | MVP | 25% |
 | M13 | Reports and compliance | Insight | P3 | MVP | 7% |
 | M14 | Alerts and notifications | Insight | P3 | MVP | 5% |
 | M15 | Security posture | Insight | P5 | Later | 5% |
@@ -165,11 +165,11 @@ Every IPv4 and IPv6 block, subnet and address per customer, with hierarchy, util
 
 | Submodule | Stage | Functions | Objects | Stitch screens |
 | --- | --- | --- | --- | --- |
-| M05.1 IPAM dashboard | Specified | Total, used, free per customer; Top subnets near exhaustion; Growth trend | Address space | ipam_global_dashboard |
+| M05.1 IPAM dashboard | Built | Total, used, free per customer; Top subnets near exhaustion; Growth trend | Address space | ipam_global_dashboard |
 | M05.2 Subnet tree and detail | Built | Containers > subnets tree per network view; Subnet page with ranges, reservations, records, devices; IP heatmap per subnet | Network container, Subnet, IP address | subnet_management_with_tooltips, visual_ip_heatmap_with_tooltips |
 | M05.3 Address inventory | Specified | Search and filter every address; Export CSV | IP address | ip_asset_inventory |
-| M05.4 Overlaps and conflicts | Specified | Overlapping subnets across views and platforms; Same IP on two MACs; Reservations outside scope | Conflict | ipam_security_conflict_monitor |
-| M05.5 Reclamation | Not started | Stale addresses (not seen, no lease, no DNS); Reclaim candidates report | Reclaim candidate | ip_lifecycle_reclamation |
+| M05.4 Overlaps and conflicts | Built | Overlapping subnets across views and platforms; Same IP on two MACs; Reservations outside scope | Conflict | ipam_security_conflict_monitor |
+| M05.5 Reclamation | Built | Stale addresses (not seen, no lease, no DNS); Reclaim candidates report | Reclaim candidate | ip_lifecycle_reclamation |
 | M05.6 IPv6 and VLAN views | Not started | IPv6 prefix hierarchy; Dual-stack mapping; VLAN to subnet distribution | IPv6 prefix, VLAN | dashboard_14_ipv6_management, ipv6_global_transition, ipv4_ipv6_subnet_mapper, vlan_logical_distribution, asset_aware_subnet_intelligence |
 | M05.7 Network-to-endpoint correlation | Built | Open a subnet and see every endpoint in it: IPAM addresses, DHCP leases and reservations, DNS records and CMDB items; Join on (customer, IP address): IP <-> DNS A/AAAA and PTR records <-> CMDB configuration item <-> device interface; Findings: A record with no matching PTR, PTR with no A record, A record pointing outside every known subnet, CMDB item with an IP in no subnet, IP in use but not in IPAM; Same view from any side: open a DNS record, an IP or a CMDB item and see its subnet, names and owner | Endpoint, Correlation link, Correlation finding, CMDB configuration item |  |
 
@@ -192,10 +192,10 @@ Scopes and ranges, reservations, exclusions and options across all DHCP platform
 
 | Submodule | Stage | Functions | Objects | Stitch screens |
 | --- | --- | --- | --- | --- |
-| M06.1 DHCP overview and pool utilization | Specified | Utilization per range and scope; Pools above 70/85/90%; Per-server view | Scope, Range, Server | dashboard_3_dhcp_operations_center, dhcp_operations_center, dhcp_pool_utilization, dhcp_scope_analytics |
+| M06.1 DHCP overview and pool utilization | Built | Utilization per range and scope; Pools above 70/85/90%; Per-server view | Scope, Range, Server | dashboard_3_dhcp_operations_center, dhcp_operations_center, dhcp_pool_utilization, dhcp_scope_analytics |
 | M06.2 Reservations | Specified | All reservations and fixed addresses; Reservation outside range or duplicated MAC | Reservation, Fixed address | dashboard_16_dhcp_reservation_manager, dhcp_reservation_manager |
 | M06.3 Options | Specified | Options per scope, range and server; Differences from the customer standard | DHCP option | dhcp_option_management |
-| M06.4 Failover and conflicts | Not started | Failover relationships; Address conflicts and declines | Failover relationship | dhcp_failover_status, dhcp_conflict_monitor |
+| M06.4 Failover and conflicts | Built | Failover relationships; Address conflicts and declines | Failover relationship | dhcp_failover_status, dhcp_conflict_monitor |
 | M06.5 Lease and client insight | Not started | Lease history from imports; Client types from fingerprints | Lease, DHCP fingerprint | dhcp_lease_activity, dhcp_client_insights |
 
 ## M07 DNS
@@ -218,8 +218,8 @@ Zones, views and records across all DNS platforms, with zone health and record h
 | Submodule | Stage | Functions | Objects | Stitch screens |
 | --- | --- | --- | --- | --- |
 | M07.1 Zones and zone health | Built | Zones per view and server; Checks: SOA, NS count, empty zone, missing reverse | Zone, View, Server | dashboard_15_dns_zone_health |
-| M07.2 Record explorer | Specified | Search records by name, type, value; Round-robin and multi-value records kept | Record |  |
-| M07.3 Record lifecycle | Specified | Stale records (no address, no device); Orphan CNAMEs; Missing PTR | Record finding | dashboard_19_dns_record_lifecycle |
+| M07.2 Record explorer | Built | Search records by name, type, value; Round-robin and multi-value records kept | Record |  |
+| M07.3 Record lifecycle | Designed | Stale records (no address, no device); Orphan CNAMEs; Missing PTR | Record finding | dashboard_19_dns_record_lifecycle |
 | M07.4 Propagation and DNSSEC | Not started | Serial consistency across servers; DNSSEC signing status | Zone serial, DNSSEC key | dns_propagation_monitor, dnssec_monitoring |
 | M07.5 Query analytics | Not started | Queries per second, top names, error rates | Query metric | dashboard_2_dns_operations_center |
 
@@ -337,7 +337,7 @@ Executive, architect and operations views that give the best possible picture of
 
 | Submodule | Stage | Functions | Objects | Stitch screens |
 | --- | --- | --- | --- | --- |
-| M12.1 Executive overview | Specified | KPI cards per customer; Capacity watchlist; Recent changes; Data freshness per platform on every card; Top risks: exhaustion, conflicts, stale records, unreachable connectors; Trend arrows from snapshots (7 and 30 days) | KPI | dashboard_1_executive_overview |
+| M12.1 Executive overview | Built | KPI cards per customer; Capacity watchlist; Recent changes; Data freshness per platform on every card; Top risks: exhaustion, conflicts, stale records, unreachable connectors; Trend arrows from snapshots (7 and 30 days) | KPI | dashboard_1_executive_overview |
 | M12.2 Cross-company insights | Specified | Compare customers you are granted; Capacity and hygiene leaderboard | Customer KPI | dashboard_3_cross_company_comparison |
 | M12.3 Capacity summary | Specified | Top pools and subnets near exhaustion across modules | Capacity item | dashboard_10_capacity_summary |
 | M12.4 Custom and mobile dashboards | Not started | Personal widget board; Mobile on-call view | Widget | dashboard_25_custom_metrics_dashboard, dashboard_24_mobile_operations_dashboard, dashboard_24_mobile_operations_desktop_view, dashboard_4_resource_distribution |

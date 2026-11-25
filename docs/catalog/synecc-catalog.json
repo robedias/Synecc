@@ -2,7 +2,7 @@
   "meta": {
     "product": "SyNECC",
     "fullName": "Systal Network Command Center",
-    "version": "0.7.0-p1",
+    "version": "0.8.0-p2",
     "updated": "2026-11-24",
     "owner": "Roberto",
     "stages": [
@@ -789,7 +789,7 @@
         {
           "id": "M05.1",
           "name": "IPAM dashboard",
-          "stage": "Specified",
+          "stage": "Built",
           "functions": [
             "Total, used, free per customer",
             "Top subnets near exhaustion",
@@ -842,7 +842,7 @@
         {
           "id": "M05.4",
           "name": "Overlaps and conflicts",
-          "stage": "Specified",
+          "stage": "Built",
           "functions": [
             "Overlapping subnets across views and platforms",
             "Same IP on two MACs",
@@ -854,12 +854,12 @@
           "screens": [
             "ipam_security_conflict_monitor"
           ],
-          "help": "IPAM > Conflicts lists overlaps and duplicate assignments, worst first."
+          "help": "Open DDI Operations > IPAM > Overlaps and conflicts (or Overview > Issues and conflicts for every check). Each finding names the object, the problem and the platforms involved. The Subnets list shows each subnet's health and utilisation."
         },
         {
           "id": "M05.5",
           "name": "Reclamation",
-          "stage": "Not started",
+          "stage": "Built",
           "functions": [
             "Stale addresses (not seen, no lease, no DNS)",
             "Reclaim candidates report"
@@ -967,7 +967,7 @@
         {
           "id": "M06.1",
           "name": "DHCP overview and pool utilization",
-          "stage": "Specified",
+          "stage": "Built",
           "functions": [
             "Utilization per range and scope",
             "Pools above 70/85/90%",
@@ -1023,7 +1023,7 @@
         {
           "id": "M06.4",
           "name": "Failover and conflicts",
-          "stage": "Not started",
+          "stage": "Built",
           "functions": [
             "Failover relationships",
             "Address conflicts and declines"
@@ -1125,7 +1125,7 @@
         {
           "id": "M07.2",
           "name": "Record explorer",
-          "stage": "Specified",
+          "stage": "Built",
           "functions": [
             "Search records by name, type, value",
             "Round-robin and multi-value records kept"
@@ -1139,7 +1139,7 @@
         {
           "id": "M07.3",
           "name": "Record lifecycle",
-          "stage": "Specified",
+          "stage": "Designed",
           "functions": [
             "Stale records (no address, no device)",
             "Orphan CNAMEs",
@@ -1717,7 +1717,7 @@
         {
           "id": "M12.1",
           "name": "Executive overview",
-          "stage": "Specified",
+          "stage": "Built",
           "functions": [
             "KPI cards per customer",
             "Capacity watchlist",

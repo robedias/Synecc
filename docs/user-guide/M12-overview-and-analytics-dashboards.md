@@ -7,7 +7,7 @@ Executive, architect and operations views that give the best possible picture of
 
 ## What you can do
 
-- **Executive overview** (Specified): Home. Each card opens its module filtered to the problem.
+- **Executive overview** (Built): Home. Each card opens its module filtered to the problem.
 - **Cross-company insights** (Specified): Visible only when you are granted more than one customer.
 - **Capacity summary** (Specified): Overview > Capacity lists the 10 resources closest to full.
 - **Custom and mobile dashboards** (Not started): Later.

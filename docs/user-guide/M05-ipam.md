@@ -7,11 +7,11 @@ Every IPv4 and IPv6 block, subnet and address per customer, with hierarchy, util
 
 ## What you can do
 
-- **IPAM dashboard** (Specified): IPAM > Dashboard shows the customer's whole address space and where it is running out.
+- **IPAM dashboard** (Built): IPAM > Dashboard shows the customer's whole address space and where it is running out.
 - **Subnet tree and detail** (Built): Expand the tree to a subnet. The heatmap shows each address: free, reserved, fixed, leased or conflict.
 - **Address inventory** (Specified): IPAM > Addresses lists every known address with its source, device and DNS name.
-- **Overlaps and conflicts** (Specified): IPAM > Conflicts lists overlaps and duplicate assignments, worst first.
-- **Reclamation** (Not started): Lists addresses with no sign of use for N days, as candidates to free.
+- **Overlaps and conflicts** (Built): Open DDI Operations > IPAM > Overlaps and conflicts (or Overview > Issues and conflicts for every check). Each finding names the object, the problem and the platforms involved. The Subnets list shows each subnet's health and utilisation.
+- **Reclamation** (Built): Lists addresses with no sign of use for N days, as candidates to free.
 - **IPv6 and VLAN views** (Not started): IPv6 view groups prefixes by site and shows which subnets are dual-stack.
 - **Network-to-endpoint correlation** (Built): Open a subnet and choose the Endpoints tab to see every address with its DNS names and CMDB item side by side. Mismatches are flagged in the Findings column.
 
@@ -57,3 +57,11 @@ Imports run outside the web app with the operator commands (see the README):
 
 - `pnpm run import:dry-run infoblox <file.csv>` or `... microsoft <export folder>`: parse an export and print counts only; nothing is written.
 - `pnpm run import:load <customer code> synthetic|microsoft|infoblox ...`: load a snapshot into one customer. A new load of the same source replaces the previous one. Dev environments accept synthetic data only.
+
+### Find conflicts and overlaps (M05.4)
+
+1. Open **DDI Operations > IPAM > Overlaps and conflicts**. The cards at the top count each kind of problem; the list below has one row per finding with its severity, the object (subnet, address or record), the detail and the platforms involved.
+2. **Overview > Issues and conflicts** shows every check, including DHCP and DNS ones. **Overview > Executive dashboard** charts them; click a bar to open the list.
+3. In **Subnets**, the **Health** column (OK, Info, Warning, Critical), **Utilisation** and **Findings** columns show which subnets need attention. Filter Health = Critical to start with IP conflicts.
+
+Checks run after every import: IP conflict (same address, different MACs), subnet defined in several platforms, network inside another network, MAC on several addresses, subnet 90% full, unused subnet, DHCP range crossing its subnet, overlapping DHCP ranges, fixed address inside a DHCP pool, A/AAAA without PTR, DNS record outside every subnet, CNAME to a missing name, empty zone, public zone without DNSSEC, IPv6 subnet without AAAA records.

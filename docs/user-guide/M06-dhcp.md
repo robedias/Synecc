@@ -7,10 +7,10 @@ Scopes and ranges, reservations, exclusions and options across all DHCP platform
 
 ## What you can do
 
-- **DHCP overview and pool utilization** (Specified): DHCP > Overview shows pools by utilization; click a pool for its addresses.
+- **DHCP overview and pool utilization** (Built): DHCP > Overview shows pools by utilization; click a pool for its addresses.
 - **Reservations** (Specified): DHCP > Reservations lists every reserved address; filter by MAC, name or scope.
 - **Options** (Specified): DHCP > Options compares scope options with the customer's standard set.
-- **Failover and conflicts** (Not started): Shows failover pairs and their state from the latest import.
+- **Failover and conflicts** (Built): Shows failover pairs and their state from the latest import.
 - **Lease and client insight** (Not started): Requires lease data from a live connector.
 
 ## Where the data comes from
