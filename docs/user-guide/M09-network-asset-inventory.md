@@ -7,9 +7,9 @@ Every device and interface per customer, from DDI data first and discovery later
 
 ## What you can do
 
-- **Device list and detail** (Specified): Devices > List. Each device shows the addresses, DNS names and reservations linked to it.
+- **Device list and detail** (Built): Devices > List. Each device shows the addresses, DNS names and reservations linked to it.
 - **Locations and sites** (Specified): Devices > Locations. Pick a site to see its networks and devices.
-- **Vendors and lifecycle** (Not started): Needs model data from discovery or CMDB.
+- **Vendors and lifecycle** (Designed): Needs model data from discovery or CMDB.
 - **Unmanaged asset triage** (Not started): Review devices that appear in discovery or leases but in no inventory.
 
 ## Where the data comes from

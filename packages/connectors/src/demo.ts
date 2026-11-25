@@ -41,7 +41,11 @@ export const SCENARIOS = {
   CNAME_DANGLING: "M07.3 CNAME pointing to a name that does not exist",
   ZONE_EMPTY: "M07.1 zone with no records",
   ZONE_UNSIGNED_PUBLIC: "M07.4 public zone without DNSSEC",
-  IPV6_NO_DNS: "M05.6 IPv6 subnet with addresses but no AAAA records"
+  IPV6_NO_DNS: "M05.6 IPv6 subnet with addresses but no AAAA records",
+  DEVICE_END_OF_LIFE: "M09.3 device model past vendor end of support",
+  LICENCE_EXPIRING: "M19.5 licence or support contract expiring within 60 days",
+  LICENCE_EXPIRED: "M19.5 licence or support contract already expired",
+  DEVICE_DOWN: "M09.1 device not responding"
 } as const;
 export type ScenarioCode = keyof typeof SCENARIOS;
 
@@ -61,6 +65,7 @@ const ip4 = (a: number, b: number, c: number, d: number) => `${a}.${b}.${c}.${d}
 const ptrOf = (ip: string) => `${ip.split(".").reverse().join(".")}.in-addr.arpa`;
 
 export interface DemoSource { source: string; result: ImportResult }
+type DemoDeviceRole = "router" | "firewall" | "switch" | "wlc";
 
 /** Builds the two platform snapshots of one company. `scale` multiplies the number of sites (1 = default). */
 export function demoCompanySnapshots(company: DemoCompany, opts: { seed?: number; scale?: number } = {}): DemoSource[] {
@@ -199,6 +204,46 @@ export function demoCompanySnapshots(company: DemoCompany, opts: { seed?: number
   // Typical extra records so DNS volumes look real.
   ib.records.push({ name: domain, type: "MX", value: `10 mail.${domain}`, zone: domain, servers: [], ref }, { name: domain, type: "TXT", value: "v=spf1 -all", zone: domain, servers: [], ref });
 
+  // Network devices (discovery source): routers, firewalls, switches and a WLC per site, on the Management subnet.
+  const disc = emptySnapshot("discovery");
+  disc.devices = [];
+  const CATALOG: Record<string, { vendor: string; model: string; os: string; versions: string[]; eol: string }[]> = {
+    router: [{ vendor: "Cisco", model: "ISR 4431", os: "IOS-XE", versions: ["17.9.4a", "17.6.5", "16.12.4"], eol: "2028-11-30" }, { vendor: "Juniper", model: "MX204", os: "Junos", versions: ["22.4R3", "21.2R3"], eol: "2029-06-30" }, { vendor: "Cisco", model: "ISR 4331", os: "IOS-XE", versions: ["16.9.8"], eol: "2025-05-31" }],
+    firewall: [{ vendor: "Palo Alto Networks", model: "PA-3220", os: "PAN-OS", versions: ["10.2.9", "11.1.2"], eol: "2027-08-31" }, { vendor: "Fortinet", model: "FortiGate 100F", os: "FortiOS", versions: ["7.2.8", "7.4.3"], eol: "2030-01-31" }, { vendor: "Cisco", model: "ASA 5516-X", os: "ASA", versions: ["9.16.4"], eol: "2025-08-31" }],
+    switch: [{ vendor: "Cisco", model: "Catalyst 9300-48P", os: "IOS-XE", versions: ["17.9.4a", "17.12.2"], eol: "2030-10-31" }, { vendor: "Aruba", model: "CX 6300M", os: "AOS-CX", versions: ["10.13.1", "10.11.1"], eol: "2031-04-30" }, { vendor: "Cisco", model: "Catalyst 2960-X", os: "IOS", versions: ["15.2(7)E9"], eol: "2027-10-31" }, { vendor: "HPE", model: "2530-48G", os: "ProCurve", versions: ["YA.16.11"], eol: "2024-11-30" }],
+    wlc: [{ vendor: "Cisco", model: "Catalyst 9800-40", os: "IOS-XE", versions: ["17.9.5"], eol: "2031-01-31" }, { vendor: "Aruba", model: "7210 Controller", os: "ArubaOS", versions: ["8.10.0.9"], eol: "2026-01-31" }]
+  };
+  const today = new Date();
+  const isoDay = (offsetDays: number) => new Date(today.getTime() + offsetDays * 86400000).toISOString().slice(0, 10);
+  for (let s = 0; s < sites; s++) {
+    const o2 = s < 200 ? s : 16 + Math.floor((s - 200) / 256);
+    const o1 = s < 200 ? 10 : 172;
+    const site = `Site ${String(s + 1).padStart(3, "0")}`;
+    const roles: DemoDeviceRole[] = ["router", "router", "firewall", "switch", "switch", ...(r() < 0.5 ? ["switch" as const] : []), "wlc"];
+    roles.forEach((role, k) => {
+      const model = pick(CATALOG[role]!);
+      const host = `${site.toLowerCase().replace(" ", "")}-${role === "router" ? "rtr" : role === "firewall" ? "fw" : role === "switch" ? "sw" : "wlc"}${String(k + 1).padStart(2, "0")}`;
+      const mgmtIp = ip4(o1, o2, 7, 1 + k); // Management subnet x.y.7.0/27
+      const eolPast = model.eol < isoDay(0);
+      if (eolPast) hit("DEVICE_END_OF_LIFE");
+      const lic = r();
+      const licenceExpiry = lic < 0.02 ? isoDay(-Math.floor(r() * 90) - 1) : lic < 0.08 ? isoDay(Math.floor(r() * 55) + 1) : isoDay(120 + Math.floor(r() * 900));
+      if (lic < 0.02) hit("LICENCE_EXPIRED"); else if (lic < 0.08) hit("LICENCE_EXPIRING");
+      const down = r() < 0.03;
+      if (down) hit("DEVICE_DOWN");
+      const ports = role === "switch" ? 12 : role === "router" ? 4 : 6;
+      disc.devices!.push({
+        hostname: `${host}.corp.${domain}`, mgmtIp, role, vendor: model.vendor, model: model.model, os: model.os, osVersion: pick(model.versions),
+        serial: `${model.vendor.slice(0, 3).toUpperCase()}${Math.floor(r() * 1e9).toString(36).toUpperCase()}`, site, status: down ? "down" : "up",
+        lastSeen: new Date(today.getTime() - (down ? 3 + Math.floor(r() * 72) : 0) * 3600000).toISOString(), endOfLife: model.eol, licenceExpiry,
+        attributes: { Country: pick(["GB", "BR", "US", "PT", "DE", "SG", "IN", "AU"]) }, ref,
+        interfaces: [{ name: "mgmt0", ip: mgmtIp, mac: mac(), status: down ? "down" : "up", description: "Management" },
+          ...Array.from({ length: ports }, (_, p) => ({ name: role === "switch" ? `GigabitEthernet1/0/${p + 1}` : `ethernet1/${p + 1}`, mac: mac(), vlan: String(100 + (p % 12) * 10 + (s % 10)),
+            status: (r() < 0.15 ? "down" : r() < 0.05 ? "admin-down" : "up") as "up" | "down" | "admin-down", description: p === 0 ? "Uplink" : "" }))]
+      });
+    });
+  }
+
   const scenarioIssues: ImportIssue[] = (Object.keys(counts) as ScenarioCode[]).filter(k => counts[k] > 0)
     .map(k => ({ severity: "info", code: `SCENARIO_${k}`, message: `Injected on purpose: ${SCENARIOS[k]}`, count: counts[k] }));
   const result = (snap: Snapshot, withScenarios: boolean): ImportResult => {
@@ -208,6 +253,7 @@ export function demoCompanySnapshots(company: DemoCompany, opts: { seed?: number
   };
   return [
     { source: `infoblox-nios:${company.code.toLowerCase()}-demo`, result: result(ib, true) },
-    { source: `microsoft-ipam:${company.code.toLowerCase()}-demo`, result: result(ms, false) }
+    { source: `microsoft-ipam:${company.code.toLowerCase()}-demo`, result: result(ms, false) },
+    { source: `discovery:${company.code.toLowerCase()}-demo`, result: { snapshot: disc, stats: { "demo:devices": { read: disc.devices.length, imported: disc.devices.length, merged: 0, skipped: 0 } }, issues: [] } }
   ];
 }

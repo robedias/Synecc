@@ -4,7 +4,7 @@
  * so nothing is ever dropped silently (P1 exit criterion).
  */
 
-export type Platform = "infoblox-nios" | "infoblox-uddi" | "microsoft-ipam";
+export type Platform = "infoblox-nios" | "infoblox-uddi" | "microsoft-ipam" | "discovery" | "cmdb" | "monitoring";
 
 export interface SourceRef { file: string; line: number }
 
@@ -12,6 +12,12 @@ export interface SubnetItem { network: string; kind: "network" | "container"; na
 export interface RangeItem { start: string; end: string; kind: "dhcp" | "reserved" | "exclusion" | "ipam"; name?: string; scope?: string; view?: string; servers: string[]; ref: SourceRef }
 export interface AddressItem { ip: string; kind: "fixed" | "host" | "reservation" | "ipam"; mac?: string; hostname?: string; view?: string; comment?: string; state?: string; ref: SourceRef }
 export interface DnsRecordItem { name: string; type: string; value: string; zone?: string; view?: string; ttl?: string; servers: string[]; ref: SourceRef }
+export interface InterfaceItem { name: string; ip?: string; mac?: string; vlan?: string; status?: "up" | "down" | "admin-down" | "unknown"; description?: string }
+export interface DeviceItem {
+  hostname: string; mgmtIp?: string; role: "router" | "switch" | "firewall" | "wlc" | "access-point" | "load-balancer" | "ddi-appliance" | "server" | "other";
+  vendor?: string; model?: string; os?: string; osVersion?: string; serial?: string; site?: string; status?: "up" | "down" | "unknown";
+  lastSeen?: string; endOfLife?: string; licenceExpiry?: string; attributes?: Record<string, string>; interfaces?: InterfaceItem[]; ref: SourceRef;
+}
 export interface ZoneItem { fqdn: string; kind: "authoritative" | "forward" | "delegated" | "reverse" | "conditional-forwarder" | "stub"; view?: string; signed?: boolean; ref: SourceRef }
 
 export interface Snapshot {
@@ -21,6 +27,8 @@ export interface Snapshot {
   addresses: AddressItem[];
   records: DnsRecordItem[];
   zones: ZoneItem[];
+  /** Network devices (discovery, CMDB or monitoring sources). */
+  devices?: DeviceItem[];
 }
 
 export interface ImportIssue {

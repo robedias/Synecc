@@ -11,7 +11,7 @@ Operating SyNECC itself: imports, retention, backup, system health, search index
 - **Retention and backup** (Not started): Later.
 - **System health and defaults** (Not started): Later.
 - **Not applicable to SyNECC** (Not started): Kept only as design reference.
-- **Device licence and software lifecycle** (Specified): Admin > Licences and versions. See what expires soon, which devices run old versions and which advisories affect them.
+- **Device licence and software lifecycle** (Designed): Admin > Licences and versions. See what expires soon, which devices run old versions and which advisories affect them.
 
 ## Where the data comes from
 

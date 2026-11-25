@@ -88,6 +88,31 @@ export function registerInventory(app: FastifyInstance, db: Database): void {
     return { items: r.rows, total };
   }));
 
+  /** M09.1: network devices with lifecycle, licence and findings (grant 'devices'). */
+  app.get("/api/v1/customers/:id/devices", req => run(req, async q => {
+    const { id } = customerParams.parse(req.params);
+    await access(q, id);
+    const granted = (await q.query<{ ok: boolean }>("SELECT synecc.can_read($1, 'devices') AS ok", [id])).rows[0]?.ok;
+    if (!granted) throw new ApiError(403, "MODULE_NOT_GRANTED", "You have no Devices access for this customer");
+    const r = await q.query(`SELECT d.id, d.hostname, host(d.mgmt_ip) AS "mgmtIp", d.role, d.vendor, d.model, d.os, d.os_version AS "osVersion", d.serial, d.site, d.status,
+        d.last_seen AS "lastSeen", d.end_of_life AS "endOfLife", d.licence_expiry AS "licenceExpiry", d.source,
+        (SELECT count(*) FROM synecc.device_interface i WHERE i.device_id = d.id)::int AS interfaces,
+        f.codes, coalesce(f.n, 0)::int AS findings, f.worst
+      FROM synecc.device d
+      LEFT JOIN (SELECT object_id, count(*) AS n, array_agg(DISTINCT code) AS codes, min(CASE severity WHEN 'critical' THEN 1 WHEN 'warning' THEN 2 ELSE 3 END) AS worst
+                   FROM synecc.finding WHERE customer_id = $1 AND object_type = 'device' GROUP BY object_id) f ON f.object_id = d.id
+      WHERE d.customer_id = $1 ORDER BY d.site, d.hostname`, [id]);
+    return { items: r.rows };
+  }));
+
+  app.get("/api/v1/customers/:id/devices/:deviceId/interfaces", req => run(req, async q => {
+    const { id, deviceId } = z.object({ id: z.uuid(), deviceId: z.uuid() }).parse(req.params);
+    const r = await q.query(`SELECT i.id, i.name, host(i.ip) AS ip, i.mac, i.vlan, i.status, i.description,
+        (SELECT s.network::text FROM synecc.ipam_subnet s WHERE s.customer_id = i.customer_id AND s.kind = 'network' AND i.ip IS NOT NULL AND s.network >>= i.ip ORDER BY masklen(s.network) DESC LIMIT 1) AS subnet
+      FROM synecc.device_interface i WHERE i.customer_id = $1 AND i.device_id = $2 ORDER BY i.name`, [id, deviceId]);
+    return { items: r.rows };
+  }));
+
   /** M12.1: executive overview of one customer. */
   app.get("/api/v1/customers/:id/dashboard", req => run(req, async q => {
     const { id } = customerParams.parse(req.params);
@@ -101,6 +126,7 @@ export function registerInventory(app: FastifyInstance, db: Database): void {
     const addresses = a.ipam ? await one<{ n: number }>("SELECT count(*)::int AS n FROM synecc.ipam_address WHERE customer_id = $1") : undefined;
     const dns = a.dns ? await one<Record<string, number>>(`SELECT count(*)::int AS records, (SELECT count(*)::int FROM synecc.dns_zone WHERE customer_id = $1) AS zones FROM synecc.dns_record WHERE customer_id = $1`) : undefined;
     const dhcp = a.dhcp ? await one<{ n: number }>("SELECT count(*)::int AS n FROM synecc.ddi_range WHERE customer_id = $1 AND kind = 'dhcp'") : undefined;
+    const devices = await one<{ n: number; down: number }>("SELECT count(*)::int AS n, count(*) FILTER (WHERE status = 'down')::int AS down FROM synecc.device WHERE customer_id = $1");
     const findings = (await q.query(`SELECT code, severity, catalog_ref AS "catalogRef", count(*)::int AS count FROM synecc.finding WHERE customer_id = $1 GROUP BY 1, 2, 3 ORDER BY 4 DESC`, [id])).rows;
     const fullest = a.ipam ? (await q.query(`SELECT id, network::text AS network, name, used_addresses AS used, (2 ^ (32 - masklen(network)) - 2)::bigint AS usable,
         round(100.0 * used_addresses / (2 ^ (32 - masklen(network)) - 2))::int AS pct
@@ -108,7 +134,7 @@ export function registerInventory(app: FastifyInstance, db: Database): void {
       ORDER BY used_addresses / (2 ^ (32 - masklen(network)) - 2) DESC, network LIMIT 10`, [id])).rows : [];
     const imports = (await q.query(`SELECT source, platform, finished_at AS "finishedAt", totals FROM synecc.import_run WHERE customer_id = $1 AND status = 'succeeded'
       ORDER BY finished_at DESC LIMIT 5`, [id])).rows;
-    return { access: a, ipam: ipam ? { ...ipam, addresses: addresses?.n ?? 0 } : null, dns: dns ?? null, dhcp: dhcp ? { ranges: dhcp.n } : null, findings, fullest, imports };
+    return { access: a, ipam: ipam ? { ...ipam, addresses: addresses?.n ?? 0 } : null, dns: dns ?? null, dhcp: dhcp ? { ranges: dhcp.n } : null, devices: devices && devices.n > 0 ? devices : null, findings, fullest, imports };
   }));
 
   app.get("/api/v1/customers/:id/zones", req => run(req, async q => {

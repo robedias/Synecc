@@ -22,7 +22,13 @@ export const FINDING_LABELS: Record<string, string> = {
   CNAME_DANGLING: "CNAME to a missing name",
   ZONE_EMPTY: "Empty zone",
   ZONE_UNSIGNED_PUBLIC: "Public zone without DNSSEC",
-  IPV6_NO_DNS: "IPv6 subnet without AAAA records"
+  IPV6_NO_DNS: "IPv6 subnet without AAAA records",
+  DEVICE_END_OF_LIFE: "Device past end of support",
+  LICENCE_EXPIRING: "Licence expiring (60 days)",
+  LICENCE_EXPIRED: "Licence expired",
+  DEVICE_DOWN: "Device down",
+  DEVICE_NOT_IN_DNS: "Device without DNS name",
+  DEVICE_NOT_IN_IPAM: "Device address not in IPAM"
 };
 const SEVERITY = (s: string) => (s === "critical" ? "Critical" : s === "warning" ? "Warning" : "Info");
 const pct = (used: number | null | undefined, usable: number | null | undefined) => (used == null || !usable ? undefined : Math.min(100, Math.round((100 * used) / usable)));
@@ -164,12 +170,81 @@ export function Records({ api, customerId, onRecordTitle, onDirtyChange }: Commo
   );
 }
 
+/* ---------- Devices (M09.1) ---------- */
+interface ApiDevice { id: string; hostname: string; mgmtIp: string | null; role: string; vendor: string | null; model: string | null; os: string | null; osVersion: string | null;
+  serial: string | null; site: string | null; status: string; lastSeen: string | null; endOfLife: string | null; licenceExpiry: string | null; source: string; interfaces: number;
+  codes: string[] | null; findings: number; worst: number | null }
+const deviceEntity: EntityDef = {
+  id: "devices", singular: "device", plural: "devices", readOnly: true, readOnlyReason: "Discovered or imported devices. SyNECC v1 never changes device configuration.",
+  fields: [
+    { key: "hostname", label: "Hostname", type: "text", mono: true, filter: "text" },
+    { key: "mgmtIp", label: "Management IP", type: "text", mono: true, filter: "text" },
+    { key: "role", label: "Role", type: "select", options: ["Router", "Switch", "Firewall", "Wlc", "Access-point", "Load-balancer", "Ddi-appliance", "Server", "Other"], filter: "select" },
+    { key: "vendor", label: "Vendor", type: "text", filter: "text" },
+    { key: "model", label: "Model", type: "text", filter: "text" },
+    { key: "osVersion", label: "OS version", type: "text", filter: "text" },
+    { key: "site", label: "Site", type: "text", filter: "text" },
+    { key: "status", label: "Status", type: "select", options: ["Up", "Down", "Unknown"], filter: "select" },
+    { key: "health", label: "Health", type: "select", options: ["Critical", "Warning", "Info", "OK"], filter: "select" },
+    { key: "issues", label: "Findings", type: "text", filter: "text" },
+    { key: "endOfLife", label: "End of support", type: "date", filter: "date" },
+    { key: "licenceExpiry", label: "Licence expiry", type: "date", filter: "date" },
+    { key: "serial", label: "Serial", type: "text", mono: true, filter: "text", inGrid: false },
+    { key: "lastSeen", label: "Last seen (UTC)", type: "text", inGrid: false },
+    { key: "source", label: "Source", type: "text", filter: "text", inGrid: false }
+  ],
+  titleOf: r => String(r.hostname ?? ""),
+  blank: () => ({})
+};
+const capWord = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+function DeviceInterfaces({ api, customerId, deviceId }: { api: ApiClient; customerId: string; deviceId: string }) {
+  const { data, error } = useLoad<{ items: { id: string; name: string; ip: string | null; mac: string | null; vlan: string | null; status: string; description: string | null; subnet: string | null }[] }>(api, `/customers/${customerId}/devices/${deviceId}/interfaces`);
+  if (error) return <p className="ferr">{error}</p>;
+  if (!data) return <p className="muted small">Loading interfaces…</p>;
+  return (
+    <section className="endpoints">
+      <header><h3>Interfaces <span className="muted">({data.items.length})</span></h3></header>
+      <div className="ep-scroll">
+        <table className="dgrid ep">
+          <thead><tr><th>Interface</th><th>Status</th><th>IP</th><th>Subnet</th><th>VLAN</th><th>MAC</th><th>Description</th></tr></thead>
+          <tbody>{data.items.map(i => (
+            <tr key={i.id}><td className="mono">{i.name}</td><td><span className={`pill ${i.status === "up" ? "good" : i.status === "down" ? "crit" : "warn"}`}>{i.status}</span></td>
+              <td className="mono">{i.ip}</td><td className="mono">{i.subnet}</td><td>{i.vlan}</td><td className="mono">{i.mac}</td><td>{i.description}</td></tr>))}</tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+export function Devices({ api, customerId, onRecordTitle, onDirtyChange }: Common) {
+  const { data, error, loading } = useLoad<{ items: ApiDevice[] }>(api, customerId ? `/customers/${customerId}/devices` : undefined);
+  const rows = useMemo<Row[]>(() => (data?.items ?? []).map(d => ({
+    id: d.id, hostname: d.hostname, mgmtIp: d.mgmtIp ?? undefined, role: capWord(d.role), vendor: d.vendor ?? undefined, model: d.model ?? undefined,
+    osVersion: [d.os, d.osVersion].filter(Boolean).join(" ") || undefined, site: d.site ?? undefined, status: capWord(d.status),
+    health: d.worst === 1 ? "Critical" : d.worst === 2 ? "Warning" : d.worst === 3 ? "Info" : "OK",
+    issues: (d.codes ?? []).map(c => FINDING_LABELS[c] ?? c).join("; ") || undefined,
+    endOfLife: d.endOfLife?.slice(0, 10), licenceExpiry: d.licenceExpiry?.slice(0, 10), serial: d.serial ?? undefined,
+    lastSeen: d.lastSeen?.replace("T", " ").slice(0, 16), source: d.source
+  })), [data]);
+  return (
+    <>
+      {error && <p className="notice error-note">{error}</p>}
+      <CrudPage entity={deviceEntity} rows={rows} setRows={() => undefined} roleCanEdit={false} title="Devices" loading={loading}
+        description="Routers, switches, firewalls and controllers with lifecycle, licence and health. Open a device to see its interfaces and the subnets they sit in."
+        onRecordTitle={onRecordTitle} onDirtyChange={onDirtyChange}
+        extra={customerId ? row => <DeviceInterfaces api={api} customerId={customerId} deviceId={row.id} /> : undefined} />
+    </>
+  );
+}
+
 /* ---------- Executive dashboard ---------- */
 interface Dashboard {
   access: { ipam: boolean; dns: boolean; dhcp: boolean };
   ipam: { subnets: number; containers: number; v6: number; used: number; usable: number; addresses: number } | null;
   dns: { records: number; zones: number } | null;
   dhcp: { ranges: number } | null;
+  devices: { n: number; down: number } | null;
   findings: { code: string; severity: string; catalogRef: string; count: number }[];
   fullest: { id: string; network: string; name: string | null; used: number; usable: number; pct: number }[];
   imports: { source: string; platform: string; finishedAt: string }[];
@@ -192,6 +267,7 @@ export function ExecutiveDashboard({ api, customerId, customerName, onOpen }: { 
         {data.ipam && <div className="kpi"><span>{usable ? Math.round((100 * used) / usable) : 0}%</span>IPv4 space in use ({fmt(used)} of {fmt(usable)})</div>}
         {data.dhcp && <div className="kpi"><span>{fmt(data.dhcp.ranges)}</span>DHCP ranges</div>}
         {data.dns && <div className="kpi"><span>{fmt(data.dns.records)}</span>DNS records in {fmt(data.dns.zones)} zones</div>}
+        {data.devices && <button className="kpi link-kpi" onClick={() => onOpen("devices")}><span>{fmt(data.devices.n)}</span>Devices ({fmt(data.devices.down)} down)</button>}
         <button className="kpi sev-critical link-kpi" onClick={() => onOpen("issues")}><span>{fmt(sev("critical"))}</span>Critical findings</button>
         <button className="kpi sev-warning link-kpi" onClick={() => onOpen("issues")}><span>{fmt(sev("warning"))}</span>Warnings</button>
       </div>

@@ -1368,7 +1368,7 @@
         {
           "id": "M09.1",
           "name": "Device list and detail",
-          "stage": "Specified",
+          "stage": "Built",
           "functions": [
             "Devices correlated from fixed addresses, host records, reservations",
             "Device page with IPs, names, leases, site"
@@ -1405,7 +1405,7 @@
         {
           "id": "M09.3",
           "name": "Vendors and lifecycle",
-          "stage": "Not started",
+          "stage": "Designed",
           "functions": [
             "Manufacturer distribution",
             "End-of-sale and end-of-life tracking"
@@ -2676,7 +2676,7 @@
         {
           "id": "M19.5",
           "name": "Device licence and software lifecycle",
-          "stage": "Specified",
+          "stage": "Designed",
           "functions": [
             "Licence inventory per device and platform with expiry agenda and reminders",
             "OS and firmware versions per device; compliance with the target version",
@@ -4613,6 +4613,18 @@
       "module": "M20",
       "object": "Migration",
       "description": "Applied database migrations (operations)."
+    },
+    {
+      "table": "device",
+      "module": "M09",
+      "object": "Network device",
+      "description": "Routers, switches, firewalls and controllers with model, OS version, site, status, end of life and licence expiry."
+    },
+    {
+      "table": "device_interface",
+      "module": "M09",
+      "object": "Device interface",
+      "description": "Interfaces of each device with IP, MAC, VLAN and status."
     }
   ]
 }

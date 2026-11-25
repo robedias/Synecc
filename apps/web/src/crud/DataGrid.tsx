@@ -33,7 +33,7 @@ function Cell({ row, field }: { row: Row; field: FieldDef }) {
     return <span className={`pill ${tone}`}>{text}</span>;
   }
   if (field.key === "status" || field.key === "dnssec") {
-    const tone = /active|in use|signed/i.test(text) && !/unsigned|inactive/i.test(text) ? "good" : /conflict|disabled|inactive/i.test(text) ? "crit" : "warn";
+    const tone = (/active|in use|signed|^up$/i.test(text) && !/unsigned|inactive/i.test(text)) ? "good" : /conflict|disabled|inactive|^down$/i.test(text) ? "crit" : "warn";
     return <span className={`pill ${tone}`}>{text}</span>;
   }
   if (field.unit === "%" && typeof row[field.key] === "number") {

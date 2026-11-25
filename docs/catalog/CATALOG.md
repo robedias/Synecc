@@ -16,7 +16,7 @@ Generated from `synecc-catalog.json` (version 0.8.0-p2, updated 2026-11-24). Do 
 | M06 | DHCP | Core DDI | P2 | MVP | 32% |
 | M07 | DNS | Core DDI | P2 | MVP | 32% |
 | M08 | Network discovery | Network | P4 | Later | 0% |
-| M09 | Network asset inventory | Network | P2 | MVP | 10% |
+| M09 | Network asset inventory | Network | P2 | MVP | 30% |
 | M10 | Topology and network explorer | Network | P4 | Later | 0% |
 | M11 | Network planning and architecture | Network | P2 | MVP | 20% |
 | M12 | Overview and analytics dashboards | Insight | P2 | MVP | 25% |
@@ -26,7 +26,7 @@ Generated from `synecc-catalog.json` (version 0.8.0-p2, updated 2026-11-24). Do 
 | M16 | Audit | Insight | P2 | MVP | 20% |
 | M17 | Performance and service monitoring | Insight | P5 | Later | 5% |
 | M18 | Network tools | Network | P5 | Gated | 5% |
-| M19 | Administration and settings | Platform | P1 | MVP | 8% |
+| M19 | Administration and settings | Platform | P1 | MVP | 12% |
 | M20 | Documentation and help | Platform | P0 | MVP | 40% |
 | M21 | Public API and data feeds | Data | P3 | Later | 0% |
 | M22 | Write-back and automation (v2) | Data | P6 | v2 | 0% |
@@ -267,9 +267,9 @@ Every device and interface per customer, from DDI data first and discovery later
 
 | Submodule | Stage | Functions | Objects | Stitch screens |
 | --- | --- | --- | --- | --- |
-| M09.1 Device list and detail | Specified | Devices correlated from fixed addresses, host records, reservations; Device page with IPs, names, leases, site | Device, Interface, MAC address | dashboard_7_device_inventory, overall_inventory_hub |
+| M09.1 Device list and detail | Built | Devices correlated from fixed addresses, host records, reservations; Device page with IPs, names, leases, site | Device, Interface, MAC address | dashboard_7_device_inventory, overall_inventory_hub |
 | M09.2 Locations and sites | Specified | Customer > region > site > building tree; Subnets and devices per site | Region, Site, Building | location_hierarchy_explorer |
-| M09.3 Vendors and lifecycle | Not started | Manufacturer distribution; End-of-sale and end-of-life tracking | Manufacturer, Model, Lifecycle date | global_manufacturer_map, hardware_lifecycle_tracker |
+| M09.3 Vendors and lifecycle | Designed | Manufacturer distribution; End-of-sale and end-of-life tracking | Manufacturer, Model, Lifecycle date | global_manufacturer_map, hardware_lifecycle_tracker |
 | M09.4 Unmanaged asset triage | Not started | Devices seen but not registered; Assign owner or mark as known | Triage item | unmanaged_asset_triage, global_asset_aware_intelligence |
 
 ## M10 Topology and network explorer
@@ -514,7 +514,7 @@ Operating SyNECC itself: imports, retention, backup, system health, search index
 | M19.2 Retention and backup | Not started | Retention per data type; Backup schedule and restore test | Retention policy, Backup | data_retention_lifecycle, backup_recovery_control, dashboard_22_backup_recovery_status |
 | M19.3 System health and defaults | Not started | Service health; IPAM defaults (thresholds, naming); Security settings | Setting | system_health_diagnostics, ipam_global_defaults, global_security_settings, search_index_configuration |
 | M19.4 Not applicable to SyNECC | Not started | DNS and DHCP engine parameters belong to the platforms, not SyNECC |  | dns_global_parameters, dhcp_engine_settings |
-| M19.5 Device licence and software lifecycle | Specified | Licence inventory per device and platform with expiry agenda and reminders; OS and firmware versions per device; compliance with the target version; Update control: planned, done, pending; Vulnerability news per managed system from NVD, CISA KEV and vendor advisories | Licence, Software version, Update, Advisory | license_tracking_center, hardware_lifecycle_tracker |
+| M19.5 Device licence and software lifecycle | Designed | Licence inventory per device and platform with expiry agenda and reminders; OS and firmware versions per device; compliance with the target version; Update control: planned, done, pending; Vulnerability news per managed system from NVD, CISA KEV and vendor advisories | Licence, Software version, Update, Advisory | license_tracking_center, hardware_lifecycle_tracker |
 
 ## M20 Documentation and help
 

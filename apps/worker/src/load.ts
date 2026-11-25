@@ -4,6 +4,7 @@
  * snapshot is inserted, so readers see either the old or the new snapshot, never a mix.
  * Runs with the owner connection (import job), never through the API role.
  */
+import { randomUUID } from "node:crypto";
 import { formatAddress, ptrToAddress } from "@synecc/ddi-model";
 import type { ImportResult } from "@synecc/connectors";
 
@@ -19,7 +20,7 @@ export interface LoadOptions {
   skipDerived?: boolean;
 }
 
-export interface LoadSummary { runId: string; subnets: number; ranges: number; addresses: number; records: number; zones: number }
+export interface LoadSummary { runId: string; subnets: number; ranges: number; addresses: number; records: number; zones: number; devices: number }
 
 /** Inserts rows in chunks; $1 is the JSON array, $2 the customer, $3 the source, $4 the import run. */
 async function insertJson(db: Sql, sql: string, rows: readonly object[], chunk: number, keys: [string, string, string]): Promise<void> {
@@ -42,7 +43,7 @@ export async function loadSnapshot(db: Sql, opts: LoadOptions): Promise<LoadSumm
     [customerId, source, s.platform, JSON.stringify(result.stats), JSON.stringify(issueCounts), JSON.stringify(totals)])).rows[0]!.id;
 
   const keys: [string, string, string] = [customerId, source, run];
-  for (const t of ["ipam_subnet", "ddi_range", "ipam_address", "dns_record", "dns_zone"]) {
+  for (const t of ["ipam_subnet", "ddi_range", "ipam_address", "dns_record", "dns_zone", "device"]) {
     await db.query(`DELETE FROM synecc.${t} WHERE customer_id = $1 AND source = $2`, [customerId, source]);
   }
 
@@ -81,6 +82,22 @@ export async function loadSnapshot(db: Sql, opts: LoadOptions): Promise<LoadSumm
       FROM jsonb_to_recordset($1::jsonb) AS x(fqdn text, kind text, view text, signed boolean)`,
     s.zones.map(z => ({ fqdn: z.fqdn, kind: z.kind, view: z.view ?? "", signed: z.signed ?? null })), chunk, keys);
 
+  // Devices and their interfaces (ids made here so interfaces can point at their device in the same load).
+  const devices = (s.devices ?? []).map(d => ({ ...d, id: randomUUID() }));
+  await insertJson(db, `INSERT INTO synecc.device (id, customer_id, source, import_run_id, hostname, mgmt_ip, role, vendor, model, os, os_version, serial, site, status, last_seen, end_of_life, licence_expiry, attributes)
+    SELECT x.id, $2::uuid, $3, $4::uuid, x.hostname, x.mgmt_ip::inet, x.role, x.vendor, x.model, x.os, x.os_version, x.serial, x.site, coalesce(x.status, 'unknown'),
+           x.last_seen::timestamptz, x.end_of_life::date, x.licence_expiry::date, coalesce(x.attributes, '{}')
+      FROM jsonb_to_recordset($1::jsonb) AS x(id uuid, hostname text, mgmt_ip text, role text, vendor text, model text, os text, os_version text, serial text, site text,
+           status text, last_seen text, end_of_life text, licence_expiry text, attributes jsonb)`,
+    devices.map(d => ({ id: d.id, hostname: d.hostname, mgmt_ip: d.mgmtIp ?? null, role: d.role, vendor: d.vendor ?? null, model: d.model ?? null, os: d.os ?? null,
+      os_version: d.osVersion ?? null, serial: d.serial ?? null, site: d.site ?? null, status: d.status ?? null, last_seen: d.lastSeen ?? null,
+      end_of_life: d.endOfLife ?? null, licence_expiry: d.licenceExpiry ?? null, attributes: d.attributes ?? {} })), chunk, keys);
+  const interfaces = devices.flatMap(d => (d.interfaces ?? []).map(i => ({ device_id: d.id, name: i.name, ip: i.ip ?? null, mac: i.mac ?? null, vlan: i.vlan ?? null, status: i.status ?? "unknown", description: i.description ?? null })));
+  await insertJson(db, `INSERT INTO synecc.device_interface (customer_id, device_id, name, ip, mac, vlan, status, description)
+    SELECT $2::uuid, x.device_id, x.name, x.ip::inet, x.mac, x.vlan, x.status, x.description
+      FROM jsonb_to_recordset($1::jsonb) AS x(device_id uuid, name text, ip text, mac text, vlan text, status text, description text)
+     WHERE $3::text IS NOT NULL AND $4::uuid IS NOT NULL`, interfaces, chunk, keys);
+
   // Subnet usage spans every source of the customer, so refresh it for the whole customer.
   if (!opts.skipDerived) {
     await db.query("SELECT synecc.refresh_subnet_usage($1)", [customerId]);
@@ -88,6 +105,6 @@ export async function loadSnapshot(db: Sql, opts: LoadOptions): Promise<LoadSumm
     await db.query("SELECT synecc.refresh_findings($1)", [customerId]);
   }
   await db.query("UPDATE synecc.import_run SET status = 'succeeded', finished_at = now() WHERE id = $1", [run]);
-  return { runId: run, subnets: subnets.length, ranges: s.ranges.length, addresses: s.addresses.length, records: s.records.length, zones: s.zones.length };
+  return { runId: run, subnets: subnets.length, ranges: s.ranges.length, addresses: s.addresses.length, records: s.records.length, zones: s.zones.length, devices: devices.length };
 }
 
