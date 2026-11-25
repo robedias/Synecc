@@ -6,7 +6,7 @@
 | API | Fastify + Zod + generated OpenAPI | Validation on every edge |
 | Database | PostgreSQL 16 (cidr/inet, GiST, row-level security) | Customer and module isolation in the database |
 | ORM / migrations | Ordered SQL migrations (`packages/db/migrations`); Drizzle may be added for typed queries | RLS-friendly |
-| Package manager | npm workspaces (Node 22+) | pnpm not installed on the dev machine |
+| Package manager | pnpm 10.34.9 workspaces (pinned via `packageManager`) | 7-day minimum release age; install scripts only for allow-listed packages; `pnpm audit` clean |
 | Test database | PGlite (in-process PostgreSQL) for unit and isolation tests | Real PostgreSQL 16 in integration tests from P1 |
 | Jobs | pg-boss | Imports, snapshots, discovery, reports |
 | Identity | Keycloak (OIDC, MFA) | Platform-independent; awaiting approval |

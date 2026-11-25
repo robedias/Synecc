@@ -13,23 +13,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4   # version comes from "packageManager" in package.json
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
+          cache: pnpm
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: npm ci
+      - run: pnpm install --frozen-lockfile
       - name: Type-check
-        run: npm run typecheck
+        run: pnpm run typecheck
       - name: Lint
-        run: npm run lint
+        run: pnpm run lint
       - name: Test (unit, state-freeze, customer isolation, palette contrast)
-        run: npm test
+        run: pnpm test
       - name: Build
-        run: npm run build
+        run: pnpm run build
       - name: Module catalogue is valid and generated files are current
         run: |
-          npm run catalog
+          pnpm run catalog
           git diff --exit-code -- docs/panel/catalog.json docs/catalog/CATALOG.md docs/help/HELP_INDEX.md docs/user-guide

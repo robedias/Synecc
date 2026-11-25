@@ -20,21 +20,24 @@ Start with `AGENTS.md` (rules for people and AI agents) and the build panel `doc
 
 ## Run it locally
 
-Requires Node.js 22 or later. Docker is needed only for PostgreSQL and Keycloak.
+Requires Node.js 22 or later and pnpm 10.34.9 (pinned in `package.json`; install with `npm install -g pnpm@10.34.9`). Do not use older pnpm releases: versions before 10.34.8 have published path-traversal and secret-exfiltration advisories. Docker Desktop is needed only for PostgreSQL and Keycloak.
 
 ```powershell
-npm install
-npm test            # unit, state-freeze, customer-isolation and palette tests (no database server needed)
-npm run typecheck
-npm run lint
-npm run dev:web     # http://localhost:5173 (subnet planner works without the API)
+pnpm install
+pnpm test           # unit, state-freeze, customer-isolation and palette tests (no database server needed)
+pnpm run typecheck
+pnpm run lint
+pnpm audit          # must report no known vulnerabilities
+pnpm run dev:web    # http://localhost:5173 (subnet planner works without the API)
 ```
+
+`pnpm-workspace.yaml` refuses packages published less than 7 days ago and only lets `esbuild` run install scripts (supply-chain hardening).
 
 Full stack (Docker): copy `.env.example` to `.env`, fill the secrets, then
 
 ```powershell
 docker compose -f infra/docker-compose.yml --env-file .env up -d
-npm run dev:api
+pnpm run dev:api
 ```
 
 ## Documentation

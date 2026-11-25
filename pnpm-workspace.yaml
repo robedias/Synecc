@@ -1,0 +1,9 @@
+packages:
+  - "packages/*"
+  - "apps/*"
+
+# Supply-chain hardening: do not install versions published less than 7 days ago,
+# and run dependency install scripts only for packages listed here.
+minimumReleaseAge: 10080
+onlyBuiltDependencies:
+  - esbuild
