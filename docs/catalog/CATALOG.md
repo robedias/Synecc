@@ -11,7 +11,7 @@ Generated from `synecc-catalog.json` (version 0.8.0-p2, updated 2026-11-24). Do 
 | M01 | Platform shell and experience | Platform | P2 | MVP | 55% |
 | M02 | Identity and access | Platform | P1 | MVP | 32% |
 | M03 | Governance | Platform | P1 | MVP | 45% |
-| M04 | Data integration and connectors | Data | P1 | MVP | 40% |
+| M04 | Data integration and connectors | Data | P1 | MVP | 54% |
 | M05 | IPAM | Core DDI | P2 | MVP | 51% |
 | M06 | DHCP | Core DDI | P2 | MVP | 32% |
 | M07 | DNS | Core DDI | P2 | MVP | 32% |
@@ -137,10 +137,10 @@ Brings data from every DDI and network platform into one normalized, versioned m
 | M04.1 Connector framework | Built | One plugin per vendor and method; Read-only contract; Schedules and retries; Run log with row-level errors | Connector, Platform instance, Import run, Import error | dashboard_10_integration_status, dashboard_6_integration_health |
 | M04.2 Infoblox importer | Built | Parse CSV export (header-* rows); Network views and DNS views kept apart; Extensible attributes to tags | Network, Network container, Range, Fixed address, Host record, Zone, Record, Member |  |
 | M04.3 Microsoft importer | Built | Parse the 16 IPAM export CSVs; Per-server scopes and zones; Exclusions and reservations | Subnet, Scope, Reservation, Exclusion, Zone, Record, Server |  |
-| M04.4 Snapshots and change detection | Designed | Snapshot per import run; Diff between runs (added, changed, removed); Feeds audit and trends | Snapshot, Change | api_sync_audit |
-| M04.5 Credentials | Specified | Store connector credentials in the vault; Test connection; Rotation reminder | Credential reference | integration_credential_vault |
+| M04.4 Snapshots and change detection | Built | Snapshot per import run; Diff between runs (added, changed, removed); Feeds audit and trends | Snapshot, Change | api_sync_audit |
+| M04.5 Credentials | Built | Store connector credentials in the vault; Test connection; Rotation reminder | Credential reference | integration_credential_vault |
 | M04.6 CMDB connector (read-only) | Specified | Read configuration items (servers, endpoints, network devices) with IP, hostname, owner, location and status; Sources: ServiceNow CMDB REST API or a CSV export; more by plugin; Items join to subnets, IP addresses and DNS records on (customer, IP) for M05.7; Read-only in v1: never writes to the CMDB | CMDB configuration item, CMDB source | cmdb_ipam_global_sync_hub, cmdb_ipam_synchronization_hub |
-| M04.7 Infoblox Universal DDI (CSP) connector | Specified | Read IPAM, DNS and DHCP objects from the Infoblox Cloud Services Portal using the Universal DDI REST API; API key per customer from the vault, read-only role; Paging and incremental sync; Same normalized model as NIOS | Platform instance (UDDI), IP space, Address block, Subnet, Range, Fixed address, Auth zone, Record | dashboard_10_integration_status |
+| M04.7 Infoblox Universal DDI (CSP) connector | Built | Read IPAM, DNS and DHCP objects from the Infoblox Cloud Services Portal using the Universal DDI REST API; API key per customer from the vault, read-only role; Paging and incremental sync; Same normalized model as NIOS | Platform instance (UDDI), IP space, Address block, Subnet, Range, Fixed address, Auth zone, Record | dashboard_10_integration_status |
 
 ## M05 IPAM
 

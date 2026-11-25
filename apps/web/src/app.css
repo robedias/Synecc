@@ -293,3 +293,9 @@ h1 { font-size: 22px; } h2 { font-size: 17px; }
 .help-centre .help-module { margin-top: 18px; display: grid; gap: 8px; max-width: 1000px; }
 .help-centre h2 { font-size: 16px; }
 
+
+/* ---------- Connectors (M04) ---------- */
+.connector-actions { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
+.connector-actions h3 { margin: 0; font-size: 15px; }
+.connector-actions .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+

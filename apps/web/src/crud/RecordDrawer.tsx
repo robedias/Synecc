@@ -115,7 +115,8 @@ export function RecordDrawer({ entity, mode, row, position, onMove, onSave, onSa
                   <textarea {...common} rows={3} value={v === undefined ? "" : String(v)} onChange={e => set(e.target.value)} />
                 ) : (
                   <input {...common} className={f.mono ? "mono" : undefined}
-                    type={f.type === "number" ? "number" : f.type === "date" ? "date" : f.type === "email" ? "email" : "text"}
+                    type={f.type === "number" ? "number" : f.type === "date" ? "date" : f.type === "email" ? "email" : f.type === "password" ? "password" : "text"}
+                    autoComplete={f.type === "password" ? "new-password" : undefined}
                     value={v === undefined ? "" : String(v)} onChange={e => set(e.target.value)} />
                 )}
                 {errors[f.key] ? <span id={`err-${f.key}`} className="ferr">{errors[f.key]}</span>

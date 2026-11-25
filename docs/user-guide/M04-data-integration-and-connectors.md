@@ -7,13 +7,13 @@ Brings data from every DDI and network platform into one normalized, versioned m
 
 ## What you can do
 
-- **Connector framework** (Built): Admin > Connectors. Each connector shows its last run, rows read, rows rejected and why.
+- **Connector framework** (Built): Open Administration > Integration > Connectors. Add one connector per platform of a company (Infoblox NIOS WAPI, Infoblox Universal DDI API key, or a Microsoft collector drop folder), then Test connection and Run now. The worker reads each one on its schedule; nothing is ever written to the platforms.
 - **Infoblox importer** (Built): Upload an Infoblox CSV export in Admin > Imports, or schedule the WAPI connector.
 - **Microsoft importer** (Built): Upload the Microsoft IPAM export folder (zip) in Admin > Imports.
-- **Snapshots and change detection** (Designed): Every import creates a snapshot. Audit > Changes lists what changed since the previous one.
-- **Credentials** (Specified): Credentials are stored in the vault; SyNECC shows only who set them and when.
+- **Snapshots and change detection** (Built): Every import creates a snapshot. Audit > Changes lists what changed since the previous one.
+- **Credentials** (Built): Credentials are stored in the vault; SyNECC shows only who set them and when.
 - **CMDB connector (read-only)** (Specified): Add a CMDB source in Administration > Connectors. Its items appear in the Endpoints tab of every subnet.
-- **Infoblox Universal DDI (CSP) connector** (Specified): Admin > Connectors > Infoblox Universal DDI. Paste a read-only API key from the CSP portal; SyNECC reads IP spaces, subnets, ranges, zones and records.
+- **Infoblox Universal DDI (CSP) connector** (Built): Admin > Connectors > Infoblox Universal DDI. Paste a read-only API key from the CSP portal; SyNECC reads IP spaces, subnets, ranges, zones and records.
 
 ## Where the data comes from
 
@@ -41,4 +41,18 @@ ETL and ELT, Idempotent import, Snapshots and change data capture, Data normaliz
 
 ## How-to
 
-_To be written when the module is built._
+### Connect a platform (administrators)
+
+1. Open **Administration > Integration > Connectors** and press **Add connector** (Alt+N).
+2. Choose the company and the platform:
+   - **Infoblox NIOS (WAPI)**: URL of the Grid Master (https://…), a read-only API user and its password.
+   - **Infoblox Universal DDI (API key)**: https://csp.infoblox.com (or your regional portal) and a service-user API key with a read-only role.
+   - **Microsoft DHCP/DNS/IPAM (collector)**: run `scripts/collectors/microsoft-ddi-collector.ps1` on a Windows host in the customer network (it only reads, with Get-* cmdlets) and give SyNECC the folder it writes to.
+3. Set how often to read it (every 15 minutes to once a week; daily by default) and **Save**.
+4. Open the connector and press **Test connection** (one read-only call), then **Run now**. The status shows Active with the last result, or Failed with the reason.
+
+Passwords and API keys are stored encrypted and never shown again; leave the field empty when editing to keep them. SyNECC never writes to the platforms. A failed run keeps the data from the last good run.
+
+### Load files by hand
+
+See the README: `pnpm run import:dry-run` checks an export without loading it, and `pnpm run import:load` loads one into a company.

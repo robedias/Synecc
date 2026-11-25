@@ -1,0 +1,98 @@
+/**
+ * Infoblox Universal DDI (Cloud Services Portal) connector (catalogue M04.7, read-only).
+ * REST API at https://csp.infoblox.com/api/ddi/v1/... with header "Authorization: Token <API key>".
+ * Use a service-user API key with a read-only role. Paged with _limit/_offset; nothing is written.
+ */
+import { canonicalIp, canonicalPrefix, lowerName, normalizeMac } from "../net.js";
+import { emptySnapshot, Ledger, type ImportResult, type SourceRef } from "../model.js";
+import { ReadOnlyHttp, type HttpOptions } from "./http.js";
+
+export interface UddiConfig {
+  /** Defaults to https://csp.infoblox.com (EU tenants: https://csp.eu.infoblox.com). */
+  host?: string;
+  apiKey: string;
+  pageSize?: number;
+  http?: Partial<HttpOptions>;
+}
+
+interface Results<T> { results?: T[] }
+type Obj = Record<string, unknown>;
+
+export function uddiHttp(cfg: UddiConfig): ReadOnlyHttp {
+  return new ReadOnlyHttp({ ...cfg.http, baseUrl: cfg.host ?? "https://csp.infoblox.com", headers: { ...cfg.http?.headers, authorization: `Token ${cfg.apiKey}` } });
+}
+
+export async function* uddiPages(http: ReadOnlyHttp, path: string, pageSize: number, fields?: string): AsyncGenerator<Obj[]> {
+  for (let offset = 0; ; offset += pageSize) {
+    const page = await http.getJson<Results<Obj>>(path, { _limit: pageSize, _offset: offset, _fields: fields });
+    const rows = page.results ?? [];
+    yield rows;
+    if (rows.length < pageSize) return;
+  }
+}
+
+export async function testUddi(cfg: UddiConfig): Promise<string> {
+  const http = uddiHttp(cfg);
+  const r = await http.getJson<Results<Obj>>("api/ddi/v1/ipam/ip_space", { _limit: 1 });
+  return `Connected to Universal DDI (${(r.results ?? []).length ? "IP spaces readable" : "no IP space visible to this key"})`;
+}
+
+export async function fetchUddi(cfg: UddiConfig): Promise<ImportResult & { requests: string[] }> {
+  const http = uddiHttp(cfg);
+  const size = cfg.pageSize ?? 1000;
+  const snap = emptySnapshot("infoblox-uddi");
+  const ledger = new Ledger();
+  const spaces = new Map<string, string>();
+  const views = new Map<string, string>();
+  for await (const rows of uddiPages(http, "api/ddi/v1/ipam/ip_space", size, "id,name")) for (const s of rows) spaces.set(String(s.id), String(s.name ?? s.id));
+  for await (const rows of uddiPages(http, "api/ddi/v1/dns/view", size, "id,name")) for (const v of rows) views.set(String(v.id), String(v.name ?? v.id));
+  const str = (o: Obj, k: string) => (typeof o[k] === "string" ? (o[k] as string) : undefined);
+  const tags = (o: Obj): Record<string, string> => Object.fromEntries(Object.entries((o.tags as Obj | undefined) ?? {}).map(([k, v]) => [k, String(v)]));
+
+  const sections: [string, string, string, (o: Obj, ref: SourceRef) => void][] = [
+    ["address_block", "api/ddi/v1/ipam/address_block", "address,cidr,name,comment,space,tags", (o, ref) => {
+      snap.subnets.push({ network: canonicalPrefix(`${str(o, "address")}/${o.cidr}`).cidr, kind: "container", name: str(o, "name"), comment: str(o, "comment"), view: spaces.get(String(o.space)), attributes: tags(o), ref });
+    }],
+    ["subnet", "api/ddi/v1/ipam/subnet", "address,cidr,name,comment,space,tags", (o, ref) => {
+      const t = tags(o);
+      snap.subnets.push({ network: canonicalPrefix(`${str(o, "address")}/${o.cidr}`).cidr, kind: "network", name: str(o, "name"), comment: str(o, "comment"), view: spaces.get(String(o.space)), vlan: t["VLAN"], attributes: t, ref });
+    }],
+    ["range", "api/ddi/v1/ipam/range", "start,end,name,comment,space", (o, ref) => {
+      snap.ranges.push({ start: canonicalIp(str(o, "start") ?? ""), end: canonicalIp(str(o, "end") ?? ""), kind: "dhcp", name: str(o, "name") ?? str(o, "comment"), view: spaces.get(String(o.space)), servers: [], ref });
+    }],
+    ["address", "api/ddi/v1/ipam/address", "address,hwaddr,names,usage,comment,space", (o, ref) => {
+      const usage = Array.isArray(o.usage) ? (o.usage as string[]) : [];
+      const names = Array.isArray(o.names) ? (o.names as { name?: string }[]).map(n => n.name).filter(Boolean) as string[] : [];
+      snap.addresses.push({ ip: canonicalIp(str(o, "address") ?? ""), kind: usage.includes("DHCP RESERVED") || usage.includes("DHCP FIXED") ? "reservation" : "ipam",
+        mac: normalizeMac(str(o, "hwaddr")), hostname: names[0] ? lowerName(names[0]) : undefined, view: spaces.get(String(o.space)), state: usage.join(", ") || undefined, comment: str(o, "comment"), ref });
+    }],
+    ["auth_zone", "api/ddi/v1/dns/auth_zone", "fqdn,view,primary_type", (o, ref) => {
+      const fqdn = lowerName(str(o, "fqdn") ?? "");
+      snap.zones.push({ fqdn, kind: fqdn.endsWith(".arpa") ? "reverse" : "authoritative", view: views.get(String(o.view)), ref });
+    }],
+    ["record", "api/ddi/v1/dns/record", "absolute_name_spec,type,rdata,zone,view,ttl", (o, ref) => {
+      const type = String(o.type ?? "").toUpperCase();
+      const rdata = (o.rdata as Obj | undefined) ?? {};
+      let value = "";
+      if (type === "A" || type === "AAAA") value = canonicalIp(String(rdata.address ?? ""));
+      else if (type === "PTR") value = lowerName(String(rdata.dname ?? ""));
+      else if (type === "CNAME") value = lowerName(String(rdata.cname ?? ""));
+      else value = Object.values(rdata).map(String).join(" ");
+      snap.records.push({ name: lowerName(str(o, "absolute_name_spec") ?? ""), type, value, view: views.get(String(o.view)), ttl: o.ttl === undefined ? undefined : String(o.ttl), servers: [], ref });
+    }]
+  ];
+
+  for (const [type, path, fields, map] of sections) {
+    let n = 0;
+    for await (const rows of uddiPages(http, path, size, fields)) {
+      for (const o of rows) {
+        n++;
+        ledger.read(type);
+        const ref: SourceRef = { file: `uddi:${type}`, line: n };
+        try { map(o, ref); ledger.imported(type); }
+        catch (e) { ledger.skip(type, { severity: "error", code: "INVALID_VALUE", message: `${type}: ${e instanceof Error ? e.message : String(e)}`, ref }); }
+      }
+    }
+  }
+  return { snapshot: snap, stats: ledger.stats, issues: ledger.issues, requests: http.log };
+}

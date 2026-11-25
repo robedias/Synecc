@@ -9,7 +9,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import pg from "pg";
-import { importInfobloxCsv, importMicrosoftIpam, summarise, syntheticSnapshot, type ImportResult } from "@synecc/connectors";
+import { importInfobloxCsv, importMicrosoftIpam, secretKey, summarise, syntheticSnapshot, type ImportResult } from "@synecc/connectors";
+import { runDueConnectors } from "./scheduler.js";
 import { loadSnapshot } from "./load.js";
 import { seedDemo } from "./demo-seed.js";
 
@@ -36,9 +37,36 @@ async function seedDemoCommand(args: string[]): Promise<void> {
   }
 }
 
+/** Long-running worker: every minute, run the connectors that are due (pnpm run worker). */
+async function workerCommand(args: string[]): Promise<void> {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("DATABASE_URL is not set");
+  const pool = new pg.Pool({ connectionString: url, max: 4 });
+  const key = secretKey();
+  const transaction = async <T>(fn: (q: { query<R = Record<string, unknown>>(sql: string, params?: unknown[]): Promise<{ rows: R[] }> }) => Promise<T>): Promise<T> => {
+    const c = await pool.connect();
+    try {
+      await c.query("BEGIN");
+      const out = await fn({ query: async <R>(sql: string, params?: unknown[]) => ({ rows: (await c.query(sql, params)).rows as R[] }) });
+      await c.query("COMMIT");
+      return out;
+    } catch (e) { await c.query("ROLLBACK").catch(() => undefined); throw e; } finally { c.release(); }
+  };
+  const once = args.includes("--once");
+  console.info(`SyNECC worker started${once ? " (one pass)" : ", checking connectors every 60 s"}`);
+  for (;;) {
+    try { await runDueConnectors({ transaction, key, log: m => console.info(new Date().toISOString(), m) }); }
+    catch (e) { console.error(`Scheduler error: ${e instanceof Error ? e.message : String(e)}`); }
+    if (once) break;
+    await new Promise(r => setTimeout(r, 60000));
+  }
+  await pool.end();
+}
+
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
   if (args[0] === "seed-demo") return seedDemoCommand(args.slice(1));
+  if (args[0] === "run") return workerCommand(args.slice(1));
   const sourceFlag = args.indexOf("--source");
   const label = sourceFlag >= 0 ? args[sourceFlag + 1] : undefined;
   const [code, kind, path] = args.filter((_, i) => sourceFlag < 0 || (i !== sourceFlag && i !== sourceFlag + 1));

@@ -61,6 +61,14 @@ pnpm run import:dry-run infoblox "<folder>\<sheet>.csv"
 pnpm run import:load <customer code> microsoft "<IPAM export folder>" --source microsoft-ipam:<label>
 ```
 
+## Live connectors (read-only)
+
+Add connectors in **Administration > Integration > Connectors** (platform administrators): Infoblox NIOS (WAPI, read-only API user), Infoblox Universal DDI (read-only API key) or Microsoft DHCP/DNS/IPAM through `scripts/collectors/microsoft-ddi-collector.ps1` (Get-* cmdlets only) writing to a drop folder. Credentials are encrypted with `SYNECC_SECRET_KEY` (32 random bytes, base64) and never shown again.
+
+```powershell
+pnpm run worker      # runs due connectors every minute (add -- --once for a single pass)
+```
+
 ## Documentation
 
 Every module change updates `docs/catalog/synecc-catalog.json` and runs `npm run catalog`, which regenerates the build panel data, `docs/catalog/CATALOG.md`, `docs/help/HELP_INDEX.md` and `docs/user-guide/`. See `.agents/context/DOCUMENTATION_RULES.md`.

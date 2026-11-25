@@ -20,6 +20,7 @@
     "import:dry-run": "tsx --conditions=source packages/connectors/src/cli.ts",
     "capacity:snapshot": "tsx --env-file=.env packages/db/src/cli.ts capacity-snapshot",
     "db:seed-demo": "tsx --conditions=source --env-file=.env apps/worker/src/cli.ts seed-demo",
+    "worker": "tsx --conditions=source --env-file=.env apps/worker/src/cli.ts run",
     "import:load": "tsx --conditions=source --env-file=.env apps/worker/src/cli.ts",
     "dev:api":"pnpm --filter @synecc/api run dev",
     "dev:web": "pnpm --filter @synecc/web run dev",

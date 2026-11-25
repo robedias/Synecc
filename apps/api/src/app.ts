@@ -7,6 +7,7 @@ import type { Identity, TokenVerifier } from "./auth.js";
 import type { Database } from "./db.js";
 import { ApiError, registerGovernance } from "./governance.js";
 import { registerInventory } from "./inventory.js";
+import { registerConnectors } from "./connectors.js";
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -19,6 +20,8 @@ export interface AppOptions {
   logger?: boolean;
   /** Database for governance and customer data; without it only stateless routes are served. */
   db?: Database;
+  /** AES-256-GCM key for connector credentials (SYNECC_SECRET_KEY); without it secrets cannot be stored or tested. */
+  secretKey?: Buffer;
   /** Requests per minute per client on /api routes. */
   rateLimitPerMinute?: number;
 }
@@ -70,7 +73,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 
   app.get("/health", async () => ({ status: "ok", service: "synecc-api" }));
 
-  if (opts.db) { registerGovernance(app, opts.db); registerInventory(app, opts.db); }
+  if (opts.db) { registerGovernance(app, opts.db); registerInventory(app, opts.db); registerConnectors(app, opts.db, opts.secretKey); }
   else app.get("/api/v1/me", async req => ({ identity: req.identity }));
 
   app.get("/api/v1/palettes", async () => ({ default: DEFAULT_PALETTE_ID, palettes: PALETTES }));

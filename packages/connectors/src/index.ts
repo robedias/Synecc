@@ -6,3 +6,8 @@ export * from "./microsoft-ipam.js";
 export * from "./summary.js";
 export * from "./synthetic.js";
 export * from "./demo.js";
+export * from "./api/http.js";
+export * from "./api/infoblox-wapi.js";
+export * from "./api/infoblox-uddi.js";
+export * from "./api/run.js";
+export * from "./secrets.js";

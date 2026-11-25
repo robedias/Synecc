@@ -5,6 +5,7 @@
  */
 export * from "./load.js";
 export * from "./demo-seed.js";
+export * from "./scheduler.js";
 
 export interface Job {
   name: string;

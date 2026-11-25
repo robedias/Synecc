@@ -32,7 +32,7 @@ Generated from `docs/catalog/synecc-catalog.json`. Do not edit by hand.
 - **CMDB connector (read-only)** (M04.6 Data integration and connectors): Add a CMDB source in Administration > Connectors. Its items appear in the Endpoints tab of every subnet.
 - **Collector** (Glossary): Small SyNECC agent inside a customer network that runs discovery and probes.
 - **Compliance reports** (M13.3 Reports and compliance): Later.
-- **Connector framework** (M04.1 Data integration and connectors): Admin > Connectors. Each connector shows its last run, rows read, rows rejected and why.
+- **Connector framework** (M04.1 Data integration and connectors): Open Administration > Integration > Connectors. Add one connector per platform of a company (Infoblox NIOS WAPI, Infoblox Universal DDI API key, or a Microsoft collector drop folder), then Test connection and Run now. The worker reads each one on its schedule; nothing is ever written to the platforms.
 - **Correlation with DDI** (M08.3 Network discovery): Shows which discovered devices have no DNS name or reservation, and the reverse.
 - **Credentials** (M04.5 Data integration and connectors): Credentials are stored in the vault; SyNECC shows only who set them and when.
 - **Cross-company insights** (M12.2 Overview and analytics dashboards): Visible only when you are granted more than one customer.

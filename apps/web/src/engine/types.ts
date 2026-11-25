@@ -3,7 +3,7 @@
  * the data grid, the filter panel, the record drawer and CSV export are all driven from it.
  */
 
-export type FieldType = "text" | "number" | "select" | "date" | "cidr" | "email" | "textarea";
+export type FieldType = "text" | "number" | "select" | "date" | "cidr" | "email" | "textarea" | "password";
 
 /** How a field can be filtered in the advanced filter panel. */
 export type FilterKind = "text" | "select" | "range" | "date";

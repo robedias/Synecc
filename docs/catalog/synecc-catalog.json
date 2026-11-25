@@ -590,7 +590,7 @@
             "dashboard_10_integration_status",
             "dashboard_6_integration_health"
           ],
-          "help": "Admin > Connectors. Each connector shows its last run, rows read, rows rejected and why."
+          "help": "Open Administration > Integration > Connectors. Add one connector per platform of a company (Infoblox NIOS WAPI, Infoblox Universal DDI API key, or a Microsoft collector drop folder), then Test connection and Run now. The worker reads each one on its schedule; nothing is ever written to the platforms."
         },
         {
           "id": "M04.2",
@@ -638,7 +638,7 @@
         {
           "id": "M04.4",
           "name": "Snapshots and change detection",
-          "stage": "Designed",
+          "stage": "Built",
           "functions": [
             "Snapshot per import run",
             "Diff between runs (added, changed, removed)",
@@ -656,7 +656,7 @@
         {
           "id": "M04.5",
           "name": "Credentials",
-          "stage": "Specified",
+          "stage": "Built",
           "functions": [
             "Store connector credentials in the vault",
             "Test connection",
@@ -693,7 +693,7 @@
         {
           "id": "M04.7",
           "name": "Infoblox Universal DDI (CSP) connector",
-          "stage": "Specified",
+          "stage": "Built",
           "functions": [
             "Read IPAM, DNS and DHCP objects from the Infoblox Cloud Services Portal using the Universal DDI REST API",
             "API key per customer from the vault, read-only role",
@@ -4625,6 +4625,12 @@
       "module": "M09",
       "object": "Device interface",
       "description": "Interfaces of each device with IP, MAC, VLAN and status."
+    },
+    {
+      "table": "connector",
+      "module": "M04",
+      "object": "Connector",
+      "description": "One configured platform source per company (Infoblox NIOS WAPI, Infoblox Universal DDI, Microsoft collector): schedule, last run, status; credentials encrypted."
     }
   ]
 }
