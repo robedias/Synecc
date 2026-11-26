@@ -56,7 +56,7 @@ describe("inventory API", () => {
     expect(subnets[1]?.vlan).toBe("1520");
     const zones = (await get("kc-both", `/api/v1/customers/${ids.acme}/zones`)).json().items as { fqdn: string; records: number }[];
     expect(zones.map(z => `${z.fqdn}:${z.records}`)).toEqual(["20.10.in-addr.arpa:1", "corp.example.net:2"]);
-    expect((await get("kc-both", `/api/v1/customers/${ids.acme}/imports`)).json().items[0]).toMatchObject({ status: "succeeded", platform: "microsoft-ipam" });
+    expect((await get("kc-both", `/api/v1/customers/${ids.acme}/imports`)).json().items[0]).toMatchObject({ status: "partial", platform: "microsoft-ipam", message: expect.stringMatching(/nothing was removed/) });
   });
 
   it("correlates the endpoints of one subnet across IPAM, DHCP and DNS", async () => {

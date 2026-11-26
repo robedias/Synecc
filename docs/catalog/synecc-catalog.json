@@ -644,7 +644,11 @@
           "functions": [
             "Snapshot per import run",
             "Diff between runs (added, changed, removed)",
-            "Feeds audit and trends"
+            "Feeds audit and trends",
+            "Upsert on natural keys: objects keep their id across imports, with first and last seen, content hash, platform key and timestamps",
+            "Objects missing from the source are removed only after a complete full run with under 2% failed rows; otherwise the run is partial",
+            "Incremental runs for Universal DDI from a watermark (5 minutes overlap), full reconcile at least weekly",
+            "Per-run counts (new, changed, unchanged, removed, failed), import errors with raw payload (administrators), change log per object"
           ],
           "objects": [
             "Snapshot",
@@ -653,7 +657,7 @@
           "screens": [
             "api_sync_audit"
           ],
-          "help": "Every import creates a snapshot. Audit > Changes lists what changed since the previous one."
+          "help": "Administration > Integration > Imports and changes. Open a run to see what changed and, for administrators, the rows that could not be read."
         },
         {
           "id": "M04.5",
@@ -795,7 +799,9 @@
           "functions": [
             "Total, used, free per customer",
             "Top subnets near exhaustion",
-            "Growth trend"
+            "Growth trend",
+            "Per-customer utilisation thresholds (default warning 80%, critical 95%) for subnets and DHCP ranges",
+            "Daily utilisation history and trend on the executive dashboard"
           ],
           "objects": [
             "Address space"
@@ -848,7 +854,8 @@
           "functions": [
             "Overlapping subnets across views and platforms",
             "Same IP on two MACs",
-            "Reservations outside scope"
+            "Reservations outside scope",
+            "Finding lifecycle: open, acknowledged, accepted risk (reason and expiry, at most a year); first and last seen kept across imports; resolved findings kept in the history"
           ],
           "objects": [
             "Conflict"
@@ -988,7 +995,8 @@
           "functions": [
             "Utilization per range and scope",
             "Pools above 70/85/90%",
-            "Per-server view"
+            "Per-server view",
+            "Range utilisation from recorded addresses and active leases against the customer thresholds (warning and full)"
           ],
           "objects": [
             "Scope",
@@ -1029,7 +1037,8 @@
             "Options per server, client class, network (scope), range and fixed address: code, name, value, vendor and user class",
             "Each option tied to its subnet and site",
             "Check: option 3 (routers) outside its subnet",
-            "Differences from a customer standard (later)"
+            "Differences from a customer standard (later)",
+            "Check: scope or range option overriding the server value of a standard option (6, 15, 42, 44, 66)"
           ],
           "objects": [
             "DHCP option"
@@ -1045,7 +1054,9 @@
           "stage": "Built",
           "functions": [
             "Failover relationships",
-            "Address conflicts and declines"
+            "Address conflicts and declines",
+            "Servers and failover screen: DHCP failover partner, mode and state from NIOS, Microsoft DHCP and the collectors",
+            "Check: failover not in normal state (critical)"
           ],
           "objects": [
             "Failover relationship"
@@ -1054,7 +1065,7 @@
             "dhcp_failover_status",
             "dhcp_conflict_monitor"
           ],
-          "help": "Shows failover pairs and their state from the latest import."
+          "help": "DHCP > Servers and failover lists every DHCP and DNS server with its failover partner and state, ranges served and active leases."
         },
         {
           "id": "M06.5",
@@ -1131,7 +1142,8 @@
           "stage": "Built",
           "functions": [
             "Zones per view and server",
-            "Checks: SOA, NS count, empty zone, missing reverse"
+            "Checks: SOA, NS count, empty zone, missing reverse",
+            "Zone SOA serial, primary and secondary servers, dynamic update, Active Directory integration and aging settings"
           ],
           "objects": [
             "Zone",
@@ -1149,7 +1161,8 @@
           "stage": "Built",
           "functions": [
             "Search records by name, type, value",
-            "Round-robin and multi-value records kept"
+            "Round-robin and multi-value records kept",
+            "Record TTL in seconds, aging timestamp, dynamic flag, MX/SRV priority, weight and port, last queried (NIOS)"
           ],
           "objects": [
             "Record"
@@ -1160,11 +1173,12 @@
         {
           "id": "M07.3",
           "name": "Record lifecycle",
-          "stage": "Designed",
+          "stage": "Built",
           "functions": [
             "Stale records (no address, no device)",
             "Orphan CNAMEs",
-            "Missing PTR"
+            "Missing PTR",
+            "Check: dynamic record not refreshed within the zone aging intervals, or not queried for a year (stale record)"
           ],
           "objects": [
             "Record finding"
@@ -2222,10 +2236,11 @@
         {
           "id": "M16.1",
           "name": "Change log",
-          "stage": "Specified",
+          "stage": "Built",
           "functions": [
             "Filter by customer, module, object, import run",
-            "Before/after diff"
+            "Before/after diff",
+            "Inventory change log per import (created, changed, removed) filtered by module grants"
           ],
           "objects": [
             "Audit event",
@@ -4703,6 +4718,48 @@
       "module": "M06",
       "object": "DHCP lease",
       "description": "DHCP leases with address, MAC, client id, host name, state, start and end, serving server, and their subnet, range and site."
+    },
+    {
+      "table": "import_error",
+      "module": "M04",
+      "object": "Import error",
+      "description": "Rows the platform sent that could not be read, with the raw payload; platform administrators only."
+    },
+    {
+      "table": "object_change",
+      "module": "M04",
+      "object": "Inventory change",
+      "description": "Every object created, changed or removed between imports (stable ids, upsert on natural keys)."
+    },
+    {
+      "table": "utilisation_snapshot",
+      "module": "M05",
+      "object": "Utilisation snapshot",
+      "description": "Daily used and size per subnet, DHCP range, site and customer, for trends."
+    },
+    {
+      "table": "ddi_server",
+      "module": "M06",
+      "object": "DHCP or DNS server",
+      "description": "Servers of every platform with roles, version and DHCP failover partner, mode and state."
+    },
+    {
+      "table": "ip_space",
+      "module": "M05",
+      "object": "IP space",
+      "description": "Network views / IP spaces per source with a canonical space shared across sources."
+    },
+    {
+      "table": "finding_history",
+      "module": "M05",
+      "object": "Resolved finding",
+      "description": "Findings that disappeared from an import, with first seen, status and resolution time."
+    },
+    {
+      "table": "finding_suppression",
+      "module": "M05",
+      "object": "Accepted risk",
+      "description": "Accepted risk for a check and object, with reason, author and expiry (at most one year)."
     }
   ]
 }

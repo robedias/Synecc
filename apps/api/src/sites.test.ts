@@ -32,7 +32,8 @@ beforeAll(async () => {
   const all = await one("INSERT INTO synecc.person (idp_subject, email, display_name) VALUES ('kc-all', 'all@x.example', 'All') RETURNING id");
   const ipam = await one("INSERT INTO synecc.person (idp_subject, email, display_name) VALUES ('kc-ipam', 'ipam@x.example', 'IPAM only') RETURNING id");
   await one("INSERT INTO synecc.person (idp_subject, email, display_name, is_platform_admin) VALUES ('kc-admin', 'admin@x.example', 'Admin', true) RETURNING id");
-  await pg.query("INSERT INTO synecc.access_grant (customer_id, subject_person_id, role, modules) VALUES ($1, $2, 'viewer', '{ipam,dhcp,devices}'), ($1, $3, 'viewer', '{ipam}')", [ids.acme, all, ipam]);
+  const op = await one("INSERT INTO synecc.person (idp_subject, email, display_name) VALUES ('kc-op', 'op@x.example', 'Operator') RETURNING id");
+  await pg.query("INSERT INTO synecc.access_grant (customer_id, subject_person_id, role, modules) VALUES ($1, $2, 'viewer', '{ipam,dhcp,devices,dns}'), ($1, $3, 'viewer', '{ipam}'), ($1, $4, 'operator', '{ipam,dhcp,dns,devices}')", [ids.acme, all, ipam, op]);
   const sources = demoCompanySnapshots(DEMO_COMPANIES[4]!, { seed: 5, scale: 0.1 }); // 5 sites
   for (const [i, s] of sources.entries()) await pg.transaction(tx => loadSnapshot(tx, { customerId: ids.acme!, source: s.source, result: s.result, skipDerived: i < sources.length - 1 }));
   const other = demoCompanySnapshots(DEMO_COMPANIES[7]!, { seed: 5, scale: 0.05 });
@@ -48,7 +49,7 @@ beforeAll(async () => {
 
 afterAll(async () => { await app.close(); await pg.close(); });
 
-const call = async (sub: string, method: "GET" | "POST" | "DELETE", url: string, payload?: unknown, sid?: string) =>
+const call = async (sub: string, method: "GET" | "POST" | "PUT" | "DELETE", url: string, payload?: unknown, sid?: string) =>
   app.inject({ method, url, headers: { authorization: `Bearer ${await sign(sub, sid)}` }, ...(payload === undefined ? {} : { payload: payload as object }) });
 
 describe("sites API", () => {
@@ -109,5 +110,62 @@ describe("sites API", () => {
     expect((await call("kc-all", "POST", "/api/v1/me/sign-out", undefined, "kc-session-0001")).statusCode).toBe(204);
     const audit = (await call("kc-admin", "GET", "/api/v1/audit?entity=session")).json().items as { action: string; entityId: string; actorName: string }[];
     expect(audit.map(a => `${a.action}:${a.entityId}:${a.actorName}`).sort()).toEqual(["sign_in:kc-session-0001:All", "sign_out:kc-session-0001:All"]);
+  });
+});
+
+describe("findings lifecycle, imports, changes and servers API", () => {
+  const findings = async (sub: string) => (await call(sub, "GET", `/api/v1/customers/${ids.acme}/findings`)).json().items as { id: string; code: string; status: string; canAct: boolean; firstSeenAt: string }[];
+
+  it("operators acknowledge and accept risks with a reason and an expiry; viewers cannot", async () => {
+    const list = await findings("kc-op");
+    const f = list.find(x => x.code === "A_WITHOUT_PTR")!;
+    expect(f).toMatchObject({ status: "open", canAct: true });
+    expect((await findings("kc-all")).find(x => x.id === f.id)!.canAct).toBe(false);
+    const url = `/api/v1/customers/${ids.acme}/findings/${f.id}/status`;
+    expect((await call("kc-all", "POST", url, { status: "acknowledged" })).statusCode).toBe(403);
+    expect((await call("kc-op", "POST", url, { status: "acknowledged", comment: "Ticket 123" })).json()).toMatchObject({ status: "acknowledged", comment: "Ticket 123" });
+    expect((await call("kc-op", "POST", url, { status: "accepted_risk", comment: "Lab host" })).statusCode).toBe(400);
+    const until = new Date(Date.now() + 30 * 86400000).toISOString();
+    expect((await call("kc-op", "POST", url, { status: "accepted_risk", comment: "Lab host, no reverse zone", until })).json()).toMatchObject({ status: "accepted_risk", acceptedUntil: expect.any(String) });
+    // The next import keeps the finding, its first-seen time and the accepted risk.
+    await pg.query("SELECT synecc.refresh_findings($1)", [ids.acme]);
+    expect((await findings("kc-op")).find(x => x.id === f.id)).toMatchObject({ status: "accepted_risk", firstSeenAt: f.firstSeenAt });
+    const hist = (await call("kc-op", "GET", `/api/v1/customers/${ids.acme}/findings/history`)).json();
+    expect(hist.suppressions[0]).toMatchObject({ code: "A_WITHOUT_PTR", reason: "Lab host, no reverse zone", createdBy: "Operator" });
+    expect((await call("kc-op", "POST", url, { status: "open" })).json().status).toBe("open");
+  });
+
+  it("lists import runs with outcome counts; raw import errors are for administrators", async () => {
+    const runs = (await call("kc-all", "GET", `/api/v1/customers/${ids.acme}/imports`)).json().items as { id: string; status: string; mode: string; counts: Record<string, { created: number }> }[];
+    expect(runs[0]).toMatchObject({ status: "succeeded", mode: "full" });
+    expect(runs.some(r => (r.counts.subnet?.created ?? 0) > 0)).toBe(true);
+    expect((await call("kc-all", "GET", `/api/v1/customers/${ids.acme}/imports/${runs[0]!.id}/errors`)).statusCode).toBe(403);
+    expect((await call("kc-admin", "GET", `/api/v1/customers/${ids.acme}/imports/${runs[0]!.id}/errors`)).statusCode).toBe(200);
+  });
+
+  it("logs changes between imports, filtered by module", async () => {
+    const src = demoCompanySnapshots(DEMO_COMPANIES[4]!, { seed: 5, scale: 0.1 })[0]!;
+    await pg.query("UPDATE synecc.ipam_subnet SET content_hash = 'stale' WHERE customer_id = $1 AND source = $2 AND kind = 'network'", [ids.acme, src.source]);
+    await pg.transaction(tx => loadSnapshot(tx, { customerId: ids.acme!, source: src.source, result: src.result }));
+    const changes = (await call("kc-all", "GET", `/api/v1/customers/${ids.acme}/changes`)).json().items as { change: string; objectType: string }[];
+    expect(changes.some(c => c.change === "updated" && c.objectType === "subnet")).toBe(true);
+    expect((await call("kc-ipam", "GET", `/api/v1/customers/${ids.acme}/changes`)).json().items.every((c: { objectType: string }) => c.objectType === "subnet" || c.objectType === "address")).toBe(true);
+  });
+
+  it("lists DHCP servers with failover, and utilisation history", async () => {
+    const servers = (await call("kc-all", "GET", `/api/v1/customers/${ids.acme}/servers`)).json().items as { name: string; failoverPartner: string | null; ranges: number }[];
+    expect(servers.filter(v => v.failoverPartner).length).toBe(4);
+    expect(servers.find(v => v.name === "ib-dhcp-01.example.net")!.ranges).toBeGreaterThan(0);
+    expect((await call("kc-ipam", "GET", `/api/v1/customers/${ids.acme}/servers`)).statusCode).toBe(403);
+    const u = (await call("kc-all", "GET", `/api/v1/customers/${ids.acme}/utilisation`)).json().items;
+    expect(u).toHaveLength(1);
+  });
+
+  it("customer utilisation thresholds are validated", async () => {
+    const c = (await call("kc-admin", "GET", `/api/v1/customers/${ids.acme}`)).json();
+    expect(c).toMatchObject({ utilWarn: 80, utilCrit: 95 });
+    const body = { name: c.name, status: c.status, platforms: c.platforms, utilWarn: 90, utilCrit: 85 };
+    expect((await call("kc-admin", "PUT", `/api/v1/customers/${ids.acme}`, body)).statusCode).toBe(400);
+    expect((await call("kc-admin", "PUT", `/api/v1/customers/${ids.acme}`, { ...body, utilWarn: 70, utilCrit: 90 })).json()).toMatchObject({ utilWarn: 70, utilCrit: 90 });
   });
 });

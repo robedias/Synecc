@@ -16,6 +16,8 @@ export interface ConnectorSpec {
   secret?: string | null;
   options: { pageSize?: number; networkView?: string; dnsView?: string; version?: string; dropFolder?: string };
   http?: Partial<HttpOptions>;
+  /** Incremental run since this watermark (Universal DDI only); omitted = full run. */
+  since?: string;
 }
 
 /** Newest IPAM_Export_* folder written by scripts/collectors/microsoft-ddi-collector.ps1. */
@@ -50,7 +52,7 @@ export async function runConnector(c: ConnectorSpec): Promise<ImportResult> {
       return fetchWapi({ host: need(c.baseUrl, "Grid Master URL"), username: need(c.username, "User name"), password: need(c.secret, "Password"), version: c.options.version,
         pageSize: c.options.pageSize, networkView: c.options.networkView, dnsView: c.options.dnsView, http: c.http });
     case "infoblox-uddi":
-      return fetchUddi({ host: c.baseUrl ?? undefined, apiKey: need(c.secret, "API key"), pageSize: c.options.pageSize, http: c.http });
+      return fetchUddi({ host: c.baseUrl ?? undefined, apiKey: need(c.secret, "API key"), pageSize: c.options.pageSize, http: c.http, since: c.since });
     case "microsoft-collector": {
       const dir = newestExport(need(c.options.dropFolder, "Drop folder"));
       return importMicrosoftIpam(readdirSync(dir).map(name => ({ name, text: readFileSync(join(dir, name), "utf8") })));

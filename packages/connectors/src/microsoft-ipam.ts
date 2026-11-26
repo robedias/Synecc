@@ -11,7 +11,7 @@ export interface MicrosoftFile { name: string; text: string }
 
 /** Kinds the importer understands, matched on the file name (IPAM_<Kind>_...). */
 const KINDS = ["Subnets", "IPBlocks", "AddressRanges", "DhcpScopes_Enhanced", "DhcpExclusionRanges_Optimized", "DhcpReservationsV4_Optimized",
-  "IPAddresses", "DnsResourceRecords", "DnsForwardZones", "DnsReverseZones", "DnsConditionalForwarders", "DhcpOptionValues", "DhcpLeasesV4"] as const;
+  "IPAddresses", "DnsResourceRecords", "DnsForwardZones", "DnsReverseZones", "DnsConditionalForwarders", "DhcpOptionValues", "DhcpLeasesV4", "DhcpFailover"] as const;
 
 /** IPAM custom fields as written by Get-Ipam* CustomConfiguration: "Site=London;Building=B1". */
 export function customFields(text: string): Record<string, string> {
@@ -122,15 +122,26 @@ export function importMicrosoftIpam(files: readonly MicrosoftFile[]): ImportResu
               break;
             }
             recordIndex.set(key, snap.records.length);
-            snap.records.push({ name, type, value, zone, ttl: r.get("TimeToLive") || undefined, servers: server ? [server] : [], ref });
+            const stamp = r.get("Timestamp");
+            const aging = stamp && !Number.isNaN(Date.parse(stamp)) ? new Date(stamp).toISOString() : undefined;
+            const srv = type === "SRV" || type === "MX" ? value.split(/\s+/).map(Number) : [];
+            snap.records.push({ name, type, value, zone, ttl: r.get("TimeToLive") || undefined, servers: server ? [server] : [], ref,
+              ...(aging ? { dynamic: true, agingTimestamp: aging } : {}),
+              ...(type === "SRV" && srv.length >= 3 ? { priority: srv[0], weight: srv[1], port: srv[2] } : type === "MX" && srv.length ? { priority: srv[0] } : {}) });
             ledger.imported(kind);
             break;
           }
           case "DnsForwardZones":
-          case "DnsReverseZones":
-            snap.zones.push({ fqdn: lowerName(r.get("ZoneName")), kind: kind === "DnsReverseZones" ? "reverse" : "authoritative", signed: r.get("IsSigned").toLowerCase() === "true", ref });
+          case "DnsReverseZones": {
+            const zt = r.get("ZoneType").toLowerCase();
+            const hours = (k: string) => (/^\d+$/.test(r.get(k)) ? Number(r.get(k)) : undefined);
+            const flag = (k: string) => (r.get(k) ? r.get(k).toLowerCase() === "true" : undefined);
+            snap.zones.push({ fqdn: lowerName(r.get("ZoneName")), kind: kind === "DnsReverseZones" ? "reverse" : zt === "secondary" ? "secondary" : zt === "stub" ? "stub" : zt === "forwarder" ? "conditional-forwarder" : "authoritative",
+              signed: r.get("IsSigned").toLowerCase() === "true", dynamicUpdate: r.get("DynamicUpdate") || undefined, adIntegrated: flag("IsDsIntegrated"),
+              agingEnabled: flag("AgingEnabled"), noRefreshHours: hours("NoRefreshHours"), refreshHours: hours("RefreshHours"), ref });
             ledger.imported(kind);
             break;
+          }
           case "DhcpOptionValues": {
             const level = (r.get("Level") || "server").toLowerCase();
             const code = Number(r.get("OptionId"));
@@ -144,6 +155,11 @@ export function importMicrosoftIpam(files: readonly MicrosoftFile[]): ImportResu
             ledger.imported(kind);
             break;
           }
+          case "DhcpFailover":
+            (snap.servers ??= []).push({ name: r.get("ServerName"), roles: ["dhcp"], failover: { name: r.get("Name") || undefined, partner: r.get("PartnerServer") || undefined,
+              mode: r.get("Mode") || undefined, state: r.get("State") ? r.get("State").replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase() : undefined } });
+            ledger.imported(kind);
+            break;
           case "DhcpLeasesV4":
             (snap.leases ??= []).push({ ip: canonicalIp(r.get("IPAddress")), mac: normalizeMac(r.get("ClientId")), clientId: r.get("ClientId") || undefined, hostname: r.get("HostName") || undefined,
               state: LEASE_STATE[r.get("AddressState").toLowerCase()] ?? "unknown", ends: r.get("LeaseExpiryTime") || undefined, server: r.get("ServerName") || undefined, ref });

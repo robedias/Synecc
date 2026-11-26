@@ -8,14 +8,31 @@ export type Platform = "infoblox-nios" | "infoblox-uddi" | "microsoft-ipam" | "d
 
 export interface SourceRef { file: string; line: number }
 
-export interface SubnetItem { network: string; kind: "network" | "container"; name?: string; comment?: string; view?: string; vlan?: string; attributes: Record<string, string>; ref: SourceRef }
-export interface RangeItem { start: string; end: string; kind: "dhcp" | "reserved" | "exclusion" | "ipam"; name?: string; scope?: string; view?: string; servers: string[]; ref: SourceRef }
-export interface AddressItem { ip: string; kind: "fixed" | "host" | "reservation" | "ipam"; mac?: string; hostname?: string; view?: string; comment?: string; state?: string; ref: SourceRef }
-export interface DnsRecordItem { name: string; type: string; value: string; zone?: string; view?: string; ttl?: string; servers: string[]; ref: SourceRef }
+/**
+ * What the platform says about its own object: its key (Infoblox _ref, Universal DDI id), whether it is disabled,
+ * and when it was created and last changed there. Optional: not every platform or export has them.
+ */
+export interface SourceMeta { sourceKey?: string; disabled?: boolean; sourceCreatedAt?: string; sourceUpdatedAt?: string }
+
+export interface SubnetItem extends SourceMeta { network: string; kind: "network" | "container"; name?: string; comment?: string; view?: string; vlan?: string; attributes: Record<string, string>; ref: SourceRef }
+export interface RangeItem extends SourceMeta { start: string; end: string; kind: "dhcp" | "reserved" | "exclusion" | "ipam"; name?: string; scope?: string; view?: string; servers: string[]; attributes?: Record<string, string>; ref: SourceRef }
+export interface AddressItem extends SourceMeta { ip: string; kind: "fixed" | "host" | "reservation" | "ipam"; mac?: string; hostname?: string; view?: string; comment?: string; state?: string; attributes?: Record<string, string>; ref: SourceRef }
+export interface DnsRecordItem extends SourceMeta {
+  name: string; type: string; value: string; zone?: string; view?: string; ttl?: string; servers: string[]; ref: SourceRef;
+  /** Dynamic (DDNS) record and its aging timestamp (Microsoft), last time the record was queried (Infoblox). */
+  dynamic?: boolean; agingTimestamp?: string; lastQueried?: string;
+  /** MX preference / SRV priority, weight and port. */
+  priority?: number; weight?: number; port?: number;
+}
+/** DHCP or DNS server of a platform, with its DHCP failover relationship when it has one. */
+export interface ServerItem {
+  name: string; address?: string; roles: ("dhcp" | "dns" | "ipam")[]; version?: string;
+  failover?: { name?: string; partner?: string; mode?: string; state?: string };
+}
 export interface InterfaceItem { name: string; ip?: string; mac?: string; vlan?: string; status?: "up" | "down" | "admin-down" | "unknown"; description?: string }
 export interface DeviceItem {
   hostname: string; mgmtIp?: string; role: "router" | "switch" | "firewall" | "wlc" | "access-point" | "load-balancer" | "ddi-appliance" | "server" | "other";
-  vendor?: string; model?: string; os?: string; osVersion?: string; serial?: string; site?: string; status?: "up" | "down" | "unknown";
+  sourceKey?: string; vendor?: string; model?: string; os?: string; osVersion?: string; serial?: string; site?: string; status?: "up" | "down" | "unknown";
   lastSeen?: string; endOfLife?: string; licenceExpiry?: string; attributes?: Record<string, string>; interfaces?: InterfaceItem[]; ref: SourceRef;
 }
 /**
@@ -32,7 +49,11 @@ export interface DhcpLeaseItem {
   state: "active" | "expired" | "free" | "backup" | "declined" | "abandoned" | "reserved" | "unknown";
   starts?: string; ends?: string; server?: string; ref: SourceRef;
 }
-export interface ZoneItem { fqdn: string; kind: "authoritative" | "forward" | "delegated" | "reverse" | "conditional-forwarder" | "stub"; view?: string; signed?: boolean; ref: SourceRef }
+export interface ZoneItem extends SourceMeta {
+  fqdn: string; kind: "authoritative" | "forward" | "delegated" | "reverse" | "conditional-forwarder" | "stub" | "secondary"; view?: string; signed?: boolean; ref: SourceRef;
+  attributes?: Record<string, string>; soaSerial?: number; primaryServers?: string[]; secondaryServers?: string[];
+  dynamicUpdate?: string; adIntegrated?: boolean; agingEnabled?: boolean; noRefreshHours?: number; refreshHours?: number;
+}
 
 export interface Snapshot {
   platform: Platform;
@@ -47,6 +68,8 @@ export interface Snapshot {
   options?: DhcpOptionItem[];
   /** DHCP leases (M06.5). */
   leases?: DhcpLeaseItem[];
+  /** DHCP and DNS servers with failover state. */
+  servers?: ServerItem[];
 }
 
 export interface ImportIssue {
@@ -56,6 +79,8 @@ export interface ImportIssue {
   ref?: SourceRef;
   /** Number of rows this issue stands for (one summary issue for a whole unsupported record type). */
   count?: number;
+  /** The platform object that failed (kept in import_error for support; never shown to customers). */
+  raw?: unknown;
 }
 
 export interface TypeStats { read: number; imported: number; merged: number; skipped: number }
@@ -65,6 +90,13 @@ export interface ImportResult {
   /** Per input record type (for example "network", "fixedaddress", "IPAM_Subnets"). */
   stats: Record<string, TypeStats>;
   issues: ImportIssue[];
+  /** full (default): everything the source has; incremental: only what changed since the watermark (nothing is removed). */
+  mode?: "full" | "incremental";
+  /** Highest change time seen, for the next incremental run. */
+  watermark?: string;
+  apiVersion?: string;
+  /** False when the fetch stopped early: nothing is removed from SyNECC. */
+  complete?: boolean;
 }
 
 export function emptySnapshot(platform: Platform): Snapshot {

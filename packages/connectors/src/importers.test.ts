@@ -114,6 +114,9 @@ describe("Microsoft DHCP options, leases and IPAM custom fields", () => {
       ["dhcp01", "server", "", "", "", "6", "DNS Servers", "10.0.0.53, 10.0.1.53", "", ""],
       ["dhcp01", "network", "10.60.1.0", "255.255.255.0", "", "3", "Router", "10.60.1.1", "", ""],
       ["dhcp01", "fixed", "10.60.1.0", "255.255.255.0", "10.60.1.20", "12", "Host Name", "printer", "", ""]]) },
+    { name: "IPAM_DhcpFailover_20261126_101010.csv", text: tsv([["ServerName", "Name", "PartnerServer", "Mode", "State", "ScopeIds"], ["dhcp01", "fo-1", "dhcp02", "HotStandby", "CommunicationInterrupted", "10.60.1.0"]]) },
+    { name: "IPAM_DnsResourceRecords_20261126_101010.csv", text: tsv([["RecordName", "RecordType", "RecordData", "TimeToLive", "Timestamp", "ZoneName", "ServerName"],
+      ["pc50", "A", "10.60.1.50", "1200", "2026-10-01T08:00:00.0000000Z", "corp.example", "dc01"], ["_ldap._tcp", "SRV", "0 100 389 dc01.corp.example", "600", "", "corp.example", "dc01"]]) },
     { name: "IPAM_DhcpLeasesV4_20261126_101010.csv", text: tsv([["ServerName", "ScopeId", "IPAddress", "ClientId", "HostName", "AddressState", "LeaseExpiryTime"],
       ["dhcp01", "10.60.1.0", "10.60.1.50", "aa-bb-cc-dd-ee-01", "pc50", "Active", "2026-11-27T10:00:00.0000000Z"],
       ["dhcp01", "10.60.1.0", "10.60.1.20", "aa-bb-cc-dd-ee-02", "printer", "InactiveReservation", ""]]) }
@@ -124,6 +127,12 @@ describe("Microsoft DHCP options, leases and IPAM custom fields", () => {
   it("reads options at server, scope and reservation level", () => {
     expect(r.snapshot.options?.map(o => `${o.level}:${o.network ?? o.ip ?? o.target}:${o.code}=${o.value}`)).toEqual([
       "server:dhcp01:6=10.0.0.53, 10.0.1.53", "network:10.60.1.0/24:3=10.60.1.1", "fixed:10.60.1.20:12=printer"]);
+  });
+  it("reads failover state and dynamic records with their aging timestamp", () => {
+    expect(r.snapshot.servers).toEqual([{ name: "dhcp01", roles: ["dhcp"], failover: { name: "fo-1", partner: "dhcp02", mode: "HotStandby", state: "communication-interrupted" } }]);
+    expect(r.snapshot.records[0]).toMatchObject({ name: "pc50.corp.example", dynamic: true, agingTimestamp: "2026-10-01T08:00:00.000Z" });
+    expect(r.snapshot.records[1]).toMatchObject({ type: "SRV", priority: 0, weight: 100, port: 389 });
+    expect(r.snapshot.records[1]?.dynamic).toBeUndefined();
   });
   it("reads leases with their state", () => {
     expect(r.snapshot.leases?.map(l => `${l.ip}:${l.mac}:${l.state}`)).toEqual(["10.60.1.50:aa:bb:cc:dd:ee:01:active", "10.60.1.20:aa:bb:cc:dd:ee:02:reserved"]);

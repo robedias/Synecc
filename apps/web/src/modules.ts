@@ -28,7 +28,8 @@ export const CONTEXTS: readonly ModuleContext[] = [
         { id: "scopes", label: "Scopes and ranges", catalog: "M06.1", keywords: ["pool", "range", "exclusion", "reserved"] },
         { id: "reservations", label: "Fixed addresses and reservations", catalog: "M06.2", keywords: ["fixed", "reservation", "reserved", "mac"] },
         { id: "dhcp-options", label: "DHCP options", catalog: "M06.3", keywords: ["option", "router", "dns", "class", "vendor", "code"] },
-        { id: "leases", label: "Leases", catalog: "M06.5", keywords: ["lease", "mac", "client"] }
+        { id: "leases", label: "Leases", catalog: "M06.5", keywords: ["lease", "mac", "client"] },
+        { id: "dhcp-servers", label: "Servers and failover", catalog: "M06.4", keywords: ["server", "failover", "partner", "dhcp", "dns"] }
       ] }
     ]
   },
@@ -84,6 +85,7 @@ export const CONTEXTS: readonly ModuleContext[] = [
     groups: [
       { id: "integration", label: "Integration", icon: "plug", items: [
         { id: "connectors", label: "Connectors", catalog: "M04.1", keywords: ["infoblox", "microsoft", "api", "uddi"] },
+        { id: "imports", label: "Imports and changes", catalog: "M04.4", keywords: ["import", "run", "history", "change", "incremental", "errors", "partial"] },
         { id: "location-attributes", label: "Location attributes", catalog: "M09.2", keywords: ["extensible attributes", "tags", "custom fields", "site", "region", "mapping"] }
       ] },
       { id: "operations", label: "Operations", icon: "gauge", items: [

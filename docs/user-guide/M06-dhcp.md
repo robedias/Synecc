@@ -10,7 +10,7 @@ Scopes and ranges, reservations, exclusions and options across all DHCP platform
 - **DHCP overview and pool utilization** (Built): DHCP > Overview shows pools by utilization; click a pool for its addresses.
 - **Reservations** (Built): DHCP > Fixed addresses and reservations. Search on the server by address, host name or MAC.
 - **Options** (Built): DHCP > DHCP options. Filter by level, option code or site; the site detail shows the options of its scopes.
-- **Failover and conflicts** (Built): Shows failover pairs and their state from the latest import.
+- **Failover and conflicts** (Built): DHCP > Servers and failover lists every DHCP and DNS server with its failover partner and state, ranges served and active leases.
 - **Lease and client insight** (Built): DHCP > Leases. Search on the server by address, host name or MAC, and filter by state.
 
 ## Where the data comes from
@@ -57,3 +57,12 @@ DORA exchange, Scopes, ranges and superscopes, Reservations vs fixed addresses, 
 ### Report
 
 **Overview > Reports > DHCP scopes, options and leases** downloads ranges with active leases, every option and every fixed address and reservation by site.
+
+### Servers and failover (M06.4)
+
+**DHCP > Servers and failover** lists every DHCP and DNS server with its failover relationship (partner, mode, state), the DHCP ranges it serves and its active leases. A failover that is not in normal state (for example partner down or communication interrupted) is a critical finding.
+
+### More DHCP checks
+
+- **DHCP range full / above warning threshold**: addresses recorded in the range plus active leases, against the company thresholds.
+- **DHCP option differs from the server**: a scope or range sets DNS servers (6), domain name (15), NTP (42), WINS (44) or TFTP (66) to a different value than the server.

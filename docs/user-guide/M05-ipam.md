@@ -70,3 +70,14 @@ Checks run after every import: IP conflict (same address, different MACs), subne
 ### Network attributes and location (M05.8)
 
 Open a subnet in **IPAM > Subnets**: the drawer shows **Location and attributes**, with the region, country, state, city, site, building and address of the network (own or inherited from the container above) and every attribute the platform sent (Infoblox extensible attributes, Universal DDI tags, Microsoft IPAM custom fields). The **Site** column of the list is the correlated site; the hidden columns **Location** and **Building** can be shown with Column filters or used in Advanced filters.
+
+### Work on findings: acknowledge, accept a risk (M05.4)
+
+1. Open a finding in **Overview > Issues and conflicts** (or any findings list). The drawer shows its **Status**, first-seen and last-seen times.
+2. Operators of the module (role operator or customer admin) can **Acknowledge** it, **Reopen** it, or **Accept the risk** with a reason and an expiry date (at most one year).
+3. An accepted risk survives imports and no longer raises alerts; when it expires the finding reopens. Viewers see the status but cannot change it.
+4. A finding that disappears after an import moves to the history; the same problem coming back later is a new finding.
+
+### Utilisation thresholds (M05.1)
+
+Each company has a warning and a critical threshold (default 80% and 95%), set by administrators in **Governance > Customers**. Subnets and DHCP ranges at or above the warning are **above warning threshold**; at or above the critical one they are **full** (critical). The executive dashboard shows the daily trend of IPv4 space in use.

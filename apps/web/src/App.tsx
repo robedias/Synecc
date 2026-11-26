@@ -26,6 +26,7 @@ import { Connectors } from "./live/Connectors";
 import { AlertInbox, AlertRules } from "./live/Alerts";
 import { downloadFrom, Reports } from "./live/Reports";
 import { SubjectAccess } from "./live/Access";
+import { Imports, Servers } from "./live/Imports";
 import { DhcpOptions, Leases, LocationAttributes, LocationSection, Sites } from "./live/Sites";
 import { Addresses, Devices, ExecutiveDashboard, Issues, Ranges, Records } from "./live/screens";
 import type { User } from "oidc-client-ts";
@@ -266,6 +267,8 @@ function Shell({ live }: { live?: Live }) {
         : live && active === "connectors" ? <Connectors api={live.api} isAdmin={role === "platform-admin"} customers={gov.data.customers.map(c => ({ id: c.id, name: c.name }))} onRecordTitle={setRecord} onDirtyChange={setDirty} />
         : live && active === "addresses" ? <Addresses key={customer} api={live.api} customerId={customerId} onRecordTitle={setRecord} onDirtyChange={setDirty} />
         : live && active === "devices" ? <Devices key={customer} api={live.api} customerId={customerId} onRecordTitle={setRecord} onDirtyChange={setDirty} />
+        : live && active === "imports" ? <Imports key={customer} api={live.api} customerId={customerId} isAdmin={role === "platform-admin"} onRecordTitle={setRecord} onDirtyChange={setDirty} />
+        : live && active === "dhcp-servers" ? <Servers key={customer} api={live.api} customerId={customerId} onRecordTitle={setRecord} onDirtyChange={setDirty} />
         : live && active === "sites" ? <Sites key={customer} api={live.api} customerId={customerId} customerName={customer} />
         : live && active === "reservations" ? <Addresses key={`r-${customer}`} reserved api={live.api} customerId={customerId} onRecordTitle={setRecord} onDirtyChange={setDirty} />
         : live && active === "leases" ? <Leases key={customer} api={live.api} customerId={customerId} onRecordTitle={setRecord} onDirtyChange={setDirty} />

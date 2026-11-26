@@ -10,7 +10,7 @@ Brings data from every DDI and network platform into one normalized, versioned m
 - **Connector framework** (Built): Open Administration > Integration > Connectors. Add one connector per platform of a company (Infoblox NIOS WAPI, Infoblox Universal DDI API key, or a Microsoft collector drop folder), then Test connection and Run now. The worker reads each one on its schedule; nothing is ever written to the platforms.
 - **Infoblox importer** (Built): Upload an Infoblox CSV export in Admin > Imports, or schedule the WAPI connector.
 - **Microsoft importer** (Built): Upload the Microsoft IPAM export folder (zip) in Admin > Imports.
-- **Snapshots and change detection** (Built): Every import creates a snapshot. Audit > Changes lists what changed since the previous one.
+- **Snapshots and change detection** (Built): Administration > Integration > Imports and changes. Open a run to see what changed and, for administrators, the rows that could not be read.
 - **Credentials** (Built): Credentials are stored in the vault; SyNECC shows only who set them and when.
 - **CMDB connector (read-only)** (Specified): Add a CMDB source in Administration > Connectors. Its items appear in the Endpoints tab of every subnet.
 - **Infoblox Universal DDI (CSP) connector** (Built): Admin > Connectors > Infoblox Universal DDI. Paste a read-only API key from the CSP portal; SyNECC reads IP spaces, subnets, ranges, zones and records.
@@ -56,3 +56,16 @@ Passwords and API keys are stored encrypted and never shown again; leave the fie
 ### Load files by hand
 
 See the README: `pnpm run import:dry-run` checks an export without loading it, and `pnpm run import:load` loads one into a company.
+
+### Follow imports and changes (M04.4)
+
+1. Open **Administration > Integration > Imports and changes** and choose the company in the top bar.
+2. Each row is one import: started time, source, connector, **Mode** (Full, or Incremental for Universal DDI), **Result**, and how many objects were **New**, **Changed**, **Removed** and **Unchanged**.
+3. **Partial** means SyNECC kept every object it already had: the fetch stopped early, or more than 2% of the rows could not be read. The **Note** column says which.
+4. Open a run to see each change (object created, changed or removed). Platform administrators also see the rows that could not be read, with the raw payload the platform sent.
+
+How imports work now:
+
+- Every object keeps its identity from run to run (matched on its natural key, for example IP space and CIDR for a subnet, zone, name, type and data for a DNS record). Its first-seen date, last-seen date and the platform's own key and timestamps are kept.
+- An object that disappears from the platform is removed only after a complete full run with fewer than 2% failed rows, and the removal is logged.
+- Universal DDI runs incrementally from the last watermark (with 5 minutes of overlap) and does a full reconcile at least once a week.

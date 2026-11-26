@@ -19,6 +19,9 @@ export interface SchedulerDeps {
   log?: (m: string) => void;
 }
 
+/** Universal DDI incremental runs fall back to a full run when the last full one is older than this. */
+export const FULL_RECONCILE_DAYS = 7;
+
 const sourceLabel = (r: ConnectorRow) => {
   const platform = r.kind === "infoblox-wapi" ? "infoblox-nios" : r.kind === "infoblox-uddi" ? "infoblox-uddi" : "microsoft-ipam";
   return `${platform}:${r.name.toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || r.id.slice(0, 8)}`;
@@ -41,13 +44,20 @@ export async function runDueConnectors(deps: SchedulerDeps): Promise<number> {
     ran++;
     const started = Date.now();
     try {
+      // Universal DDI runs incrementally from the last watermark, with a full reconcile at least once a week.
+      const since = claimed.kind === "infoblox-uddi" ? await deps.transaction(async q => (await q.query<{ since: string | null }>(`SELECT CASE
+          WHEN max(started_at) FILTER (WHERE mode = 'full' AND status = 'succeeded') > now() - make_interval(days => $2)
+          THEN to_char(max(watermark) FILTER (WHERE status IN ('succeeded', 'partial')) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') END AS since
+        FROM synecc.import_run WHERE connector_id = $1`, [claimed.id, FULL_RECONCILE_DAYS])).rows[0]?.since ?? undefined) : undefined;
       const spec: ConnectorSpec = {
-        kind: claimed.kind, baseUrl: claimed.base_url, username: claimed.username, options: claimed.options ?? {}, http: deps.http,
+        kind: claimed.kind, baseUrl: claimed.base_url, username: claimed.username, options: claimed.options ?? {}, http: deps.http, since,
         secret: claimed.secret_ciphertext ? decryptSecret(claimed.secret_ciphertext, deps.key, claimed.id) : null
       };
       const result = await (deps.run ?? runConnector)(spec);
-      const summary = await deps.transaction(q => loadSnapshot(q, { customerId: claimed.customer_id, source: sourceLabel(claimed), result }));
-      const msg = `${summary.subnets} subnets, ${summary.addresses} addresses, ${summary.records} records, ${summary.zones} zones in ${Math.round((Date.now() - started) / 1000)} s`;
+      const summary = await deps.transaction(q => loadSnapshot(q, { customerId: claimed.customer_id, source: sourceLabel(claimed), result, connectorId: claimed.id }));
+      const changed = Object.values(summary.counts).reduce((n, c) => ({ created: n.created + c.created, updated: n.updated + c.updated, deleted: n.deleted + c.deleted }), { created: 0, updated: 0, deleted: 0 });
+      const msg = `${result.mode === "incremental" ? "Incremental" : "Full"} run${summary.status === "partial" ? " (partial: nothing removed)" : ""}: ${changed.created} new, ${changed.updated} changed, ${changed.deleted} removed; `
+        + `${summary.subnets} subnets, ${summary.addresses} addresses, ${summary.records} records, ${summary.zones} zones in ${Math.round((Date.now() - started) / 1000)} s`;
       await deps.transaction(q => q.query(`UPDATE synecc.connector SET last_status = 'succeeded', last_message = $2,
         next_run_at = now() + make_interval(mins => interval_minutes) WHERE id = $1`, [claimed.id, msg]));
       log(`${claimed.name}: ${msg}`);

@@ -52,10 +52,83 @@ export function registerInventory(app: FastifyInstance, db: Database): void {
     const f = z.object({ code: z.string().regex(/^[A-Z0-9_]{3,60}$/).optional(), prefix: z.string().regex(/^M\d{2}(\.\d)?$/).optional() }).parse(req.query);
     const summary = (await q.query(`SELECT code, severity, catalog_ref AS "catalogRef", count(*)::int AS count FROM synecc.finding
       WHERE customer_id = $1 GROUP BY 1, 2, 3 ORDER BY CASE severity WHEN 'critical' THEN 1 WHEN 'warning' THEN 2 ELSE 3 END, 4 DESC`, [id])).rows;
-    const items = (await q.query(`SELECT id, code, severity, catalog_ref AS "catalogRef", object_type AS "objectType", object_id AS "objectId", subject, detail, sources, detected_at AS "detectedAt"
-      FROM synecc.finding WHERE customer_id = $1 AND ($2::text IS NULL OR code = $2) AND ($3::text IS NULL OR catalog_ref LIKE $3 || '%')
-      ORDER BY CASE severity WHEN 'critical' THEN 1 WHEN 'warning' THEN 2 ELSE 3 END, code, subject LIMIT 20000`, [id, f.code ?? null, f.prefix ?? null])).rows;
+    const items = (await q.query(`SELECT f.id, f.code, f.severity, f.catalog_ref AS "catalogRef", f.object_type AS "objectType", f.object_id AS "objectId", f.subject, f.detail, f.sources,
+        f.status, f.first_seen_at AS "firstSeenAt", f.last_seen_at AS "lastSeenAt", f.comment, f.acknowledged_at AS "acknowledgedAt", p.display_name AS "acknowledgedBy",
+        s.expires_at AS "acceptedUntil", synecc.can_operate(f.customer_id, f.grant_module) AS "canAct"
+      FROM synecc.finding f LEFT JOIN synecc.person p ON p.id = f.acknowledged_by LEFT JOIN synecc.finding_suppression s ON s.id = f.suppression_id
+      WHERE f.customer_id = $1 AND ($2::text IS NULL OR f.code = $2) AND ($3::text IS NULL OR f.catalog_ref LIKE $3 || '%')
+      ORDER BY CASE f.severity WHEN 'critical' THEN 1 WHEN 'warning' THEN 2 ELSE 3 END, f.code, f.subject LIMIT 20000`, [id, f.code ?? null, f.prefix ?? null])).rows;
     return { summary, items, truncated: items.length >= 20000 };
+  }));
+
+  /** Finding lifecycle (research brief P0.2): acknowledge, reopen, or accept the risk until a date (operators). */
+  app.post("/api/v1/customers/:id/findings/:findingId/status", req => run(req, async q => {
+    const { id, findingId } = z.object({ id: z.uuid(), findingId: z.uuid() }).parse(req.params);
+    const b = z.object({ status: z.enum(["open", "acknowledged", "accepted_risk"]), comment: z.string().trim().max(2000).optional(), until: z.iso.datetime({ offset: true }).or(z.iso.date()).optional() }).strict().parse(req.body);
+    await access(q, id);
+    const owned = (await q.query("SELECT 1 FROM synecc.finding WHERE id = $1 AND customer_id = $2", [findingId, id])).rows.length;
+    if (!owned) throw new ApiError(404, "NOT_FOUND", "Finding not found");
+    await q.query("SELECT synecc.set_finding_status($1, $2, $3, $4::timestamptz)", [findingId, b.status, b.comment ?? null, b.until ?? null]).catch((e: unknown) => {
+      const code = typeof e === "object" && e && "code" in e ? String((e as { code: unknown }).code) : "";
+      if (code === "22023") throw new ApiError(400, "INVALID_VALUE", "Accepting a risk needs a reason and an expiry date within a year");
+      if (code === "42501") throw new ApiError(403, "FORBIDDEN", "Only operators of this module can change findings");
+      if (code === "P0002") throw new ApiError(404, "NOT_FOUND", "Finding not found");
+      throw e;
+    });
+    return (await q.query(`SELECT f.id, f.status, f.comment, s.expires_at AS "acceptedUntil" FROM synecc.finding f LEFT JOIN synecc.finding_suppression s ON s.id = f.suppression_id WHERE f.id = $1`, [findingId])).rows[0];
+  }));
+
+  /** Resolved findings (moved out when the problem disappeared) and accepted risks. */
+  app.get("/api/v1/customers/:id/findings/history", req => run(req, async q => {
+    const { id } = customerParams.parse(req.params);
+    await access(q, id);
+    const history = (await q.query(`SELECT id::text, code, severity, object_type AS "objectType", subject, detail, status, comment, first_seen_at AS "firstSeenAt", resolved_at AS "resolvedAt"
+      FROM synecc.finding_history WHERE customer_id = $1 ORDER BY resolved_at DESC LIMIT 2000`, [id])).rows;
+    const suppressions = (await q.query(`SELECT s.id, s.code, s.subject_pattern AS "subjectPattern", s.reason, s.created_at AS "createdAt", s.expires_at AS "expiresAt", p.display_name AS "createdBy"
+      FROM synecc.finding_suppression s LEFT JOIN synecc.person p ON p.id = s.created_by WHERE s.customer_id = $1 ORDER BY s.expires_at DESC LIMIT 2000`, [id])).rows;
+    return { history, suppressions };
+  }));
+
+  /** Import runs with outcome counts (M04.4) and, for administrators, the failed rows with their raw payload. */
+  app.get("/api/v1/customers/:id/imports/:runId/errors", req => run(req, async q => {
+    const { id, runId } = z.object({ id: z.uuid(), runId: z.uuid() }).parse(req.params);
+    if (!(await q.query<{ ok: boolean }>("SELECT synecc.is_platform_admin() AS ok")).rows[0]?.ok) throw new ApiError(403, "FORBIDDEN", "Import errors are for platform administrators");
+    const items = (await q.query(`SELECT id::text, object_type AS "objectType", ref, code, message, raw FROM synecc.import_error WHERE customer_id = $1 AND import_run_id = $2 ORDER BY id LIMIT 5000`, [id, runId])).rows;
+    return { items };
+  }));
+
+  /** Change log of the inventory from import to import (research brief P1.10), filtered by module grants. */
+  app.get("/api/v1/customers/:id/changes", req => run(req, async q => {
+    const { id } = customerParams.parse(req.params);
+    await access(q, id);
+    const f = z.object({ runId: z.uuid().optional(), objectId: z.uuid().optional(), limit: z.coerce.number().int().min(1).max(20000).default(2000) }).parse(req.query);
+    const items = (await q.query(`SELECT id::text, at, source, object_type AS "objectType", object_id AS "objectId", natural_key AS "naturalKey", change, import_run_id AS "runId"
+      FROM synecc.object_change WHERE customer_id = $1 AND ($2::uuid IS NULL OR import_run_id = $2) AND ($3::uuid IS NULL OR object_id = $3) ORDER BY id DESC LIMIT $4`,
+      [id, f.runId ?? null, f.objectId ?? null, f.limit])).rows;
+    return { items };
+  }));
+
+  /** DHCP and DNS servers with failover state (M06.4). */
+  app.get("/api/v1/customers/:id/servers", req => run(req, async q => {
+    const { id } = customerParams.parse(req.params);
+    const a = await access(q, id);
+    if (!a.dhcp && !a.dns) throw new ApiError(403, "MODULE_NOT_GRANTED", "You have no DHCP or DNS access for this customer");
+    const items = (await q.query(`SELECT v.id, v.name, host(v.address) AS address, v.roles, v.version, v.failover_name AS "failoverName", v.failover_partner AS "failoverPartner",
+        v.failover_mode AS "failoverMode", v.failover_state AS "failoverState", v.source,
+        (SELECT count(*)::int FROM synecc.ddi_range r WHERE r.customer_id = v.customer_id AND r.kind = 'dhcp' AND lower(v.name) = ANY (SELECT lower(x) FROM unnest(r.servers) x)) AS ranges,
+        (SELECT count(*)::int FROM synecc.dhcp_lease l WHERE l.customer_id = v.customer_id AND lower(l.server) = lower(v.name) AND l.state = 'active') AS leases
+      FROM synecc.ddi_server v WHERE v.customer_id = $1 ORDER BY v.name`, [id])).rows;
+    return { items };
+  }));
+
+  /** Utilisation history (research brief P1.10): one value per day for the customer, a site, a subnet or a range. */
+  app.get("/api/v1/customers/:id/utilisation", req => run(req, async q => {
+    const { id } = customerParams.parse(req.params);
+    await access(q, id);
+    const f = z.object({ objectType: z.enum(["customer", "site", "subnet", "range"]).default("customer"), objectId: z.uuid().optional(), days: z.coerce.number().int().min(1).max(730).default(90) }).parse(req.query);
+    const items = (await q.query(`SELECT to_char(day, 'YYYY-MM-DD') AS day, used, size, label FROM synecc.utilisation_snapshot
+      WHERE customer_id = $1 AND object_type = $2 AND object_id = coalesce($3::uuid, $1) AND day > current_date - $4::int ORDER BY day`, [id, f.objectType, f.objectId ?? null, f.days])).rows;
+    return { items };
   }));
 
   /** M06.1: DHCP ranges with size and addresses in use inside them. */
@@ -177,8 +250,9 @@ export function registerInventory(app: FastifyInstance, db: Database): void {
   app.get("/api/v1/customers/:id/imports", req => run(req, async q => {
     const { id } = customerParams.parse(req.params);
     await access(q, id);
-    const r = await q.query(`SELECT id, source, platform, status, started_at AS "startedAt", finished_at AS "finishedAt", totals, issue_counts AS "issueCounts"
-      FROM synecc.import_run WHERE customer_id = $1 ORDER BY started_at DESC LIMIT 50`, [id]);
+    const r = await q.query(`SELECT r.id, r.source, r.platform, r.status, r.mode, r.started_at AS "startedAt", r.finished_at AS "finishedAt", r.totals, r.issue_counts AS "issueCounts",
+        r.counts, r.message, r.watermark, r.api_version AS "apiVersion", c.name AS connector
+      FROM synecc.import_run r LEFT JOIN synecc.connector c ON c.id = r.connector_id WHERE r.customer_id = $1 ORDER BY r.started_at DESC LIMIT 200`, [id]);
     return { items: r.rows };
   }));
 

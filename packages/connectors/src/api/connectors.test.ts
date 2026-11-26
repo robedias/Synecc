@@ -50,7 +50,10 @@ describe("Infoblox NIOS WAPI connector", () => {
     range: [[{ start_addr: "10.40.2.50", end_addr: "10.40.3.250", name: "Users pool", member: { name: "ib-dhcp-01.example.net" } }]],
     fixedaddress: [[{ ipv4addr: "10.40.6.20", mac: "00:0B:85:17:78:70", name: "printer-3f" }]],
     "record:host": [[{ name: "app01.corp.example", ipv4addrs: [{ ipv4addr: "10.40.6.10" }], view: "default" }]],
-    "record:a": [[{ name: "web.corp.example", ipv4addr: "10.40.6.11", view: "default", ttl: 3600 }]],
+    "record:a": [[{ _ref: "record:a/ZG5z:web.corp.example/default", name: "web.corp.example", ipv4addr: "10.40.6.11", view: "default", ttl: 3600, creation_time: 1700000000, last_queried: 1760000000 }]],
+    "record:srv": [[{ name: "_ldap._tcp.corp.example", target: "dc1.corp.example", port: 389, priority: 0, weight: 100, view: "default" }]],
+    zone_forward: [[{ fqdn: "partner.example", view: "default", forward_to: [{ name: "ns1.partner.example", address: "192.0.2.53" }] }]],
+    dhcpfailover: [[{ name: "fo1", primary: "ib-dhcp-01.example.net", secondary: "ib-dhcp-02.example.net", primary_state: "NORMAL", secondary_state: "PARTNER_DOWN" }]],
     "record:ptr": [[{ name: "10.6.40.10.in-addr.arpa", ptrdname: "app01.corp.example", view: "default" }]],
     zone_auth: [[{ fqdn: "corp.example", zone_format: "FORWARD", view: "default" }]]
   };
@@ -76,7 +79,10 @@ describe("Infoblox NIOS WAPI connector", () => {
     expect(r.snapshot.subnets[1]?.attributes).toEqual({ Site: "London" });
     expect(r.snapshot.ranges[0]).toMatchObject({ start: "10.40.2.50", end: "10.40.3.250", servers: ["ib-dhcp-01.example.net"] });
     expect(r.snapshot.addresses.map(a => `${a.kind}:${a.ip}`)).toEqual(["fixed:10.40.6.20", "host:10.40.6.10"]);
-    expect(r.snapshot.records.map(x => `${x.type} ${x.name} ${x.value}`)).toEqual(["A app01.corp.example 10.40.6.10", "A web.corp.example 10.40.6.11", "PTR 10.6.40.10.in-addr.arpa app01.corp.example"]);
+    expect(r.snapshot.records.map(x => `${x.type} ${x.name} ${x.value}`)).toEqual(["A app01.corp.example 10.40.6.10", "A web.corp.example 10.40.6.11", "PTR 10.6.40.10.in-addr.arpa app01.corp.example", "SRV _ldap._tcp.corp.example 0 100 389 dc1.corp.example"]);
+    expect(r.snapshot.records[1]).toMatchObject({ sourceKey: "record:a/ZG5z:web.corp.example/default", sourceCreatedAt: "2023-11-14T22:13:20.000Z", lastQueried: "2025-10-09T08:53:20.000Z" });
+    expect(r.snapshot.zones.map(z => `${z.kind}:${z.fqdn}`)).toEqual(["authoritative:corp.example", "forward:partner.example"]);
+    expect(r.snapshot.servers?.map(v => `${v.name}:${v.failover?.state}`)).toEqual(["ib-dhcp-01.example.net:normal", "ib-dhcp-02.example.net:partner-down"]);
     expect(r.stats.network).toEqual({ read: 2, imported: 2, merged: 0, skipped: 0 });
     expect(r.snapshot.options).toEqual([expect.objectContaining({ level: "network", network: "10.40.2.0/23", code: 3, name: "routers", value: "10.40.2.1" })]);
     expect(r.snapshot.leases?.[0]).toMatchObject({ ip: "10.40.2.77", mac: "aa:bb:cc:00:11:22", state: "active", hostname: "laptop-7", starts: "2025-11-24T16:00:00.000Z" });
@@ -118,6 +124,16 @@ describe("Infoblox Universal DDI connector", () => {
     expect(calls.filter(c => c.url.pathname.endsWith("/subnet")).map(c => c.url.searchParams.get("_offset"))).toEqual(["0", "2"]);
     expect(new Set(calls.map(c => c.method))).toEqual(new Set(["GET"]));
     expect(calls.every(c => c.auth === "Token key-123")).toBe(true);
+    expect(r).toMatchObject({ mode: "full", apiVersion: "ddi/v1" });
+  });
+
+  it("runs incrementally from a watermark with five minutes of overlap", async () => {
+    calls.length = 0;
+    const r = await fetchUddi({ apiKey: "key-123", pageSize: 50, since: "2026-11-25T10:00:00.000Z", http: { fetchImpl, ...noSleep } });
+    expect(r.mode).toBe("incremental");
+    const subnetCall = calls.find(c => c.url.pathname.endsWith("/ipam/subnet"))!;
+    expect(subnetCall.url.searchParams.get("_filter")).toBe(`updated_at>"2026-11-25T09:55:00.000Z"`);
+    expect(calls.find(c => c.url.pathname.endsWith("/ipam/ip_space"))!.url.searchParams.get("_filter")).toBeNull();
   });
 });
 

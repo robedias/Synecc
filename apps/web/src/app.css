@@ -372,3 +372,7 @@ h1 { font-size: 22px; } h2 { font-size: 17px; }
 .access-form label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
 .access-form .wide { grid-column: 1 / -1; }
 .access-form .actions { display: flex; gap: 6px; grid-column: 1 / -1; }
+
+.trend { display: grid; gap: 2px; margin-top: 6px; }
+.trend svg { max-width: 100%; height: auto; }
+

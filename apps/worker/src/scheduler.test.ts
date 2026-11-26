@@ -65,4 +65,23 @@ describe("runDueConnectors", () => {
     expect(c).toEqual({ last_status: "failed", last_message: "HTTP 401 from https://gm.example.net/wapi" });
     expect((await db.query<{ n: number }>("SELECT count(*)::int AS n FROM synecc.ipam_subnet WHERE source = 'infoblox-nios:grid-london'")).rows[0]?.n).toBe(3);
   });
+
+  it("Universal DDI runs incrementally from the last watermark, and fully again after a week", async () => {
+    const uddi = (await db.query<{ id: string }>("INSERT INTO synecc.connector (customer_id, name, kind, interval_minutes) VALUES ($1, 'Cloud', 'infoblox-uddi', 60) RETURNING id", [cust])).rows[0]!.id;
+    await db.query("UPDATE synecc.connector SET enabled = (id = $1), next_run_at = now() - interval '1 minute'", [uddi]);
+    const seen: ConnectorSpec[] = [];
+    // A clean fetch (the fixture's broken row would make the run partial, and only a complete full run allows incremental ones).
+    const clean = () => { const r = snapshot(); return { ...r, issues: r.issues.filter(i => i.severity !== "error") }; };
+    const run = async (spec: ConnectorSpec) => { seen.push(spec); return { ...clean(), mode: spec.since ? "incremental" as const : "full" as const, watermark: "2026-11-25T10:00:00.000Z" }; };
+    await runDueConnectors({ transaction, key, run });
+    expect(seen[0]?.since).toBeUndefined();
+    await db.query("UPDATE synecc.connector SET next_run_at = now() - interval '1 minute' WHERE id = $1", [uddi]);
+    await runDueConnectors({ transaction, key, run });
+    expect(seen[1]?.since).toBe("2026-11-25T10:00:00.000Z");
+    expect((await db.query<{ last_message: string }>("SELECT last_message FROM synecc.connector WHERE id = $1", [uddi])).rows[0]!.last_message).toMatch(/^Incremental run/);
+    await db.query("UPDATE synecc.import_run SET started_at = now() - interval '8 days' WHERE connector_id = $1", [uddi]);
+    await db.query("UPDATE synecc.connector SET next_run_at = now() - interval '1 minute' WHERE id = $1", [uddi]);
+    await runDueConnectors({ transaction, key, run });
+    expect(seen[2]?.since).toBeUndefined();
+  });
 });

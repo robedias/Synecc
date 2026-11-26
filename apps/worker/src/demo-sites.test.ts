@@ -37,7 +37,18 @@ describe("demo sites and DHCP", () => {
     expect(await count("SELECT count(*)::int AS n FROM synecc.vlan WHERE customer_id = $1")).toBeGreaterThan(200);
   });
 
-  it.each(["SITE_ATTRIBUTE_CONFLICT", "NETWORK_WITHOUT_SITE", "DEVICE_SITE_MISMATCH", "DHCP_ROUTER_OUTSIDE_SUBNET", "DHCP_LEASE_CONFLICT"])(
+  it("finds at least every planted full DHCP pool", async () => {
+    expect(await count("SELECT count(*)::int AS n FROM synecc.finding WHERE customer_id = $1 AND code = 'DHCP_RANGE_FULL'")).toBeGreaterThanOrEqual(injected.DHCP_RANGE_FULL ?? 0);
+  });
+
+  it("stores servers with failover, IP spaces, the daily utilisation snapshot and outcome counts", async () => {
+    expect(await count("SELECT count(*)::int AS n FROM synecc.ddi_server WHERE customer_id = $1 AND failover_partner IS NOT NULL")).toBe(4);
+    expect(await count("SELECT count(*)::int AS n FROM synecc.ip_space WHERE customer_id = $1 AND canonical_space_id IS NOT NULL")).toBeGreaterThan(0);
+    expect(await count("SELECT count(*)::int AS n FROM synecc.utilisation_snapshot WHERE customer_id = $1 AND day = current_date AND object_type = 'customer'")).toBe(1);
+    expect(await count("SELECT count(*)::int AS n FROM synecc.import_run WHERE customer_id = $1 AND (counts -> 'subnet' ->> 'created')::int > 0")).toBeGreaterThan(0);
+  });
+
+  it.each(["SITE_ATTRIBUTE_CONFLICT", "NETWORK_WITHOUT_SITE", "DEVICE_SITE_MISMATCH", "DHCP_ROUTER_OUTSIDE_SUBNET", "DHCP_LEASE_CONFLICT", "DNS_RECORD_STALE", "DHCP_OPTION_DRIFT", "DHCP_FAILOVER_DEGRADED"])(
     "finds exactly the injected %s", async code => {
       expect(await db.query<{ n: number }>("SELECT count(*)::int AS n FROM synecc.finding WHERE customer_id = $1 AND code = $2", [cust, code]).then(r => r.rows[0]!.n)).toBe(injected[code] ?? 0);
     });

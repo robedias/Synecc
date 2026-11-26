@@ -50,7 +50,11 @@ export const SCENARIOS = {
   NETWORK_WITHOUT_SITE: "M05.8 network with no site attribute anywhere above it",
   DEVICE_SITE_MISMATCH: "M09.2 device declaring a site other than the one its management subnet belongs to",
   DHCP_ROUTER_OUTSIDE_SUBNET: "M06.3 DHCP option 3 (routers) pointing outside the scope's subnet",
-  DHCP_LEASE_CONFLICT: "M06.5 active lease for another MAC on a reserved address"
+  DHCP_LEASE_CONFLICT: "M06.5 active lease for another MAC on a reserved address",
+  DHCP_RANGE_FULL: "M06.1 DHCP pool filled by leases (at least this many; full subnets add more)",
+  DNS_RECORD_STALE: "M07.2 dynamic record not refreshed within the zone aging intervals",
+  DHCP_OPTION_DRIFT: "M06.3 scope option overriding the server value (DNS servers on guest scopes, old domain name)",
+  DHCP_FAILOVER_DEGRADED: "M06.4 DHCP failover relationship not in normal state"
 } as const;
 export type ScenarioCode = keyof typeof SCENARIOS;
 
@@ -125,12 +129,25 @@ export function demoCompanySnapshots(company: DemoCompany, opts: { seed?: number
       { level: "class", target: "Cisco IP Phone", vendorClass: "Cisco Systems, Inc. IP Phone", code: 150, name: "tftp-server-address", value: "10.0.0.69", ref });
     s.leases ??= [];
   }
+  // DHCP and DNS servers with their failover relationships; some companies have a partner down.
+  const degraded = rl() < 0.35;
+  if (degraded) hit("DHCP_FAILOVER_DEGRADED");
+  ib.servers = [
+    { name: "ib-dhcp-01.example.net", roles: ["dhcp"], version: "NIOS 9.0.4", failover: { name: "ib-failover", partner: "ib-dhcp-02.example.net", mode: "load-balance", state: "normal" } },
+    { name: "ib-dhcp-02.example.net", roles: ["dhcp"], version: "NIOS 9.0.4", failover: { name: "ib-failover", partner: "ib-dhcp-01.example.net", mode: "load-balance", state: "normal" } },
+    { name: "ib-dns-01.example.net", roles: ["dns"], version: "NIOS 9.0.4" }];
+  ms.servers = [
+    { name: "dhcp01.example.net", roles: ["dhcp"], version: "Windows Server 2022", failover: { name: "ms-failover", partner: "dhcp02.example.net", mode: "HotStandby", state: "normal" } },
+    { name: "dhcp02.example.net", roles: ["dhcp"], version: "Windows Server 2019", failover: { name: "ms-failover", partner: "dhcp01.example.net", mode: "HotStandby", state: degraded ? "partner-down" : "normal" } },
+    { name: "dc01.example.net", roles: ["dns"], version: "Windows Server 2022" }];
 
   const zoneSnap = (s: Snapshot) => s.zones;
-  zoneSnap(ib).push({ fqdn: domain, kind: "authoritative", signed: false, ref }, { fqdn: `corp.${domain}`, kind: "authoritative", ref },
+  zoneSnap(ib).push({ fqdn: domain, kind: "authoritative", signed: false, ref, soaSerial: 2026112601, primaryServers: ["ib-dns-01.example.net"] },
+    { fqdn: `corp.${domain}`, kind: "authoritative", ref, soaSerial: 2026112602, primaryServers: ["ib-dns-01.example.net"] },
     { fqdn: "10.in-addr.arpa", kind: "reverse", ref }, { fqdn: `partners.${domain}`, kind: "delegated", ref });
   hit("ZONE_UNSIGNED_PUBLIC");
-  zoneSnap(ms).push({ fqdn: `ad.${domain}`, kind: "authoritative", signed: false, ref }, { fqdn: `_msdcs.ad.${domain}`, kind: "authoritative", ref });
+  zoneSnap(ms).push({ fqdn: `ad.${domain}`, kind: "authoritative", signed: false, ref, dynamicUpdate: "Secure", adIntegrated: true, agingEnabled: true, noRefreshHours: 168, refreshHours: 168 },
+    { fqdn: `_msdcs.ad.${domain}`, kind: "authoritative", ref, dynamicUpdate: "Secure", adIntegrated: true });
   ms.records.push({ name: `ad.${domain}`, type: "TXT", value: "managed by Active Directory", zone: `ad.${domain}`, servers: ["dc01.example.net"], ref },
     { name: `_ldap._tcp.dc._msdcs.ad.${domain}`, type: "SRV", value: `0 100 389 dc01.ad.${domain}`, zone: `_msdcs.ad.${domain}`, servers: ["dc01.example.net"], ref });
   for (let z = 0; z < 3; z++) { zoneSnap(ib).push({ fqdn: `legacy${z + 1}.${domain}`, kind: "authoritative", ref }); hit("ZONE_EMPTY"); }
@@ -241,7 +258,12 @@ export function demoCompanySnapshots(company: DemoCompany, opts: { seed?: number
         // DNS: most static roles have A + PTR; clients only sometimes.
         const hasA = notInIpam || !POOL_ROLES.has(role) || r() < 0.35;
         if (hasA) {
-          target.records.push({ name: fqdn, type: "A", value: ip, zone: `corp.${domain}`, servers: [], ref });
+          // Microsoft clients register themselves (DDNS); a few stopped refreshing long ago.
+          const ddns = target === ms && POOL_ROLES.has(role) && !notInIpam;
+          const stale = ddns && rl() < 0.03;
+          if (stale) hit("DNS_RECORD_STALE");
+          target.records.push({ name: fqdn, type: "A", value: ip, zone: `corp.${domain}`, servers: [], ref,
+            ...(ddns ? { dynamic: true, agingTimestamp: iso(now - 86400000 * (stale ? 20 + Math.floor(rl() * 70) : Math.floor(rl() * 5))) } : {}) });
           if (notInIpam) hit("NOT_IN_IPAM");
           const y = r();
           if (y < 0.12) hit("A_WITHOUT_PTR");
@@ -272,10 +294,14 @@ export function demoCompanySnapshots(company: DemoCompany, opts: { seed?: number
           { level: "network", network, target: network, server, code: 51, name: "dhcp-lease-time", value: String(LEASE_SECONDS[role] ?? 86400), ref });
         if (role === "Voice") target.options!.push({ level: "network", network, target: network, server, code: 66, name: "tftp-server-name", value: `tftp.corp.${domain}`, ref });
         if (role === "Wi-Fi") target.options!.push({ level: "network", network, target: network, server, vendorClass: "Cisco AP", code: 43, name: "vendor-encapsulated-options", value: `f1:04:${[o1, o2, 7, 20].map(n => n.toString(16).padStart(2, "0")).join(":")}`, ref });
-        if (role === "Guest") target.options!.push({ level: "network", network, target: network, server, code: 6, name: "domain-name-servers", value: "1.1.1.1, 9.9.9.9", ref });
+        if (role === "Guest") { target.options!.push({ level: "network", network, target: network, server, code: 6, name: "domain-name-servers", value: "1.1.1.1, 9.9.9.9", ref }); hit("DHCP_OPTION_DRIFT"); }
+        if (rl() < 0.01) { target.options!.push({ level: "network", network, target: network, server, code: 15, name: "domain-name", value: `corp.old-${domain}`, ref }); hit("DHCP_OPTION_DRIFT"); }
         if (hosts > 0) {
           const first = Math.max(hosts, poolStart);
-          const count = Math.min(poolEnd - first + 1, 5 + Math.floor(rl() * 25));
+          // A few pools are planted full: leases take every free address.
+          const fill = rl() < 0.02 && first <= poolEnd;
+          if (fill) hit("DHCP_RANGE_FULL");
+          const count = fill ? poolEnd - first + 1 : Math.min(poolEnd - first + 1, 5 + Math.floor(rl() * 25));
           for (let j = 0; j < count; j++) {
             const expired = rl() < 0.15;
             const started = now - 1000 * Math.floor(rl() * (LEASE_SECONDS[role] ?? 86400)) - (expired ? 1000 * (LEASE_SECONDS[role] ?? 86400) : 0);

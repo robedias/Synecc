@@ -8,7 +8,7 @@ import type { Values } from "../engine/form";
 import type { EntityDef, Row } from "../engine/types";
 import type { ApiClient } from "./api";
 
-export interface ApiCustomer { id: string; code: string | null; name: string; status: string; platforms: string; ownerTeamId: string | null; ownerTeamName: string | null; createdAt: string }
+export interface ApiCustomer { id: string; code: string | null; name: string; status: string; platforms: string; ownerTeamId: string | null; ownerTeamName: string | null; createdAt: string; utilWarn: number; utilCrit: number }
 export interface ApiTeam { id: string; name: string; description: string; status: string; members: number }
 export interface ApiPerson { id: string; email: string; displayName: string; homeCustomerId: string | null; homeCustomerName: string | null; kind: "systal" | "customer"; isPlatformAdmin: boolean; timeZone: string; palette: string; status: string; signedInOnce: boolean }
 export interface ApiGrant { id: string; customerId: string; customerName: string | null; subjectPersonId: string | null; subjectTeamId: string | null; subjectName: string | null; subjectKind: "person" | "team"; role: string; modules: string[]; validFrom: string; validTo: string | null; active: boolean }
@@ -76,8 +76,9 @@ function buildScreens(api: ApiClient, d: GovernanceData, reload: () => Promise<v
   const removeAll = (path: string) => async (ids: readonly string[]) => { for (const id of ids) await api.del(`${path}/${id}`); await reload(); };
 
   /* ---------- Customers ---------- */
-  const customerRow = (c: ApiCustomer): Row => ({ id: c.id, code: c.code ?? undefined, name: c.name, status: cap(c.status), platforms: c.platforms, team: c.ownerTeamName ?? undefined, since: day(c.createdAt) });
-  const customerBody = (v: Values) => ({ code: str(v.code) || null, name: str(v.name), status: low(v.status), platforms: str(v.platforms), ownerTeamId: byName(d.teams, t => t.name, v.team) });
+  const customerRow = (c: ApiCustomer): Row => ({ id: c.id, code: c.code ?? undefined, name: c.name, status: cap(c.status), platforms: c.platforms, team: c.ownerTeamName ?? undefined, since: day(c.createdAt), utilWarn: c.utilWarn, utilCrit: c.utilCrit });
+  const customerBody = (v: Values) => ({ code: str(v.code) || null, name: str(v.name), status: low(v.status), platforms: str(v.platforms), ownerTeamId: byName(d.teams, t => t.name, v.team),
+    utilWarn: Number(v.utilWarn) || 80, utilCrit: Number(v.utilCrit) || 95 });
   const customers: LiveScreen = {
     description: "Every object in SyNECC belongs to one customer. Stored in the SyNECC database and protected by row-level security.",
     rows: d.customers.map(customerRow),
@@ -89,11 +90,13 @@ function buildScreens(api: ApiClient, d: GovernanceData, reload: () => Promise<v
         { key: "status", label: "Status", type: "select", options: ["Onboarding", "Active", "Suspended"], required: true, filter: "select" },
         { key: "platforms", label: "Platforms", type: "text", filter: "text" },
         { key: "team", label: "Owning team", type: "select", options: d.teams.map(t => t.name), filter: "select" },
+        { key: "utilWarn", label: "Utilisation warning %", type: "number", unit: "%", inGrid: false, help: "Subnets and DHCP ranges at or above this share in use raise a warning (default 80)." },
+        { key: "utilCrit", label: "Utilisation critical %", type: "number", unit: "%", inGrid: false, help: "At or above this share they are full and critical (default 95). Must be higher than the warning." },
         { key: "since", label: "Customer since", type: "date", filter: "date", readOnly: true }
       ],
       titleOf: r => str(r.name) || "New customer",
       impactOf: rows => `${rows.map(r => str(r.name)).join(", ")} and every access grant to ${rows.length > 1 ? "them" : "it"} will be deleted. The deletion is recorded in the audit log.`,
-      blank: () => ({ code: "", name: "", status: "Onboarding", platforms: "", team: undefined, since: undefined })
+      blank: () => ({ code: "", name: "", status: "Onboarding", platforms: "", team: undefined, utilWarn: 80, utilCrit: 95, since: undefined })
     },
     ops: {
       create: async v => customerRow(await after(api.post<ApiCustomer>("/customers", customerBody(v)))),

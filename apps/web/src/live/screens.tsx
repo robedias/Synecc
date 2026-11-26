@@ -7,13 +7,14 @@ import { CrudPage } from "../crud/CrudPage";
 import type { EntityDef, Row } from "../engine/types";
 import type { ApiClient } from "./api";
 import { LocationSection } from "./Sites";
+import { UtilisationTrend } from "./Imports";
 
 export const FINDING_LABELS: Record<string, string> = {
   IP_CONFLICT: "IP conflict (different MACs)",
   DUPLICATE_SUBNET_ACROSS_SOURCES: "Subnet defined in several platforms",
   NESTED_NETWORK: "Network inside another network",
   DUPLICATE_MAC: "MAC on several addresses",
-  SUBNET_FULL: "Subnet 90% full or more",
+  SUBNET_FULL: "Subnet full (critical threshold)",
   SUBNET_UNUSED: "Unused subnet (reclaim)",
   DHCP_RANGE_OUTSIDE_SUBNET: "DHCP range crosses subnet boundary",
   DHCP_RANGE_OVERLAP: "Overlapping DHCP ranges",
@@ -34,7 +35,13 @@ export const FINDING_LABELS: Record<string, string> = {
   NETWORK_WITHOUT_SITE: "Network without a site",
   DEVICE_SITE_MISMATCH: "Device in another site's subnet",
   DHCP_ROUTER_OUTSIDE_SUBNET: "DHCP router outside its subnet",
-  DHCP_LEASE_CONFLICT: "Lease on a reserved address"
+  DHCP_LEASE_CONFLICT: "Lease on a reserved address",
+  SUBNET_HIGH: "Subnet above warning threshold",
+  DHCP_RANGE_FULL: "DHCP range full (critical threshold)",
+  DHCP_RANGE_HIGH: "DHCP range above warning threshold",
+  DNS_RECORD_STALE: "Stale DNS record",
+  DHCP_OPTION_DRIFT: "DHCP option differs from the server",
+  DHCP_FAILOVER_DEGRADED: "DHCP failover degraded"
 };
 const SEVERITY = (s: string) => (s === "critical" ? "Critical" : s === "warning" ? "Warning" : "Info");
 const pct = (used: number | null | undefined, usable: number | null | undefined) => (used == null || !usable ? undefined : Math.min(100, Math.round((100 * used) / usable)));
@@ -56,7 +63,9 @@ function useLoad<T>(api: ApiClient, path: string | undefined): { data?: T; error
 interface Common { api: ApiClient; customerId: string | undefined; onRecordTitle(t: string | undefined): void; onDirtyChange(d: boolean): void }
 
 /* ---------- Issues and conflicts ---------- */
-interface Finding { id: string; code: string; severity: string; catalogRef: string; objectType: string; subject: string; detail: string; sources: string[] }
+interface Finding { id: string; code: string; severity: string; catalogRef: string; objectType: string; subject: string; detail: string; sources: string[];
+  status: string; firstSeenAt: string; lastSeenAt: string; comment: string | null; acknowledgedBy: string | null; acknowledgedAt: string | null; acceptedUntil: string | null; canAct: boolean }
+const STATUS_LABEL: Record<string, string> = { open: "Open", acknowledged: "Acknowledged", accepted_risk: "Accepted risk" };
 interface FindingsResponse { summary: { code: string; severity: string; catalogRef: string; count: number }[]; items: Finding[]; truncated: boolean }
 
 const findingEntity: EntityDef = {
@@ -64,10 +73,14 @@ const findingEntity: EntityDef = {
   readOnlyReason: "Found by SyNECC's checks on the imported data after every import. Fix it on the platform; v1 never writes back.",
   fields: [
     { key: "health", label: "Severity", type: "select", options: ["Critical", "Warning", "Info"], filter: "select" },
+    { key: "status", label: "Status", type: "select", options: ["Open", "Acknowledged", "Accepted risk"], filter: "select" },
     { key: "check", label: "Check", type: "select", options: Object.values(FINDING_LABELS), filter: "select" },
     { key: "subject", label: "Object", type: "text", mono: true, filter: "text" },
     { key: "detail", label: "Detail", type: "text", filter: "text" },
-    { key: "objectType", label: "Type", type: "select", options: ["subnet", "address", "range", "record", "zone", "device", "site", "option", "lease"], filter: "select" },
+    { key: "objectType", label: "Type", type: "select", options: ["subnet", "address", "range", "record", "zone", "device", "site", "option", "lease", "server"], filter: "select" },
+    { key: "firstSeen", label: "First seen (UTC)", type: "text", filter: "text" },
+    { key: "lastSeen", label: "Last seen (UTC)", type: "text", inGrid: false },
+    { key: "note", label: "Comment", type: "text", filter: "text", inGrid: false },
     { key: "sources", label: "Platforms", type: "text", filter: "text" },
     { key: "module", label: "Module", type: "text", filter: "text" }
   ],
@@ -75,12 +88,51 @@ const findingEntity: EntityDef = {
   blank: () => ({})
 };
 
+/** Acknowledge, reopen or accept the risk of a finding (operators of the module). */
+function FindingActions({ api, customerId, finding, onChanged }: { api: ApiClient; customerId: string; finding: Finding; onChanged(): void }) {
+  const [comment, setComment] = useState(finding.comment ?? "");
+  const [until, setUntil] = useState(new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10));
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | undefined>();
+  const [busy, setBusy] = useState(false);
+  const act = async (status: string) => {
+    setBusy(true); setMsg(undefined);
+    try {
+      await api.post(`/customers/${customerId}/findings/${finding.id}/status`, { status, comment: comment || undefined, ...(status === "accepted_risk" ? { until } : {}) });
+      setMsg({ ok: true, text: status === "open" ? "Reopened." : status === "acknowledged" ? "Acknowledged." : `Risk accepted until ${until}.` });
+      onChanged();
+    } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : "Could not change the finding" }); } finally { setBusy(false); }
+  };
+  return (
+    <section className="connector-actions">
+      <h3>Status: {STATUS_LABEL[finding.status] ?? finding.status}</h3>
+      <p className="muted small">First seen {finding.firstSeenAt.replace("T", " ").slice(0, 16)} UTC, last seen {finding.lastSeenAt.replace("T", " ").slice(0, 16)} UTC
+        {finding.acknowledgedBy ? ` · by ${finding.acknowledgedBy}` : ""}{finding.acceptedUntil ? ` · accepted until ${finding.acceptedUntil.slice(0, 10)}` : ""}</p>
+      {finding.canAct ? (
+        <>
+          <label className="field">Comment or reason<textarea rows={2} value={comment} onChange={e => setComment(e.target.value)} maxLength={2000} /></label>
+          <div className="row">
+            {finding.status !== "acknowledged" && <button type="button" className="btn neutral sm" disabled={busy} onClick={() => void act("acknowledged")}>Acknowledge</button>}
+            {finding.status !== "open" && <button type="button" className="btn neutral sm" disabled={busy} onClick={() => void act("open")}>Reopen</button>}
+            <label className="small">Accept the risk until <input type="date" value={until} onChange={e => setUntil(e.target.value)} /></label>
+            <button type="button" className="btn secondary sm" disabled={busy || comment.trim().length < 3} onClick={() => void act("accepted_risk")}>Accept risk</button>
+          </div>
+          <p className="muted small">An accepted risk needs a reason, lasts at most a year and survives imports; it no longer raises alerts. Every change is in the Audit log.</p>
+        </>
+      ) : <p className="muted small">Operators of this module can acknowledge the finding or accept the risk; your role can view it.</p>}
+      {msg && <p className={msg.ok ? "notice" : "notice error-note"}>{msg.text}</p>}
+    </section>
+  );
+}
+
 export function Issues({ api, customerId, scope, title, description, onRecordTitle, onDirtyChange }: Common & { scope?: string; title: string; description: string }) {
-  const { data, error, loading } = useLoad<FindingsResponse>(api, customerId ? `/customers/${customerId}/findings${scope ? `?prefix=${scope}` : ""}` : undefined);
+  const [tick, setTick] = useState(0);
+  const { data, error, loading } = useLoad<FindingsResponse>(api, customerId ? `/customers/${customerId}/findings${scope ? `?prefix=${scope}` : ""}${tick ? `${scope ? "&" : "?"}r=${tick}` : ""}` : undefined);
   const rows = useMemo<Row[]>(() => (data?.items ?? []).map(f => ({
     id: f.id, health: SEVERITY(f.severity), check: FINDING_LABELS[f.code] ?? f.code, subject: f.subject, detail: f.detail,
-    objectType: f.objectType, sources: f.sources.join(", "), module: f.catalogRef
+    objectType: f.objectType, sources: f.sources.join(", "), module: f.catalogRef, status: STATUS_LABEL[f.status] ?? f.status,
+    firstSeen: f.firstSeenAt.replace("T", " ").slice(0, 16), lastSeen: f.lastSeenAt.replace("T", " ").slice(0, 16), note: f.comment ?? undefined
   })), [data]);
+  const byId = useMemo(() => new Map((data?.items ?? []).map(f => [f.id, f])), [data]);
   const summary = (data?.summary ?? []).filter(s => !scope || s.catalogRef.startsWith(scope));
   return (
     <>
@@ -95,8 +147,9 @@ export function Issues({ api, customerId, scope, title, description, onRecordTit
         </div>
       )}
       <CrudPage entity={findingEntity} rows={rows} setRows={() => undefined} roleCanEdit={false} title={title}
-        description={description + (data?.truncated ? " Showing the first 20,000 findings." : "")} loading={loading}
-        onRecordTitle={onRecordTitle} onDirtyChange={onDirtyChange} />
+        description={description + " Each finding keeps its first-seen date across imports; fixed ones move to the history." + (data?.truncated ? " Showing the first 20,000 findings." : "")} loading={loading}
+        onRecordTitle={onRecordTitle} onDirtyChange={onDirtyChange}
+        extra={customerId ? row => { const f = byId.get(row.id); return f ? <FindingActions api={api} customerId={customerId} finding={f} onChanged={() => setTick(t => t + 1)} /> : null; } : undefined} />
     </>
   );
 }
@@ -329,7 +382,7 @@ export function ExecutiveDashboard({ api, customerId, customerName, onOpen }: { 
       <div className="kpis">
         {data.ipam && <div className="kpi"><span>{fmt(data.ipam.subnets)}</span>Subnets ({fmt(data.ipam.v6)} IPv6)</div>}
         {data.ipam && <div className="kpi"><span>{fmt(data.ipam.addresses)}</span>IP addresses</div>}
-        {data.ipam && <div className="kpi"><span>{usable ? Math.round((100 * used) / usable) : 0}%</span>IPv4 space in use ({fmt(used)} of {fmt(usable)})</div>}
+        {data.ipam && <div className="kpi"><span>{usable ? Math.round((100 * used) / usable) : 0}%</span>IPv4 space in use ({fmt(used)} of {fmt(usable)}){customerId && <UtilisationTrend api={api} customerId={customerId} />}</div>}
         {data.dhcp && <div className="kpi"><span>{fmt(data.dhcp.ranges)}</span>DHCP ranges</div>}
         {data.dns && <div className="kpi"><span>{fmt(data.dns.records)}</span>DNS records in {fmt(data.dns.zones)} zones</div>}
         {data.devices && <button className="kpi link-kpi" onClick={() => onOpen("devices")}><span>{fmt(data.devices.n)}</span>Devices ({fmt(data.devices.down)} down)</button>}

@@ -9,7 +9,7 @@ Zones, views and records across all DNS platforms, with zone health and record h
 
 - **Zones and zone health** (Built): DNS > Zones lists zones with a health score; open one to see which checks failed.
 - **Record explorer** (Built): DNS > Records. Filter by type; one name can hold several records.
-- **Record lifecycle** (Designed): DNS > Cleanup lists records that point nowhere, worst first.
+- **Record lifecycle** (Built): DNS > Cleanup lists records that point nowhere, worst first.
 - **Propagation and DNSSEC** (Not started): Needs live queries to authoritative servers (P5).
 - **Query analytics** (Not started): Needs query logs or resolver metrics; not available from exports.
 
@@ -29,4 +29,7 @@ Zones, delegation and views (split horizon), SOA and NS, Forward and reverse zon
 
 ## How-to
 
-_To be written when the module is built._
+### Stale records and zone details (M07.1, M07.3)
+
+- **Stale DNS record** (info): a dynamic record whose aging timestamp is older than the zone's no-refresh plus refresh intervals (Microsoft default 7 + 7 days), or a record not queried for a year (Infoblox last queried).
+- Zones keep their SOA serial, primary and secondary servers, dynamic update setting, Active Directory integration and aging intervals; records keep TTL in seconds, aging timestamp, dynamic flag and MX/SRV priority, weight and port.

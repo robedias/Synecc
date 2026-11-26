@@ -25,8 +25,10 @@ const customerBody = z.object({
   name: text(120).min(1),
   status: z.enum(["onboarding", "active", "suspended"]).default("onboarding"),
   platforms: text(300).default(""),
-  ownerTeamId: id.nullable().optional()
-}).strict();
+  ownerTeamId: id.nullable().optional(),
+  utilWarn: z.coerce.number().int().min(1).max(99).default(80),
+  utilCrit: z.coerce.number().int().min(2).max(100).default(95)
+}).strict().refine(c => c.utilWarn < c.utilCrit, { message: "The warning threshold must be lower than the critical one", path: ["utilWarn"] });
 
 const teamBody = z.object({
   name: text(120).min(1),
@@ -55,11 +57,11 @@ const grantBody = z.object({
 
 const membersBody = z.object({ personIds: z.array(id).max(5000) }).strict();
 const preferencesBody = z.object({ timeZone: text(64).optional(), palette: z.string().regex(/^[a-z0-9-]{1,40}$/).optional() }).strict();
-const auditQuery = z.object({ entity: z.enum(["customer", "person", "team", "team_member", "access_grant", "session", "connector", "alert_rule"]).optional(), limit: z.coerce.number().int().min(1).max(500).default(100) });
+const auditQuery = z.object({ entity: z.enum(["customer", "person", "team", "team_member", "access_grant", "session", "connector", "alert_rule", "finding_suppression"]).optional(), limit: z.coerce.number().int().min(1).max(500).default(100) });
 
 const CUSTOMER_SELECT = `
   SELECT c.id, c.code, c.name, c.status, c.platforms, c.owner_team_id AS "ownerTeamId", t.name AS "ownerTeamName",
-         c.created_at AS "createdAt", c.updated_at AS "updatedAt"
+         c.created_at AS "createdAt", c.updated_at AS "updatedAt", c.util_warn AS "utilWarn", c.util_crit AS "utilCrit"
     FROM synecc.customer c LEFT JOIN synecc.team t ON t.id = c.owner_team_id`;
 const TEAM_SELECT = `
   SELECT t.id, t.name, t.description, t.status, (SELECT count(*)::int FROM synecc.team_member m WHERE m.team_id = t.id) AS members,
@@ -137,8 +139,8 @@ export function registerGovernance(app: FastifyInstance, db: Database): void {
   app.post("/api/v1/customers", (req, reply) => run(req, async q => {
     await requireAdmin(q);
     const b = customerBody.parse(req.body);
-    const { id: newId } = await one<{ id: string }>(q, "INSERT INTO synecc.customer (code, name, status, platforms, owner_team_id) VALUES ($1, $2, $3, $4, $5) RETURNING id",
-      [b.code ?? null, b.name, b.status, b.platforms, b.ownerTeamId ?? null]);
+    const { id: newId } = await one<{ id: string }>(q, "INSERT INTO synecc.customer (code, name, status, platforms, owner_team_id, util_warn, util_crit) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id",
+      [b.code ?? null, b.name, b.status, b.platforms, b.ownerTeamId ?? null, b.utilWarn, b.utilCrit]);
     reply.status(201);
     return one(q, `${CUSTOMER_SELECT} WHERE c.id = $1`, [newId]);
   }));
@@ -146,8 +148,8 @@ export function registerGovernance(app: FastifyInstance, db: Database): void {
     await requireAdmin(q);
     const { id: cid } = params.parse(req.params);
     const b = customerBody.parse(req.body);
-    await one(q, "UPDATE synecc.customer SET code = $2, name = $3, status = $4, platforms = $5, owner_team_id = $6, updated_at = now() WHERE id = $1 RETURNING id",
-      [cid, b.code ?? null, b.name, b.status, b.platforms, b.ownerTeamId ?? null]);
+    await one(q, "UPDATE synecc.customer SET code = $2, name = $3, status = $4, platforms = $5, owner_team_id = $6, util_warn = $7, util_crit = $8, updated_at = now() WHERE id = $1 RETURNING id",
+      [cid, b.code ?? null, b.name, b.status, b.platforms, b.ownerTeamId ?? null, b.utilWarn, b.utilCrit]);
     return one(q, `${CUSTOMER_SELECT} WHERE c.id = $1`, [cid]);
   }));
   app.delete("/api/v1/customers/:id", (req, reply) => run(req, async q => {

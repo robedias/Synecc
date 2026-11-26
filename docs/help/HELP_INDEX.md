@@ -61,7 +61,7 @@ Generated from `docs/catalog/synecc-catalog.json`. Do not edit by hand.
 
 ## F
 
-- **Failover and conflicts** (M06.4 DHCP): Shows failover pairs and their state from the latest import.
+- **Failover and conflicts** (M06.4 DHCP): DHCP > Servers and failover lists every DHCP and DNS server with its failover partner and state, ranges served and active leases.
 
 ## G
 
@@ -157,7 +157,7 @@ Generated from `docs/catalog/synecc-catalog.json`. Do not edit by hand.
 - **Service performance** (M17.1 Performance and service monitoring): Later.
 - **Site and network builder** (M11.2 Network planning and architecture): Planning > New site. Pick a template and a size; SyNECC proposes subnets from free space and checks overlaps.
 - **Snapshot** (Glossary): The state of one customer's data after one import run.
-- **Snapshots and change detection** (M04.4 Data integration and connectors): Every import creates a snapshot. Audit > Changes lists what changed since the previous one.
+- **Snapshots and change detection** (M04.4 Data integration and connectors): Administration > Integration > Imports and changes. Open a run to see what changed and, for administrators, the rows that could not be read.
 - **SNMPv3** (Glossary): Secure version of the protocol used to read device tables.
 - **SOA** (Glossary): Start of Authority record: a zone's serial and timers.
 - **Stale record** (Glossary): A DNS record whose address or device no longer exists.

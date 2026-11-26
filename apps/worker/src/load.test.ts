@@ -7,6 +7,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { migrate } from "@synecc/db";
 import { importInfobloxCsv, importMicrosoftIpam } from "@synecc/connectors";
+import { emptySnapshot, type ImportResult } from "@synecc/connectors";
 import { loadSnapshot } from "./load.js";
 
 const db = new PGlite();
@@ -46,7 +47,8 @@ describe("loadSnapshot", () => {
       (SELECT count(*)::int FROM synecc.dns_record WHERE customer_id = $1) AS records,
       (SELECT count(*)::int FROM synecc.dns_zone WHERE customer_id = $1) AS zones,
       (SELECT status FROM synecc.import_run WHERE customer_id = $1) AS status`, [ids.acme])).rows[0];
-    expect(counts).toEqual({ subnets: 3, ranges: 1, addresses: 2, records: 3, zones: 2, status: "succeeded" });
+    // The fixture has one broken row out of a handful (over 2%): the run is partial and removes nothing.
+    expect(counts).toEqual({ subnets: 3, ranges: 1, addresses: 2, records: 3, zones: 2, status: "partial" });
   });
 
   it("derives the address a PTR owner name stands for", async () => {
@@ -85,5 +87,63 @@ describe("inventory isolation by customer and module", () => {
 
   it("the application role cannot write inventory", async () => {
     await expect(as(ids.ipamUser!, "DELETE FROM synecc.ipam_subnet RETURNING id::text AS v")).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe("stable identity (upsert on natural keys)", () => {
+  const snap = (networks: string[], opts: Partial<ImportResult> = {}): ImportResult => {
+    const s = emptySnapshot("infoblox-nios");
+    const ref = { file: "t", line: 1 };
+    for (const n of networks) s.subnets.push({ network: n, kind: "network", name: `net ${n}`, attributes: { Site: "HQ" }, ref });
+    s.records.push({ name: "a.x.example", type: "A", value: "10.9.0.5", servers: [], ref });
+    return { snapshot: s, stats: { t: { read: networks.length + 1, imported: networks.length + 1, merged: 0, skipped: 0 } }, issues: [], ...opts };
+  };
+  const ids = async () => Object.fromEntries((await db.query<{ network: string; id: string }>("SELECT network::text AS network, id FROM synecc.ipam_subnet WHERE customer_id = $1 AND source = 'infoblox-nios:stable'", [ids0.c])).rows.map(r => [r.network, r.id]));
+  const ids0: { c: string } = { c: "" };
+
+  it("keeps ids across runs, counts outcomes and logs changes", async () => {
+    ids0.c = (await db.query<{ id: string }>("INSERT INTO synecc.customer (name) VALUES ('Stable') RETURNING id")).rows[0]!.id;
+    const first = await db.transaction(tx => loadSnapshot(tx, { customerId: ids0.c, source: "infoblox-nios:stable", result: snap(["10.9.0.0/24", "10.9.1.0/24"]) }));
+    expect(first.status).toBe("succeeded");
+    expect(first.counts.subnet).toEqual({ created: 2, updated: 0, unchanged: 0, deleted: 0 });
+    const before = await ids();
+    const changed = snap(["10.9.0.0/24", "10.9.1.0/24"]);
+    changed.snapshot.subnets[1]!.name = "renamed";
+    const second = await db.transaction(tx => loadSnapshot(tx, { customerId: ids0.c, source: "infoblox-nios:stable", result: changed }));
+    expect(second.counts.subnet).toEqual({ created: 0, updated: 1, unchanged: 1, deleted: 0 });
+    expect(await ids()).toEqual(before);
+    const log = (await db.query<{ v: string }>("SELECT change || ' ' || natural_key AS v FROM synecc.object_change WHERE customer_id = $1 ORDER BY id", [ids0.c])).rows.map(r => r.v);
+    expect(log).toEqual(["updated |10.9.1.0/24"]); // the first load of a source logs no creations
+  });
+
+  it("removes what disappeared only after a complete run with few errors", async () => {
+    const before = await ids();
+    const incomplete = await db.transaction(tx => loadSnapshot(tx, { customerId: ids0.c, source: "infoblox-nios:stable", result: snap(["10.9.0.0/24"], { complete: false }) }));
+    expect(incomplete).toMatchObject({ status: "partial", deletionsSkipped: true });
+    const errors = snap(["10.9.0.0/24"]);
+    errors.issues.push({ severity: "error", code: "INVALID_VALUE", message: "broken", ref: { file: "wapi:network", line: 2 }, raw: { network: "10.9.999.0/24" } });
+    const failing = await db.transaction(tx => loadSnapshot(tx, { customerId: ids0.c, source: "infoblox-nios:stable", result: errors }));
+    expect(failing).toMatchObject({ status: "partial", deletionsSkipped: true, failed: 1 });
+    expect((await db.query<{ raw: { network: string } }>("SELECT raw FROM synecc.import_error WHERE import_run_id = $1", [failing.runId])).rows[0]!.raw).toEqual({ network: "10.9.999.0/24" });
+    expect(Object.keys(await ids()).sort()).toEqual(["10.9.0.0/24", "10.9.1.0/24"]);
+    const incremental = await db.transaction(tx => loadSnapshot(tx, { customerId: ids0.c, source: "infoblox-nios:stable", result: snap([], { mode: "incremental" }) }));
+    expect(incremental.status).toBe("succeeded");
+    expect(Object.keys(await ids()).sort()).toEqual(["10.9.0.0/24", "10.9.1.0/24"]);
+    const complete = await db.transaction(tx => loadSnapshot(tx, { customerId: ids0.c, source: "infoblox-nios:stable", result: snap(["10.9.0.0/24"]) }));
+    expect(complete.counts.subnet).toMatchObject({ unchanged: 1, deleted: 1 });
+    expect(await ids()).toEqual({ "10.9.0.0/24": before["10.9.0.0/24"] });
+    const last = (await db.query<{ v: string }>("SELECT change || ' ' || object_type || ' ' || natural_key AS v FROM synecc.object_change WHERE customer_id = $1 ORDER BY id DESC LIMIT 1", [ids0.c])).rows[0]!.v;
+    expect(last).toBe("deleted subnet |10.9.1.0/24");
+  });
+
+  it("a finding keeps its id and first-seen time across imports, and moves to the history when fixed", async () => {
+    const first = (await db.query<{ id: string; first: string }>("SELECT id, first_seen_at::text AS first FROM synecc.finding WHERE customer_id = $1 AND code = 'A_WITHOUT_PTR'", [ids0.c])).rows[0]!;
+    await db.transaction(tx => loadSnapshot(tx, { customerId: ids0.c, source: "infoblox-nios:stable", result: snap(["10.9.0.0/24"]) }));
+    expect((await db.query<{ id: string; first: string }>("SELECT id, first_seen_at::text AS first FROM synecc.finding WHERE customer_id = $1 AND code = 'A_WITHOUT_PTR'", [ids0.c])).rows[0]).toEqual(first);
+    const fixed = snap(["10.9.0.0/24"]);
+    fixed.snapshot.records.push({ name: "5.0.9.10.in-addr.arpa", type: "PTR", value: "a.x.example", servers: [], ref: { file: "t", line: 3 } });
+    await db.transaction(tx => loadSnapshot(tx, { customerId: ids0.c, source: "infoblox-nios:stable", result: fixed }));
+    expect((await db.query("SELECT 1 FROM synecc.finding WHERE customer_id = $1 AND code = 'A_WITHOUT_PTR'", [ids0.c])).rows).toEqual([]);
+    expect((await db.query<{ code: string }>("SELECT code FROM synecc.finding_history WHERE customer_id = $1", [ids0.c])).rows.map(r => r.code)).toContain("A_WITHOUT_PTR");
   });
 });

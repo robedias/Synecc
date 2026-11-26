@@ -39,7 +39,7 @@ function Try-Collect([string]$What, [scriptblock]$Block) {
 }
 
 # ---------- DHCP (read-only) ----------
-$scopes = @(); $exclusions = @(); $reservations = @(); $options = @(); $leases = @()
+$scopes = @(); $exclusions = @(); $reservations = @(); $options = @(); $leases = @(); $failovers = @()
 function Add-Options($Values, [string]$Server, [string]$Level, [string]$ScopeId, [string]$Mask, [string]$ReservedIP) {
   foreach ($o in $Values) {
     $script:options += [pscustomobject]@{ ServerName = $Server; Level = $Level; ScopeId = $ScopeId; SubnetMask = $Mask; ReservedIP = $ReservedIP; OptionId = $o.OptionId; Name = $o.Name
@@ -47,6 +47,11 @@ function Add-Options($Values, [string]$Server, [string]$Level, [string]$ScopeId,
   }
 }
 foreach ($s in $DhcpServers) {
+  Try-Collect "Failover on $s" {
+    foreach ($f in Get-DhcpServerv4Failover -ComputerName $s) {
+      $failovers += [pscustomobject]@{ ServerName = $s; Name = $f.Name; PartnerServer = $f.PartnerServer; Mode = $f.Mode; State = $f.State; ScopeIds = (@($f.ScopeId) -join ",") }
+    }
+  }
   Try-Collect "Server options on $s" { Add-Options (Get-DhcpServerv4OptionValue -ComputerName $s -All) $s "server" "" "" "" }
   Try-Collect "DHCP scopes on $s" {
     foreach ($sc in Get-DhcpServerv4Scope -ComputerName $s) {
@@ -76,6 +81,7 @@ Write-Export "DhcpScopes_Enhanced" $scopes @("ScopeId", "Name", "StartIPAddress"
 Write-Export "DhcpExclusionRanges_Optimized" $exclusions @("DHCP_Server", "ScopeId", "ScopeName", "ExclusionStartIP", "ExclusionEndIP")
 Write-Export "DhcpReservationsV4_Optimized" $reservations @("ServerName", "ScopeId", "ScopeName", "IPAddress", "ClientId", "Name", "Type", "Description")
 Write-Export "DhcpOptionValues" $options @("ServerName", "Level", "ScopeId", "SubnetMask", "ReservedIP", "OptionId", "Name", "Value", "VendorClass", "UserClass")
+Write-Export "DhcpFailover" $failovers @("ServerName", "Name", "PartnerServer", "Mode", "State", "ScopeIds")
 Write-Export "DhcpLeasesV4" $leases @("ServerName", "ScopeId", "IPAddress", "ClientId", "HostName", "AddressState", "LeaseExpiryTime")
 
 # ---------- DNS (read-only) ----------
@@ -84,7 +90,12 @@ foreach ($d in $DnsServers) {
   Try-Collect "DNS zones on $d" {
     foreach ($z in Get-DnsServerZone -ComputerName $d) {
       if ($z.IsAutoCreated) { continue }
-      $row = [pscustomobject]@{ ZoneName = $z.ZoneName; ZoneType = $z.ZoneType; ServerName = $d; IsReverseLookupZone = $z.IsReverseLookupZone; IsSigned = $z.IsSigned }
+      $aging = $null; Try-Collect "Aging of $($z.ZoneName) on $d" { $aging = Get-DnsServerZoneAging -ComputerName $d -Name $z.ZoneName }
+      $row = [pscustomobject]@{ ZoneName = $z.ZoneName; ZoneType = $z.ZoneType; ServerName = $d; IsReverseLookupZone = $z.IsReverseLookupZone; IsSigned = $z.IsSigned
+        DynamicUpdate = $z.DynamicUpdate; IsDsIntegrated = $z.IsDsIntegrated
+        AgingEnabled = $(if ($aging) { $aging.AgingEnabled } else { "" })
+        NoRefreshHours = $(if ($aging) { [int]$aging.NoRefreshInterval.TotalHours } else { "" })
+        RefreshHours = $(if ($aging) { [int]$aging.RefreshInterval.TotalHours } else { "" }) }
       if ($z.IsReverseLookupZone) { $rev += $row } else { $fwd += $row }
       Try-Collect "Records of $($z.ZoneName) on $d" {
         foreach ($r in Get-DnsServerResourceRecord -ComputerName $d -ZoneName $z.ZoneName) {
@@ -99,14 +110,17 @@ foreach ($d in $DnsServers) {
             "TXT" { $r.RecordData.DescriptiveText }
             default { "" }
           }
-          $records += [pscustomobject]@{ RecordName = $r.HostName; RecordType = $r.RecordType; RecordData = $data; TimeToLive = $r.TimeToLive; Timestamp = $r.Timestamp; ZoneName = $z.ZoneName; ServerName = $d }
+          # Timestamp is set only on dynamic (aging) records; static records have none.
+          $records += [pscustomobject]@{ RecordName = $r.HostName; RecordType = $r.RecordType; RecordData = $data; TimeToLive = [int]$r.TimeToLive.TotalSeconds
+            Timestamp = $(if ($r.Timestamp) { $r.Timestamp.ToUniversalTime().ToString("o") } else { "" }); ZoneName = $z.ZoneName; ServerName = $d }
         }
       }
     }
   }
 }
-Write-Export "DnsForwardZones" $fwd @("ZoneName", "ZoneType", "ServerName", "IsReverseLookupZone", "IsSigned")
-Write-Export "DnsReverseZones" $rev @("ZoneName", "ZoneType", "ServerName", "IsReverseLookupZone", "IsSigned")
+$zoneCols = @("ZoneName", "ZoneType", "ServerName", "IsReverseLookupZone", "IsSigned", "DynamicUpdate", "IsDsIntegrated", "AgingEnabled", "NoRefreshHours", "RefreshHours")
+Write-Export "DnsForwardZones" $fwd $zoneCols
+Write-Export "DnsReverseZones" $rev $zoneCols
 Write-Export "DnsResourceRecords" $records @("RecordName", "RecordType", "RecordData", "TimeToLive", "Timestamp", "ZoneName", "ServerName")
 
 # ---------- IPAM (optional, read-only) ----------
