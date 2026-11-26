@@ -107,7 +107,7 @@ export async function seedDemo(db: Sql, opts: { scale?: number; seed?: number; l
     const sources = demoCompanySnapshots(c, { scale: opts.scale ?? 1, seed: opts.seed });
     for (const [i, s] of sources.entries()) {
       const sum = await loadSnapshot(db, { customerId: id, source: s.source, result: s.result, skipDerived: i < sources.length - 1 });
-      const n = sum.subnets + sum.ranges + sum.addresses + sum.records + sum.zones + sum.devices;
+      const n = sum.subnets + sum.ranges + sum.addresses + sum.records + sum.zones + sum.devices + sum.options + sum.leases;
       rows += n;
       log(`${c.code} ${s.source}: ${n.toLocaleString("en-GB")} rows`);
     }

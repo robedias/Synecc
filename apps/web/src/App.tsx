@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DEFAULT_PALETTE_ID, PALETTES } from "@synecc/ui";
 import { CONTEXTS } from "./modules";
-import { breadcrumbs, locate, pushRecent, screenCommands, toggleFavorite, type Command } from "./engine/nav";
+import { locate, pushRecent, screenCommands, toggleFavorite, type Command } from "./engine/nav";
 import type { EntityDef, Row } from "./engine/types";
 import { CUSTOMERS, customers, grants, people, subnets, teams, zones } from "./demo/data";
 import { customerEntity, grantEntity, personEntity, subnetEntity, teamEntity, zoneEntity } from "./demo/entities";
@@ -16,7 +16,7 @@ import { Sidebar } from "./shell/Sidebar";
 import { TopBar, type Role } from "./shell/TopBar";
 import { CommandPalette } from "./shell/CommandPalette";
 import { HelpCentre, HelpDrawer } from "./shell/Help";
-import { ConfirmProvider, ExportProvider, ToastProvider, UNSAVED, type ExcelExporter, isBool, isString, isStringArray, useConfirm, useStored, useToast } from "./shell/common";
+import { ConfirmProvider, ExportProvider, RecordCloseProvider, ToastProvider, UNSAVED, type ExcelExporter, isBool, isString, isStringArray, useConfirm, useStored, useToast } from "./shell/common";
 import { ApiClient } from "./live/api";
 import { authConfigured, restoreSession, signIn, signOut, userManager } from "./live/auth";
 import { useGovernance, type Me } from "./live/governance";
@@ -25,6 +25,8 @@ import { Capacity } from "./live/Capacity";
 import { Connectors } from "./live/Connectors";
 import { AlertInbox, AlertRules } from "./live/Alerts";
 import { downloadFrom, Reports } from "./live/Reports";
+import { SubjectAccess } from "./live/Access";
+import { DhcpOptions, Leases, LocationAttributes, LocationSection, Sites } from "./live/Sites";
 import { Addresses, Devices, ExecutiveDashboard, Issues, Ranges, Records } from "./live/screens";
 import type { User } from "oidc-client-ts";
 
@@ -85,6 +87,7 @@ function Shell({ live }: { live?: Live }) {
   const [bell, setBell] = useState<{ title: string; severity: string; when: string }[] | undefined>();
   const [record, setRecord] = useState<string | undefined>();
   const [dirty, setDirty] = useState(false);
+  const [closeSignal, setCloseSignal] = useState(0);
   const [request, setRequest] = useState<{ screen: string; r: { kind: "open"; id: string; nonce: number } | { kind: "new"; nonce: number } } | undefined>();
   const [data, setData] = useState<Record<string, Row[]>>(() => Object.fromEntries(Object.entries(ENTITIES).map(([k, v]) => [k, v.seed])));
   const confirm = useConfirm();
@@ -132,6 +135,21 @@ function Shell({ live }: { live?: Live }) {
     if (res.full) toast("You can pin up to 5 favorites. Unpin one first.", "warn");
     setFavorites(res.favorites);
   };
+
+  const previous = recents.find(r => r !== active && locate(CONTEXTS, r));
+  const back = previous ? { label: locate(CONTEXTS, previous)!.item.label, go: () => void navigate(previous) } : undefined;
+  const closeRecord = async () => {
+    if (dirty && !(await confirm(UNSAVED))) return;
+    setDirty(false);
+    setCloseSignal(n => n + 1);
+  };
+
+  // Alt+Left: previous screen.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.altKey && e.key === "ArrowLeft" && previous) { e.preventDefault(); void navigate(previous); } };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [previous, navigate]);
 
   // Ctrl+K anywhere opens the command palette.
   useEffect(() => {
@@ -216,8 +234,10 @@ function Shell({ live }: { live?: Live }) {
 
   return (
     <ExportProvider value={excel}>
+    <RecordCloseProvider value={closeSignal}>
     <div className={`shell ${collapsed ? "is-collapsed" : ""}`}>
-      <TopBar contexts={CONTEXTS} context={context} onSwitchContext={switchContext} trail={breadcrumbs(CONTEXTS, active, record)}
+      <TopBar contexts={CONTEXTS} context={context} onSwitchContext={switchContext} active={active} record={record}
+        onNavigate={id => void navigate(id)} onCloseRecord={() => void closeRecord()} back={back}
         onOpenPalette={() => setPaletteOpen(true)} customers={customerNames} customer={customer} setCustomer={c => void (async () => { if (!dirty || await confirm(UNSAVED)) { setCustomer(c); setDirty(false); } })()}
         palette={palette} setPalette={setPalette} role={role} setRole={setRole}
         user={live ? { name: live.me.person.displayName, email: live.me.person.email, grants: live.me.grants.length } : undefined} onSignOut={live?.signOut} onHelp={() => setHelpOpen(true)}
@@ -233,7 +253,10 @@ function Shell({ live }: { live?: Live }) {
             setRows={def.entity.customerScoped ? () => undefined : setRows} roleCanEdit={role === "platform-admin"}
             title={label} description={def.description} onRecordTitle={setRecord} onDirtyChange={setDirty}
             request={request?.screen === active ? request.r : undefined} ops={liveScreen?.ops} loading={!!liveScreen && (inventoryScreen ? inv.loading : gov.loading)}
-            extra={live && customerId && active === "subnets" ? row => <SubnetEndpoints api={live.api} customerId={customerId} subnetId={row.id} /> : undefined} />
+            extra={live && customerId && active === "subnets" ? row => <><LocationSection row={row} /><SubnetEndpoints api={live.api} customerId={customerId} subnetId={row.id} /></>
+              : live && (active === "teams" || active === "people") ? row => <SubjectAccess api={live.api} kind={active === "teams" ? "team" : "person"} subjectId={row.id} subjectName={String(row.name ?? "")}
+                  grants={gov.data.grants} customers={gov.data.customers.map(c => ({ id: c.id, name: c.name }))} isAdmin={role === "platform-admin"} reload={gov.reload} />
+              : undefined} />
         ) : live && active === "dashboard" ? <ExecutiveDashboard api={live.api} customerId={customerId} customerName={customer} onOpen={id => void navigate(id)} />
         : live && active === "issues" ? <Issues key={customer} api={live.api} customerId={customerId} title="Issues and conflicts" description="Every problem SyNECC's checks found in this customer's imported DDI data: IPAM overlaps and conflicts, DHCP range problems and DNS consistency." onRecordTitle={setRecord} onDirtyChange={setDirty} />
         : live && active === "overlaps" ? <Issues key={customer} api={live.api} customerId={customerId} scope="M05" title="Overlaps and conflicts" description="IPAM problems: subnets defined in several platforms, nested networks, IP conflicts, full and unused subnets, records outside every subnet." onRecordTitle={setRecord} onDirtyChange={setDirty} />
@@ -243,6 +266,11 @@ function Shell({ live }: { live?: Live }) {
         : live && active === "connectors" ? <Connectors api={live.api} isAdmin={role === "platform-admin"} customers={gov.data.customers.map(c => ({ id: c.id, name: c.name }))} onRecordTitle={setRecord} onDirtyChange={setDirty} />
         : live && active === "addresses" ? <Addresses key={customer} api={live.api} customerId={customerId} onRecordTitle={setRecord} onDirtyChange={setDirty} />
         : live && active === "devices" ? <Devices key={customer} api={live.api} customerId={customerId} onRecordTitle={setRecord} onDirtyChange={setDirty} />
+        : live && active === "sites" ? <Sites key={customer} api={live.api} customerId={customerId} customerName={customer} />
+        : live && active === "reservations" ? <Addresses key={`r-${customer}`} reserved api={live.api} customerId={customerId} onRecordTitle={setRecord} onDirtyChange={setDirty} />
+        : live && active === "leases" ? <Leases key={customer} api={live.api} customerId={customerId} onRecordTitle={setRecord} onDirtyChange={setDirty} />
+        : live && active === "dhcp-options" ? <DhcpOptions key={customer} api={live.api} customerId={customerId} onRecordTitle={setRecord} onDirtyChange={setDirty} />
+        : live && active === "location-attributes" ? <LocationAttributes api={live.api} isAdmin={role === "platform-admin"} customers={gov.data.customers.map(c => ({ id: c.id, name: c.name }))} onRecordTitle={setRecord} onDirtyChange={setDirty} />
         : live && active === "scopes" ? <Ranges key={customer} api={live.api} customerId={customerId} onRecordTitle={setRecord} onDirtyChange={setDirty} />
         : live && active === "records" ? <Records key={customer} api={live.api} customerId={customerId} onRecordTitle={setRecord} onDirtyChange={setDirty} />
         : active === "help" ? <HelpCentre />
@@ -252,6 +280,7 @@ function Shell({ live }: { live?: Live }) {
       {helpOpen && <HelpDrawer contexts={CONTEXTS} screenId={active} onClose={() => setHelpOpen(false)} onOpenCentre={() => { setHelpOpen(false); void navigate("help"); }} />}
       {paletteOpen && <CommandPalette commands={commands} onRun={c => void run(c)} onClose={() => setPaletteOpen(false)} />}
     </div>
+    </RecordCloseProvider>
     </ExportProvider>
   );
 }
@@ -267,7 +296,7 @@ function AuthGate() {
       if (!user) { if (!cancelled) setState({ phase: "signed-out" }); return; }
       const api = new ApiClient(async () => (await userManager().getUser())?.access_token);
       const me = await api.get<Me>("/me");
-      if (!cancelled) setState({ phase: "live", live: { api, me, signOut: () => void signOut() } });
+      if (!cancelled) setState({ phase: "live", live: { api, me, signOut: () => void api.post("/me/sign-out", {}).catch(() => undefined).finally(() => void signOut()) } });
     };
     restoreSession().then(start).catch((e: unknown) => {
       if (!cancelled) setState({ phase: "error", message: e instanceof Error ? e.message : "Sign-in failed" });

@@ -45,7 +45,12 @@ export const SCENARIOS = {
   DEVICE_END_OF_LIFE: "M09.3 device model past vendor end of support",
   LICENCE_EXPIRING: "M19.5 licence or support contract expiring within 60 days",
   LICENCE_EXPIRED: "M19.5 licence or support contract already expired",
-  DEVICE_DOWN: "M09.1 device not responding"
+  DEVICE_DOWN: "M09.1 device not responding",
+  SITE_ATTRIBUTE_CONFLICT: "M09.2 objects of one site disagreeing on its country",
+  NETWORK_WITHOUT_SITE: "M05.8 network with no site attribute anywhere above it",
+  DEVICE_SITE_MISMATCH: "M09.2 device declaring a site other than the one its management subnet belongs to",
+  DHCP_ROUTER_OUTSIDE_SUBNET: "M06.3 DHCP option 3 (routers) pointing outside the scope's subnet",
+  DHCP_LEASE_CONFLICT: "M06.5 active lease for another MAC on a reserved address"
 } as const;
 export type ScenarioCode = keyof typeof SCENARIOS;
 
@@ -55,6 +60,28 @@ const ROLES: readonly [string, number, number][] = [
   ["IoT", 25, 0.3], ["CCTV", 26, 0.5], ["Guest", 24, 0.2], ["DMZ", 27, 0.5], ["Storage", 28, 0.6], ["OOB", 28, 0.5]
 ];
 const POOL_ROLES = new Set(["Users", "Wi-Fi", "Voice", "Guest", "IoT"]);
+
+/** Fictional geography for the location tree: region, country, state or province, cities. */
+const GEO: readonly { region: string; country: string; state: string; cities: readonly string[] }[] = [
+  { region: "EMEA", country: "GB", state: "England", cities: ["London", "Manchester", "Birmingham"] },
+  { region: "EMEA", country: "GB", state: "Scotland", cities: ["Edinburgh", "Glasgow"] },
+  { region: "EMEA", country: "PT", state: "Lisboa", cities: ["Lisbon", "Sintra"] },
+  { region: "EMEA", country: "PT", state: "Porto", cities: ["Porto"] },
+  { region: "EMEA", country: "DE", state: "Bavaria", cities: ["Munich", "Nuremberg"] },
+  { region: "EMEA", country: "DE", state: "Berlin", cities: ["Berlin"] },
+  { region: "AMER", country: "US", state: "New York", cities: ["New York", "Buffalo"] },
+  { region: "AMER", country: "US", state: "California", cities: ["San Jose", "Los Angeles"] },
+  { region: "AMER", country: "US", state: "Texas", cities: ["Austin", "Dallas"] },
+  { region: "AMER", country: "BR", state: "Sao Paulo", cities: ["Sao Paulo", "Campinas"] },
+  { region: "AMER", country: "BR", state: "Rio de Janeiro", cities: ["Rio de Janeiro"] },
+  { region: "APAC", country: "SG", state: "Singapore", cities: ["Singapore"] },
+  { region: "APAC", country: "IN", state: "Karnataka", cities: ["Bengaluru"] },
+  { region: "APAC", country: "IN", state: "Maharashtra", cities: ["Mumbai", "Pune"] },
+  { region: "APAC", country: "AU", state: "New South Wales", cities: ["Sydney"] },
+  { region: "APAC", country: "AU", state: "Victoria", cities: ["Melbourne"] }
+];
+const STREETS = ["High Street", "Station Road", "Market Square", "Harbour Way", "Park Avenue", "Innovation Drive", "Riverside", "Main Street"];
+const LEASE_SECONDS: Record<string, number> = { Users: 86400, "Wi-Fi": 28800, Voice: 172800, Guest: 3600, IoT: 604800 };
 
 function rng(seed: number): () => number {
   let s = seed >>> 0;
@@ -81,6 +108,23 @@ export function demoCompanySnapshots(company: DemoCompany, opts: { seed?: number
   const ref = { file: `demo:${company.code}`, line: 0 };
   const usedMacs: string[] = [];
   let lastForward = "";
+  // Locations, DHCP options and leases use their own random stream so the older scenarios stay exactly as they were.
+  const rl = rng((opts.seed ?? 7) * 7919 + [...company.code].reduce((a, ch) => a * 37 + ch.charCodeAt(0), 11));
+  const pickL = <T>(xs: readonly T[]): T => xs[Math.floor(rl() * xs.length)]!;
+  const macL = () => Array.from({ length: 6 }, (_, i) => Math.floor(rl() * 256) & (i === 0 ? 0xfe : 0xff)).map(b => b.toString(16).padStart(2, "0")).join(":");
+  const now = Date.now();
+  const iso = (ms: number) => new Date(ms).toISOString();
+  const siteGeo: { geo: (typeof GEO)[number]; city: string; buildings: string[] }[] = [];
+  const msSite = (site: string) => site.toUpperCase().replace(" ", "-");
+  for (const s of [ib, ms]) {
+    const server = s === ib ? "ib-dhcp-01.example.net" : "dhcp01.example.net";
+    (s.options ??= []).push(
+      { level: "server", target: server, server, code: 6, name: "domain-name-servers", value: "10.0.0.53, 10.0.1.53", ref },
+      { level: "server", target: server, server, code: 15, name: "domain-name", value: `corp.${domain}`, ref },
+      { level: "server", target: server, server, code: 42, name: "ntp-servers", value: "10.0.0.123", ref },
+      { level: "class", target: "Cisco IP Phone", vendorClass: "Cisco Systems, Inc. IP Phone", code: 150, name: "tftp-server-address", value: "10.0.0.69", ref });
+    s.leases ??= [];
+  }
 
   const zoneSnap = (s: Snapshot) => s.zones;
   zoneSnap(ib).push({ fqdn: domain, kind: "authoritative", signed: false, ref }, { fqdn: `corp.${domain}`, kind: "authoritative", ref },
@@ -93,14 +137,33 @@ export function demoCompanySnapshots(company: DemoCompany, opts: { seed?: number
 
   for (let s = 0; s < sites; s++) {
     const site = `Site ${String(s + 1).padStart(3, "0")}`;
-    const country = pick(["GB", "BR", "US", "PT", "DE", "SG", "IN", "AU"]);
+    pick(["GB", "BR", "US", "PT", "DE", "SG", "IN", "AU"]); // kept so the random stream of the original scenarios does not move
+    const geo = pickL(GEO);
+    const city = pickL(geo.cities);
+    const campus = rl() < 0.1;
+    const buildings = campus ? [`${company.code}-B${s + 1}-1`, `${company.code}-B${s + 1}-2`] : [`${company.code}-B${s + 1}-1`];
+    const address = `${1 + Math.floor(rl() * 240)} ${pickL(STREETS)}, ${city}`;
+    siteGeo[s] = { geo, city, buildings };
+    const conflictRole = rl() < 0.03 ? Math.floor(rl() * ROLES.length) : -1;
+    if (conflictRole >= 0) hit("SITE_ATTRIBUTE_CONFLICT");
     // Sites 0..199 live in 10.<s>.0.0/16; above that, 172.16.0.0/12 space.
     const [o1, o2] = s < 200 ? [10, s] : [172, 16 + Math.floor((s - 200) / 256)];
     const migrating = r() < 0.3; // also present in Microsoft IPAM
     const target = migrating && r() < 0.5 ? ms : ib; // some migrated sites only remain in Microsoft
-    const attrs = { Site: site, Country: country };
+    // Infoblox carries the whole location as extensible attributes on the site container; networks only say
+    // site, building and role, and inherit the rest. Microsoft IPAM uses its own custom field names.
+    const ibContainer = { Region: geo.region, Country: geo.country, State: geo.state, City: city, Site: site, Building_ID: buildings[0]!, Site_Address: address };
+    const msContainer = { Geo: geo.region, SiteName: msSite(site), CountryCode: geo.country, Province: geo.state, City: city, Building: buildings[0]! };
+    const attrsFor = (snap: Snapshot) => (snap === ib ? ibContainer : msContainer);
+    const netAttrs = (snap: Snapshot, role: string, ri: number, mayConflict = true): Record<string, string> => {
+      const b = buildings[ri % buildings.length]!;
+      const base: Record<string, string> = snap === ib ? { Site: site, Building_ID: b, Role: role } : { SiteName: msSite(site), Building: b, Role: role };
+      if (mayConflict && ri === conflictRole) base[snap === ib ? "Country" : "CountryCode"] = geo.country === "GB" ? "IE" : "GB";
+      return base;
+    };
+    const attrs = attrsFor(target);
     target.subnets.push({ network: `${o1}.${o2}.0.0/16`, kind: "container", name: `${site} block`, attributes: attrs, ref });
-    if (migrating && target === ib) { ms.subnets.push({ network: `${o1}.${o2}.0.0/16`, kind: "container", name: `${site} block`, attributes: attrs, ref }); }
+    if (migrating && target === ib) { ms.subnets.push({ network: `${o1}.${o2}.0.0/16`, kind: "container", name: `${site} block`, attributes: msContainer, ref }); }
 
     let third = 0; // one /16 per site keeps the plan readable
     ROLES.forEach(([role, len, typical], ri) => {
@@ -110,9 +173,9 @@ export function demoCompanySnapshots(company: DemoCompany, opts: { seed?: number
       const network = `${ip4(o1, o2, third, 0)}/${len}`;
       const vlan = String(100 + ri * 10 + (s % 10));
       const name = `${role} ${site}`;
-      target.subnets.push({ network, kind: "network", name, vlan, attributes: { ...attrs, Role: role }, ref });
+      target.subnets.push({ network, kind: "network", name, vlan, attributes: netAttrs(target, role, ri), ref });
       const dup = migrating && target === ib && r() < 0.6;
-      if (dup) { ms.subnets.push({ network, kind: "network", name: `Subnet_${network}_${role}_${site.replace(" ", "")}`, vlan, attributes: { ...attrs, Role: role }, ref }); hit("DUPLICATE_SUBNET_ACROSS_PLATFORMS"); }
+      if (dup) { ms.subnets.push({ network, kind: "network", name: `Subnet_${network}_${role}_${site.replace(" ", "")}`, vlan, attributes: netAttrs(ms, role, ri, false), ref }); hit("DUPLICATE_SUBNET_ACROSS_PLATFORMS"); }
 
       // Utilisation: mostly typical, some full, some empty.
       const roll = r();
@@ -138,7 +201,7 @@ export function demoCompanySnapshots(company: DemoCompany, opts: { seed?: number
       const v6 = r() < 0.15;
       if (v6) {
         const v6net = `2001:db8:${(o2 * 16 + (ri % 16)).toString(16)}:${(s % 65536).toString(16)}::/64`;
-        target.subnets.push({ network: v6net, kind: "network", name: `${name} IPv6`, vlan, attributes: { ...attrs, Role: role }, ref });
+        target.subnets.push({ network: v6net, kind: "network", name: `${name} IPv6`, vlan, attributes: { ...(target === ib ? { Site: site } : { SiteName: msSite(site) }), Role: role }, ref });
         const base = v6net.replace("::/64", "::");
         for (let k = 1; k <= 8; k++) target.addresses.push({ ip: `${base}${k.toString(16)}`, kind: "ipam", hostname: `${role.toLowerCase()}-v6-${s + 1}-${k}`, ref });
         if (r() < 0.6) hit("IPV6_NO_DNS");
@@ -162,6 +225,13 @@ export function demoCompanySnapshots(company: DemoCompany, opts: { seed?: number
           target.addresses.push({ ip, kind, mac: addrMac, hostname: host, ref });
           if (duplicateMac) hit("DUPLICATE_MAC"); else if (usedMacs.length < 5000) usedMacs.push(m);
           if (inPool && kind === "reservation" && r() < 0.05) hit("RESERVATION_IN_POOL");
+          // Reserved clients usually hold a lease for their own MAC; a few show another client on the address.
+          if (inPool && kind === "reservation") {
+            const clash = rl() < 0.004;
+            if (clash) hit("DHCP_LEASE_CONFLICT");
+            if (clash || rl() < 0.5) target.leases!.push({ ip, mac: clash ? macL() : addrMac, hostname: clash ? `unknown-${s + 1}-${k + 1}` : host, state: "active",
+              starts: iso(now - 3600000 * (1 + Math.floor(rl() * 20))), ends: iso(now + 1000 * (LEASE_SECONDS[role] ?? 86400)), server: target === ib ? "ib-dhcp-01.example.net" : "dhcp01.example.net", ref });
+          }
           if (dup) {
             const conflict = r() < 0.01;
             ms.addresses.push({ ip, kind: "ipam", mac: conflict ? mac() : addrMac, hostname: host.toUpperCase(), ref });
@@ -191,11 +261,42 @@ export function demoCompanySnapshots(company: DemoCompany, opts: { seed?: number
           else target.records.push({ name: alias, type: "CNAME", value: fqdn, zone: domain, servers: [], ref });
         }
       }
+      // DHCP options on the scope and dynamic leases above the static part of the pool.
+      if (poolStart >= 0) {
+        const gw = ip4(o1, o2, startThird, 1);
+        const wrongGw = rl() < 0.02;
+        if (wrongGw) hit("DHCP_ROUTER_OUTSIDE_SUBNET");
+        const server = target === ib ? "ib-dhcp-01.example.net" : "dhcp01.example.net";
+        target.options!.push(
+          { level: "network", network, target: network, server, code: 3, name: "routers", value: wrongGw ? ip4(o1, o2, startThird + blocks, 1) : gw, ref },
+          { level: "network", network, target: network, server, code: 51, name: "dhcp-lease-time", value: String(LEASE_SECONDS[role] ?? 86400), ref });
+        if (role === "Voice") target.options!.push({ level: "network", network, target: network, server, code: 66, name: "tftp-server-name", value: `tftp.corp.${domain}`, ref });
+        if (role === "Wi-Fi") target.options!.push({ level: "network", network, target: network, server, vendorClass: "Cisco AP", code: 43, name: "vendor-encapsulated-options", value: `f1:04:${[o1, o2, 7, 20].map(n => n.toString(16).padStart(2, "0")).join(":")}`, ref });
+        if (role === "Guest") target.options!.push({ level: "network", network, target: network, server, code: 6, name: "domain-name-servers", value: "1.1.1.1, 9.9.9.9", ref });
+        if (hosts > 0) {
+          const first = Math.max(hosts, poolStart);
+          const count = Math.min(poolEnd - first + 1, 5 + Math.floor(rl() * 25));
+          for (let j = 0; j < count; j++) {
+            const expired = rl() < 0.15;
+            const started = now - 1000 * Math.floor(rl() * (LEASE_SECONDS[role] ?? 86400)) - (expired ? 1000 * (LEASE_SECONDS[role] ?? 86400) : 0);
+            target.leases!.push({ ip: firstHost(first + j), mac: macL(), hostname: `${role.toLowerCase().replace(/[^a-z]/g, "")}-${String(s + 1).padStart(3, "0")}-dyn${j + 1}`,
+              state: expired ? "expired" : "active", starts: iso(started), ends: iso(started + 1000 * (LEASE_SECONDS[role] ?? 86400)), server, ref });
+          }
+        }
+      }
       // A network defined inside this one (misconfiguration).
       if (len <= 24 && r() < 0.01) { target.subnets.push({ network: `${ip4(o1, o2, startThird, 0)}/${len + 1}`, kind: "network", name: `${name} (old split)`, attributes: attrs, ref }); hit("NESTED_NETWORK"); }
       third += blocks;
     });
   }
+
+  // Lab networks created outside every site container and without any site attribute.
+  const labs = 2 + Math.floor(rl() * 4);
+  for (let i = 0; i < labs; i++) {
+    ib.subnets.push({ network: `100.64.${i}.0/24`, kind: "network", name: `Lab ${i + 1}`, attributes: {}, ref });
+    for (let k = 1; k <= 20; k++) ib.addresses.push({ ip: `100.64.${i}.${k + 9}`, kind: "ipam", hostname: `lab${i + 1}-host${k}`, ref });
+  }
+  hit("NETWORK_WITHOUT_SITE", labs);
 
   // Stale DNS pointing outside every subnet (decommissioned networks).
   const stale = 20 + Math.floor(r() * 200);
@@ -213,6 +314,10 @@ export function demoCompanySnapshots(company: DemoCompany, opts: { seed?: number
     switch: [{ vendor: "Cisco", model: "Catalyst 9300-48P", os: "IOS-XE", versions: ["17.9.4a", "17.12.2"], eol: "2030-10-31" }, { vendor: "Aruba", model: "CX 6300M", os: "AOS-CX", versions: ["10.13.1", "10.11.1"], eol: "2031-04-30" }, { vendor: "Cisco", model: "Catalyst 2960-X", os: "IOS", versions: ["15.2(7)E9"], eol: "2027-10-31" }, { vendor: "HPE", model: "2530-48G", os: "ProCurve", versions: ["YA.16.11"], eol: "2024-11-30" }],
     wlc: [{ vendor: "Cisco", model: "Catalyst 9800-40", os: "IOS-XE", versions: ["17.9.5"], eol: "2031-01-31" }, { vendor: "Aruba", model: "7210 Controller", os: "ArubaOS", versions: ["8.10.0.9"], eol: "2026-01-31" }]
   };
+  // Devices carry their country and building; a mislabelled device only carries the site it claims.
+  // (The first argument keeps the random stream of the original data; its value is no longer used.)
+  const deviceAttributes = (_legacy: string, wrongSite: boolean, s: number): Record<string, string> =>
+    wrongSite ? {} : { Country: siteGeo[s]!.geo.country, Building_ID: siteGeo[s]!.buildings[0]! };
   const today = new Date();
   const isoDay = (offsetDays: number) => new Date(today.getTime() + offsetDays * 86400000).toISOString().slice(0, 10);
   for (let s = 0; s < sites; s++) {
@@ -232,11 +337,15 @@ export function demoCompanySnapshots(company: DemoCompany, opts: { seed?: number
       const down = r() < 0.03;
       if (down) hit("DEVICE_DOWN");
       const ports = role === "switch" ? 12 : role === "router" ? 4 : 6;
+      // A few devices were moved or mislabelled: they declare another site than their management subnet.
+      const wrongSite = sites > 1 && rl() < 0.01;
+      if (wrongSite) hit("DEVICE_SITE_MISMATCH");
+      const declaredSite = wrongSite ? `Site ${String(((s + 1) % sites) + 1).padStart(3, "0")}` : site;
       disc.devices!.push({
         hostname: `${host}.corp.${domain}`, mgmtIp, role, vendor: model.vendor, model: model.model, os: model.os, osVersion: pick(model.versions),
-        serial: `${model.vendor.slice(0, 3).toUpperCase()}${Math.floor(r() * 1e9).toString(36).toUpperCase()}`, site, status: down ? "down" : "up",
+        serial: `${model.vendor.slice(0, 3).toUpperCase()}${Math.floor(r() * 1e9).toString(36).toUpperCase()}`, site: declaredSite, status: down ? "down" : "up",
         lastSeen: new Date(today.getTime() - (down ? 3 + Math.floor(r() * 72) : 0) * 3600000).toISOString(), endOfLife: model.eol, licenceExpiry,
-        attributes: { Country: pick(["GB", "BR", "US", "PT", "DE", "SG", "IN", "AU"]) }, ref,
+        attributes: deviceAttributes(pick(["GB", "BR", "US", "PT", "DE", "SG", "IN", "AU"]), wrongSite, s), ref,
         interfaces: [{ name: "mgmt0", ip: mgmtIp, mac: mac(), status: down ? "down" : "up", description: "Management" },
           ...Array.from({ length: ports }, (_, p) => ({ name: role === "switch" ? `GigabitEthernet1/0/${p + 1}` : `ethernet1/${p + 1}`, mac: mac(), vlan: String(100 + (p % 12) * 10 + (s % 10)),
             status: (r() < 0.15 ? "down" : r() < 0.05 ? "admin-down" : "up") as "up" | "down" | "admin-down", description: p === 0 ? "Uplink" : "" }))]

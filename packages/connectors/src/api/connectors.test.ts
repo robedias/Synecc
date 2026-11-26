@@ -43,7 +43,9 @@ describe("ReadOnlyHttp", () => {
 
 describe("Infoblox NIOS WAPI connector", () => {
   const pages: Record<string, unknown[][]> = {
-    network: [[{ network: "10.40.2.0/23", network_view: "default", comment: "Users", extattrs: { Site: { value: "London" } } }], [{ network: "10.40.6.0/26", network_view: "default", comment: "Servers" }]],
+    network: [[{ network: "10.40.2.0/23", network_view: "default", comment: "Users", extattrs: { Site: { value: "London" } },
+      options: [{ name: "routers", num: 3, value: "10.40.2.1", use_option: true }, { name: "domain-name", num: 15, value: "corp.example", use_option: false }] }], [{ network: "10.40.6.0/26", network_view: "default", comment: "Servers" }]],
+    lease: [[{ address: "10.40.2.77", binding_state: "ACTIVE", hardware: "AA:BB:CC:00:11:22", client_hostname: "laptop-7", starts: 1764000000, ends: 1764086400, served_by: "10.0.0.5" }]],
     networkcontainer: [[{ network: "10.40.0.0/16", network_view: "default" }]],
     range: [[{ start_addr: "10.40.2.50", end_addr: "10.40.3.250", name: "Users pool", member: { name: "ib-dhcp-01.example.net" } }]],
     fixedaddress: [[{ ipv4addr: "10.40.6.20", mac: "00:0B:85:17:78:70", name: "printer-3f" }]],
@@ -76,6 +78,8 @@ describe("Infoblox NIOS WAPI connector", () => {
     expect(r.snapshot.addresses.map(a => `${a.kind}:${a.ip}`)).toEqual(["fixed:10.40.6.20", "host:10.40.6.10"]);
     expect(r.snapshot.records.map(x => `${x.type} ${x.name} ${x.value}`)).toEqual(["A app01.corp.example 10.40.6.10", "A web.corp.example 10.40.6.11", "PTR 10.6.40.10.in-addr.arpa app01.corp.example"]);
     expect(r.stats.network).toEqual({ read: 2, imported: 2, merged: 0, skipped: 0 });
+    expect(r.snapshot.options).toEqual([expect.objectContaining({ level: "network", network: "10.40.2.0/23", code: 3, name: "routers", value: "10.40.2.1" })]);
+    expect(r.snapshot.leases?.[0]).toMatchObject({ ip: "10.40.2.77", mac: "aa:bb:cc:00:11:22", state: "active", hostname: "laptop-7", starts: "2025-11-24T16:00:00.000Z" });
     expect(calls.some(c => c.url.searchParams.get("_page_id") === "network:1")).toBe(true);
   });
 
@@ -90,7 +94,8 @@ describe("Infoblox Universal DDI connector", () => {
     ip_space: [{ id: "ipam/ip_space/1", name: "default" }],
     view: [{ id: "dns/view/1", name: "default" }],
     address_block: [{ address: "10.50.0.0", cidr: 16, name: "Campus", space: "ipam/ip_space/1" }],
-    subnet: [{ address: "10.50.1.0", cidr: 24, name: "Users", space: "ipam/ip_space/1", tags: { VLAN: "110" } }, { address: "10.50.2.0", cidr: 24, name: "Voice", space: "ipam/ip_space/1" }, { address: "10.50.3.0", cidr: 24, name: "Wi-Fi", space: "ipam/ip_space/1" }],
+    option_code: [{ id: "dhcp/option_code/r", code: 3, name: "routers" }],
+    subnet: [{ address: "10.50.1.0", cidr: 24, name: "Users", space: "ipam/ip_space/1", tags: { VLAN: "110" }, dhcp_options: [{ type: "option", option_code: "dhcp/option_code/r", option_value: "10.50.1.1" }] }, { address: "10.50.2.0", cidr: 24, name: "Voice", space: "ipam/ip_space/1" }, { address: "10.50.3.0", cidr: 24, name: "Wi-Fi", space: "ipam/ip_space/1" }],
     range: [{ start: "10.50.1.100", end: "10.50.1.200", name: "Users pool", space: "ipam/ip_space/1" }],
     address: [{ address: "10.50.1.10", hwaddr: "aa:bb:cc:dd:ee:ff", names: [{ name: "pc-10.corp.example" }], usage: ["DHCP RESERVED"], space: "ipam/ip_space/1" }],
     auth_zone: [{ fqdn: "corp.example.", view: "dns/view/1" }],
@@ -109,6 +114,7 @@ describe("Infoblox Universal DDI connector", () => {
     expect(r.snapshot.addresses[0]).toMatchObject({ ip: "10.50.1.10", kind: "reservation", mac: "aa:bb:cc:dd:ee:ff", hostname: "pc-10.corp.example" });
     expect(r.snapshot.records.map(x => `${x.type} ${x.name} ${x.value}`)).toEqual(["A pc-10.corp.example 10.50.1.10", "PTR 10.1.50.10.in-addr.arpa pc-10.corp.example"]);
     expect(r.snapshot.zones[0]).toMatchObject({ fqdn: "corp.example", kind: "authoritative", view: "default" });
+    expect(r.snapshot.options).toEqual([expect.objectContaining({ level: "network", network: "10.50.1.0/24", code: 3, name: "routers", value: "10.50.1.1" })]);
     expect(calls.filter(c => c.url.pathname.endsWith("/subnet")).map(c => c.url.searchParams.get("_offset"))).toEqual(["0", "2"]);
     expect(new Set(calls.map(c => c.method))).toEqual(new Set(["GET"]));
     expect(calls.every(c => c.auth === "Token key-123")).toBe(true);

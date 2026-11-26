@@ -116,3 +116,8 @@ export type ExcelExporter = (title: string, columns: { key: string; label: strin
 const ExportCtx = createContext<ExcelExporter | undefined>(undefined);
 export const ExportProvider = ExportCtx.Provider;
 export const useExcelExport = () => useContext(ExportCtx);
+/* ---------- Close the open record (breadcrumb "back to list") ---------- */
+const RecordCloseCtx = createContext(0);
+export const RecordCloseProvider = RecordCloseCtx.Provider;
+/** A number that changes every time the shell asks the open record drawer to close. */
+export const useRecordClose = () => useContext(RecordCloseCtx);

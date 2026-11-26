@@ -10,6 +10,8 @@ export interface Identity {
   /** Keycloak's email_verified claim; only a verified email links a pre-registered person. */
   emailVerified: boolean;
   name: string | null;
+  /** Identity-provider session (Keycloak sid claim), used to record sign-in and sign-out once per session. */
+  sessionId?: string | null;
 }
 
 export type TokenVerifier = (token: string) => Promise<Identity>;
@@ -32,5 +34,5 @@ export function oidcVerifier(cfg: OidcConfig): TokenVerifier {
 function toIdentity(p: JWTPayload): Identity {
   if (!p.sub) throw new Error("Token has no subject");
   const str = (v: unknown) => (typeof v === "string" ? v : null);
-  return { subject: p.sub, email: str(p["email"])?.toLowerCase() ?? null, emailVerified: p["email_verified"] === true, name: str(p["name"]) };
+  return { subject: p.sub, email: str(p["email"])?.toLowerCase() ?? null, emailVerified: p["email_verified"] === true, name: str(p["name"]), sessionId: str(p["sid"]) };
 }

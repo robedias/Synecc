@@ -18,6 +18,20 @@ export interface DeviceItem {
   vendor?: string; model?: string; os?: string; osVersion?: string; serial?: string; site?: string; status?: "up" | "down" | "unknown";
   lastSeen?: string; endOfLife?: string; licenceExpiry?: string; attributes?: Record<string, string>; interfaces?: InterfaceItem[]; ref: SourceRef;
 }
+/**
+ * DHCP option as set on the platform. level says where: server-wide, on a network (scope), on a range, on a fixed
+ * address/reservation, or for a client class. network or ip locate it so SyNECC can tie it to a subnet and site.
+ */
+export interface DhcpOptionItem {
+  level: "server" | "network" | "range" | "fixed" | "class";
+  network?: string; ip?: string; target?: string; server?: string; vendorClass?: string; userClass?: string;
+  code: number; name?: string; value: string; ref: SourceRef;
+}
+export interface DhcpLeaseItem {
+  ip: string; mac?: string; clientId?: string; hostname?: string;
+  state: "active" | "expired" | "free" | "backup" | "declined" | "abandoned" | "reserved" | "unknown";
+  starts?: string; ends?: string; server?: string; ref: SourceRef;
+}
 export interface ZoneItem { fqdn: string; kind: "authoritative" | "forward" | "delegated" | "reverse" | "conditional-forwarder" | "stub"; view?: string; signed?: boolean; ref: SourceRef }
 
 export interface Snapshot {
@@ -29,6 +43,10 @@ export interface Snapshot {
   zones: ZoneItem[];
   /** Network devices (discovery, CMDB or monitoring sources). */
   devices?: DeviceItem[];
+  /** DHCP options at every level (M06.3). */
+  options?: DhcpOptionItem[];
+  /** DHCP leases (M06.5). */
+  leases?: DhcpLeaseItem[];
 }
 
 export interface ImportIssue {

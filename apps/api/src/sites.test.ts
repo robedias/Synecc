@@ -1,0 +1,113 @@
+/** Sites and DHCP API on PGlite with demo data: the location tree, one site, leases, options, attribute names, isolation. */
+import { PGlite } from "@electric-sql/pglite";
+import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from "jose";
+import type { FastifyInstance } from "fastify";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { migrate } from "@synecc/db";
+import { DEMO_COMPANIES, demoCompanySnapshots } from "@synecc/connectors";
+import { loadSnapshot } from "@synecc/worker";
+import { buildApp } from "./app.js";
+import { oidcVerifier } from "./auth.js";
+import { enterPersonScope, type Database, type Queryable } from "./db.js";
+
+const ISSUER = "http://keycloak.test/realms/synecc";
+const pg = new PGlite();
+const ids: Record<string, string> = {};
+let app: FastifyInstance;
+let sign: (sub: string, sid?: string) => Promise<string>;
+
+const database: Database = {
+  withPerson: (identity, fn) => pg.transaction(async tx => {
+    const q: Queryable = { query: async (sql, params) => { const r = await tx.query<never>(sql, params); return { rows: r.rows, rowCount: r.affectedRows ?? r.rows.length }; } };
+    return fn(q, await enterPersonScope(q, identity));
+  }),
+  close: () => pg.close()
+};
+
+beforeAll(async () => {
+  await migrate(pg);
+  const one = async (sql: string, p: unknown[] = []) => (await pg.query<{ id: string }>(sql, p)).rows[0]!.id;
+  ids.acme = await one("INSERT INTO synecc.customer (name) VALUES ('Tailspin') RETURNING id");
+  ids.other = await one("INSERT INTO synecc.customer (name) VALUES ('Other') RETURNING id");
+  const all = await one("INSERT INTO synecc.person (idp_subject, email, display_name) VALUES ('kc-all', 'all@x.example', 'All') RETURNING id");
+  const ipam = await one("INSERT INTO synecc.person (idp_subject, email, display_name) VALUES ('kc-ipam', 'ipam@x.example', 'IPAM only') RETURNING id");
+  await one("INSERT INTO synecc.person (idp_subject, email, display_name, is_platform_admin) VALUES ('kc-admin', 'admin@x.example', 'Admin', true) RETURNING id");
+  await pg.query("INSERT INTO synecc.access_grant (customer_id, subject_person_id, role, modules) VALUES ($1, $2, 'viewer', '{ipam,dhcp,devices}'), ($1, $3, 'viewer', '{ipam}')", [ids.acme, all, ipam]);
+  const sources = demoCompanySnapshots(DEMO_COMPANIES[4]!, { seed: 5, scale: 0.1 }); // 5 sites
+  for (const [i, s] of sources.entries()) await pg.transaction(tx => loadSnapshot(tx, { customerId: ids.acme!, source: s.source, result: s.result, skipDerived: i < sources.length - 1 }));
+  const other = demoCompanySnapshots(DEMO_COMPANIES[7]!, { seed: 5, scale: 0.05 });
+  for (const [i, s] of other.entries()) await pg.transaction(tx => loadSnapshot(tx, { customerId: ids.other!, source: s.source, result: s.result, skipDerived: i < other.length - 1 }));
+  ids.otherSite = (await pg.query<{ id: string }>("SELECT id FROM synecc.site WHERE customer_id = $1 LIMIT 1", [ids.other])).rows[0]!.id;
+
+  const { publicKey, privateKey } = await generateKeyPair("RS256");
+  const jwk = { ...(await exportJWK(publicKey)), kid: "k", alg: "RS256" };
+  sign = (sub, sid) => new SignJWT({ email: `${sub}@x.example`, email_verified: true, ...(sid ? { sid } : {}) }).setProtectedHeader({ alg: "RS256", kid: "k" })
+    .setIssuer(ISSUER).setAudience("synecc-api").setSubject(sub).setIssuedAt().setExpirationTime("5m").sign(privateKey);
+  app = await buildApp({ verifyToken: oidcVerifier({ issuer: ISSUER, audience: "synecc-api", keys: createLocalJWKSet({ keys: [jwk] }) }), db: database, rateLimitPerMinute: 10000 });
+}, 240000);
+
+afterAll(async () => { await app.close(); await pg.close(); });
+
+const call = async (sub: string, method: "GET" | "POST" | "DELETE", url: string, payload?: unknown, sid?: string) =>
+  app.inject({ method, url, headers: { authorization: `Bearer ${await sign(sub, sid)}` }, ...(payload === undefined ? {} : { payload: payload as object }) });
+
+describe("sites API", () => {
+  it("lists the sites with location and counts", async () => {
+    const body = (await call("kc-all", "GET", `/api/v1/customers/${ids.acme}/sites`)).json();
+    expect(body.items).toHaveLength(5);
+    expect(body.items[0]).toMatchObject({ region: expect.any(String), country: expect.any(String), city: expect.any(String) });
+    expect(body.items.every((s: { networks: number; devices: number; leases: number }) => s.networks > 0 && s.devices > 0 && s.leases > 0)).toBe(true);
+    expect(body.unassigned.networks).toBeGreaterThan(0); // demo lab networks
+  });
+
+  it("opens one site with networks, VLANs, DHCP, devices and interfaces", async () => {
+    const list = (await call("kc-all", "GET", `/api/v1/customers/${ids.acme}/sites`)).json().items as { id: string }[];
+    const s = (await call("kc-all", "GET", `/api/v1/customers/${ids.acme}/sites/${list[0]!.id}`)).json();
+    for (const k of ["networks", "vlans", "ranges", "options", "reserved", "leases", "devices", "interfaces"]) expect(s[k].length, k).toBeGreaterThan(0);
+    const none = (await call("kc-all", "GET", `/api/v1/customers/${ids.acme}/sites/none`)).json();
+    expect(none.networks.map((n: { name: string }) => n.name)).toEqual(expect.arrayContaining(["Lab 1", "Lab 2"]));
+  });
+
+  it("an IPAM-only person sees networks and VLANs of a site but no DHCP or devices", async () => {
+    const list = (await call("kc-ipam", "GET", `/api/v1/customers/${ids.acme}/sites`)).json().items as { id: string; leases: number; devices: number }[];
+    expect(list.every(s => s.leases === 0 && s.devices === 0)).toBe(true);
+    const s = (await call("kc-ipam", "GET", `/api/v1/customers/${ids.acme}/sites/${list[0]!.id}`)).json();
+    expect(s.networks.length).toBeGreaterThan(0);
+    expect(s.vlans.length).toBeGreaterThan(0);
+    for (const k of ["ranges", "options", "leases", "devices", "interfaces"]) expect(s[k], k).toEqual([]);
+    expect((await call("kc-ipam", "GET", `/api/v1/customers/${ids.acme}/dhcp/leases`)).statusCode).toBe(403);
+  });
+
+  it("another customer's site is not found, whatever the id (IDOR)", async () => {
+    expect((await call("kc-all", "GET", `/api/v1/customers/${ids.acme}/sites/${ids.otherSite}`)).statusCode).toBe(404);
+    expect((await call("kc-all", "GET", `/api/v1/customers/${ids.other}/sites/${ids.otherSite}`)).statusCode).toBe(404);
+    expect((await call("kc-all", "GET", `/api/v1/customers/${ids.acme}/sites/not-a-uuid`)).statusCode).toBe(400);
+  });
+
+  it("lists DHCP leases and options with their subnet and site", async () => {
+    const leases = (await call("kc-all", "GET", `/api/v1/customers/${ids.acme}/dhcp/leases?state=active&limit=50`)).json();
+    expect(leases.total).toBeGreaterThan(50);
+    expect(leases.items[0]).toMatchObject({ state: "active", subnet: expect.any(String), site: expect.any(String) });
+    const options = (await call("kc-all", "GET", `/api/v1/customers/${ids.acme}/dhcp/options`)).json().items as { level: string; code: number; site: string | null }[];
+    expect(options.some(o => o.level === "server" && o.code === 6)).toBe(true);
+    expect(options.filter(o => o.level === "network").every(o => o.site)).toBe(true);
+  });
+
+  it("only administrators change location attribute names", async () => {
+    const body = { attribute: "Campus", level: "building", priority: 50 };
+    expect((await call("kc-all", "POST", "/api/v1/location-attributes", body)).statusCode).toBe(403);
+    const made = await call("kc-admin", "POST", "/api/v1/location-attributes", body);
+    expect(made.statusCode).toBe(201);
+    expect((await call("kc-all", "GET", "/api/v1/location-attributes")).json().items.some((a: { attribute: string }) => a.attribute === "Campus")).toBe(true);
+    expect((await call("kc-admin", "POST", "/api/v1/location-attributes", { ...body, attribute: "<script>" })).statusCode).toBe(400);
+    expect((await call("kc-admin", "DELETE", `/api/v1/location-attributes/${made.json().id}`)).statusCode).toBe(204);
+  });
+
+  it("records a sign-in once per session and a sign-out", async () => {
+    await call("kc-all", "GET", "/api/v1/me", undefined, "kc-session-0001");
+    await call("kc-all", "GET", "/api/v1/me", undefined, "kc-session-0001");
+    expect((await call("kc-all", "POST", "/api/v1/me/sign-out", undefined, "kc-session-0001")).statusCode).toBe(204);
+    const audit = (await call("kc-admin", "GET", "/api/v1/audit?entity=session")).json().items as { action: string; entityId: string; actorName: string }[];
+    expect(audit.map(a => `${a.action}:${a.entityId}:${a.actorName}`).sort()).toEqual(["sign_in:kc-session-0001:All", "sign_out:kc-session-0001:All"]);
+  });
+});

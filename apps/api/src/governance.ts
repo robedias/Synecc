@@ -55,7 +55,7 @@ const grantBody = z.object({
 
 const membersBody = z.object({ personIds: z.array(id).max(5000) }).strict();
 const preferencesBody = z.object({ timeZone: text(64).optional(), palette: z.string().regex(/^[a-z0-9-]{1,40}$/).optional() }).strict();
-const auditQuery = z.object({ entity: z.enum(["customer", "person", "team", "team_member", "access_grant"]).optional(), limit: z.coerce.number().int().min(1).max(500).default(100) });
+const auditQuery = z.object({ entity: z.enum(["customer", "person", "team", "team_member", "access_grant", "session", "connector", "alert_rule"]).optional(), limit: z.coerce.number().int().min(1).max(500).default(100) });
 
 const CUSTOMER_SELECT = `
   SELECT c.id, c.code, c.name, c.status, c.platforms, c.owner_team_id AS "ownerTeamId", t.name AS "ownerTeamName",
@@ -112,9 +112,17 @@ export function registerGovernance(app: FastifyInstance, db: Database): void {
 
   /* ---------- Me ---------- */
   app.get("/api/v1/me", req => run(req, async (q, personId) => {
+    // M16.2: the first call of a new identity-provider session is recorded as a sign-in (once per session id).
+    if (req.identity?.sessionId) await q.query("SELECT synecc.audit_session('sign_in', $1, $2::jsonb)", [req.identity.sessionId, JSON.stringify({ client: req.headers["user-agent"] ?? "" })]);
     const person = await one(q, `${PERSON_SELECT} WHERE p.id = $1`, [personId]);
     const grants = (await q.query(`${GRANT_SELECT} WHERE g.valid_from <= now() AND (g.valid_to IS NULL OR g.valid_to > now()) ORDER BY c.name`)).rows;
     return { person, grants };
+  }));
+
+  /** Called by the web app right before it redirects to the identity provider to sign out. */
+  app.post("/api/v1/me/sign-out", (req, reply) => run(req, async q => {
+    if (req.identity?.sessionId) await q.query("SELECT synecc.audit_session('sign_out', $1, $2::jsonb)", [req.identity.sessionId, JSON.stringify({ client: req.headers["user-agent"] ?? "" })]);
+    return reply.status(204).send();
   }));
 
   app.patch("/api/v1/me/preferences", req => run(req, async (q, personId) => {

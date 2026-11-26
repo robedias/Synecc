@@ -39,8 +39,15 @@ function Try-Collect([string]$What, [scriptblock]$Block) {
 }
 
 # ---------- DHCP (read-only) ----------
-$scopes = @(); $exclusions = @(); $reservations = @()
+$scopes = @(); $exclusions = @(); $reservations = @(); $options = @(); $leases = @()
+function Add-Options($Values, [string]$Server, [string]$Level, [string]$ScopeId, [string]$Mask, [string]$ReservedIP) {
+  foreach ($o in $Values) {
+    $script:options += [pscustomobject]@{ ServerName = $Server; Level = $Level; ScopeId = $ScopeId; SubnetMask = $Mask; ReservedIP = $ReservedIP; OptionId = $o.OptionId; Name = $o.Name
+      Value = (@($o.Value) -join ", "); VendorClass = $o.VendorClass; UserClass = $o.UserClass }
+  }
+}
 foreach ($s in $DhcpServers) {
+  Try-Collect "Server options on $s" { Add-Options (Get-DhcpServerv4OptionValue -ComputerName $s -All) $s "server" "" "" "" }
   Try-Collect "DHCP scopes on $s" {
     foreach ($sc in Get-DhcpServerv4Scope -ComputerName $s) {
       $scopes += [pscustomobject]@{ ScopeId = $sc.ScopeId; Name = $sc.Name; StartIPAddress = $sc.StartRange; EndIPAddress = $sc.EndRange; SubnetMask = $sc.SubnetMask; State = $sc.State; ServerName = $s; Description = $sc.Description; LeaseDuration = $sc.LeaseDuration; AddressFamily = "IPv4" }
@@ -52,6 +59,14 @@ foreach ($s in $DhcpServers) {
       Try-Collect "Reservations $($sc.ScopeId) on $s" {
         foreach ($rv in Get-DhcpServerv4Reservation -ComputerName $s -ScopeId $sc.ScopeId) {
           $reservations += [pscustomobject]@{ ServerName = $s; ScopeId = $sc.ScopeId; ScopeName = $sc.Name; IPAddress = $rv.IPAddress; ClientId = $rv.ClientId; Name = $rv.Name; Type = $rv.Type; Description = $rv.Description }
+          Try-Collect "Options of reservation $($rv.IPAddress) on $s" { Add-Options (Get-DhcpServerv4OptionValue -ComputerName $s -ReservedIP $rv.IPAddress) $s "fixed" "$($sc.ScopeId)" "$($sc.SubnetMask)" "$($rv.IPAddress)" }
+        }
+      }
+      Try-Collect "Options of scope $($sc.ScopeId) on $s" { Add-Options (Get-DhcpServerv4OptionValue -ComputerName $s -ScopeId $sc.ScopeId -All) $s "network" "$($sc.ScopeId)" "$($sc.SubnetMask)" "" }
+      Try-Collect "Leases $($sc.ScopeId) on $s" {
+        foreach ($l in Get-DhcpServerv4Lease -ComputerName $s -ScopeId $sc.ScopeId) {
+          $leases += [pscustomobject]@{ ServerName = $s; ScopeId = $sc.ScopeId; IPAddress = $l.IPAddress; ClientId = $l.ClientId; HostName = $l.HostName; AddressState = $l.AddressState
+            LeaseExpiryTime = $(if ($l.LeaseExpiryTime) { $l.LeaseExpiryTime.ToUniversalTime().ToString("o") } else { "" }) }
         }
       }
     }
@@ -60,6 +75,8 @@ foreach ($s in $DhcpServers) {
 Write-Export "DhcpScopes_Enhanced" $scopes @("ScopeId", "Name", "StartIPAddress", "EndIPAddress", "SubnetMask", "State", "ServerName", "Description", "LeaseDuration", "AddressFamily")
 Write-Export "DhcpExclusionRanges_Optimized" $exclusions @("DHCP_Server", "ScopeId", "ScopeName", "ExclusionStartIP", "ExclusionEndIP")
 Write-Export "DhcpReservationsV4_Optimized" $reservations @("ServerName", "ScopeId", "ScopeName", "IPAddress", "ClientId", "Name", "Type", "Description")
+Write-Export "DhcpOptionValues" $options @("ServerName", "Level", "ScopeId", "SubnetMask", "ReservedIP", "OptionId", "Name", "Value", "VendorClass", "UserClass")
+Write-Export "DhcpLeasesV4" $leases @("ServerName", "ScopeId", "IPAddress", "ClientId", "HostName", "AddressState", "LeaseExpiryTime")
 
 # ---------- DNS (read-only) ----------
 $fwd = @(); $rev = @(); $records = @()
@@ -94,8 +111,9 @@ Write-Export "DnsResourceRecords" $records @("RecordName", "RecordType", "Record
 
 # ---------- IPAM (optional, read-only) ----------
 if ($IncludeIpam) {
-  Try-Collect "IPAM subnets" { Write-Export "Subnets" (Get-IpamSubnet -AddressFamily IPv4 | Select-Object Name, NetworkId, PrefixLength, AddressCategory, AddressFamily) @("Name", "NetworkId", "PrefixLength", "AddressCategory", "AddressFamily") }
-  Try-Collect "IPAM blocks" { Write-Export "IPBlocks" (Get-IpamBlock -AddressFamily IPv4 | Select-Object Name, StartIPAddress, EndIPAddress, NetworkId, AddressCategory, AddressFamily) @("Name", "StartIPAddress", "EndIPAddress", "NetworkId", "AddressCategory", "AddressFamily") }
+  # CustomConfiguration carries the IPAM custom fields ("Site=London;Building=B1"): SyNECC reads location from them.
+  Try-Collect "IPAM subnets" { Write-Export "Subnets" (Get-IpamSubnet -AddressFamily IPv4 | Select-Object Name, NetworkId, PrefixLength, AddressCategory, AddressFamily, VlanId, CustomConfiguration) @("Name", "NetworkId", "PrefixLength", "AddressCategory", "AddressFamily", "VlanId", "CustomConfiguration") }
+  Try-Collect "IPAM blocks" { Write-Export "IPBlocks" (Get-IpamBlock -AddressFamily IPv4 | Select-Object Name, StartIPAddress, EndIPAddress, NetworkId, AddressCategory, AddressFamily, CustomConfiguration) @("Name", "StartIPAddress", "EndIPAddress", "NetworkId", "AddressCategory", "AddressFamily", "CustomConfiguration") }
   Try-Collect "IPAM addresses" { Write-Export "IPAddresses" (Get-IpamAddress -AddressFamily IPv4 | Select-Object IpAddress, AddressState, AssignmentType, DeviceName, MacAddress) @("IpAddress", "AddressState", "AssignmentType", "DeviceName", "MACAddress") }
 }
 

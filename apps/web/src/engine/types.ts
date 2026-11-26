@@ -3,7 +3,7 @@
  * the data grid, the filter panel, the record drawer and CSV export are all driven from it.
  */
 
-export type FieldType = "text" | "number" | "select" | "date" | "cidr" | "email" | "textarea" | "password";
+export type FieldType = "text" | "number" | "select" | "multiselect" | "date" | "cidr" | "email" | "textarea" | "password";
 
 /** How a field can be filtered in the advanced filter panel. */
 export type FilterKind = "text" | "select" | "range" | "date";
@@ -13,6 +13,8 @@ export interface FieldDef {
   label: string;
   type: FieldType;
   options?: readonly string[];
+  /** multiselect: label shown for each option value (the value list is stored as "a, b, c"). */
+  optionLabels?: Readonly<Record<string, string>>;
   required?: boolean;
   /** Shown as a grid column (default true). */
   inGrid?: boolean;

@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CrudPage } from "../crud/CrudPage";
 import type { EntityDef, Row } from "../engine/types";
 import type { ApiClient } from "./api";
+import { LocationSection } from "./Sites";
 
 export const FINDING_LABELS: Record<string, string> = {
   IP_CONFLICT: "IP conflict (different MACs)",
@@ -28,7 +29,12 @@ export const FINDING_LABELS: Record<string, string> = {
   LICENCE_EXPIRED: "Licence expired",
   DEVICE_DOWN: "Device down",
   DEVICE_NOT_IN_DNS: "Device without DNS name",
-  DEVICE_NOT_IN_IPAM: "Device address not in IPAM"
+  DEVICE_NOT_IN_IPAM: "Device address not in IPAM",
+  SITE_ATTRIBUTE_CONFLICT: "Site attributes disagree",
+  NETWORK_WITHOUT_SITE: "Network without a site",
+  DEVICE_SITE_MISMATCH: "Device in another site's subnet",
+  DHCP_ROUTER_OUTSIDE_SUBNET: "DHCP router outside its subnet",
+  DHCP_LEASE_CONFLICT: "Lease on a reserved address"
 };
 const SEVERITY = (s: string) => (s === "critical" ? "Critical" : s === "warning" ? "Warning" : "Info");
 const pct = (used: number | null | undefined, usable: number | null | undefined) => (used == null || !usable ? undefined : Math.min(100, Math.round((100 * used) / usable)));
@@ -61,7 +67,7 @@ const findingEntity: EntityDef = {
     { key: "check", label: "Check", type: "select", options: Object.values(FINDING_LABELS), filter: "select" },
     { key: "subject", label: "Object", type: "text", mono: true, filter: "text" },
     { key: "detail", label: "Detail", type: "text", filter: "text" },
-    { key: "objectType", label: "Type", type: "select", options: ["subnet", "address", "range", "record", "zone"], filter: "select" },
+    { key: "objectType", label: "Type", type: "select", options: ["subnet", "address", "range", "record", "zone", "device", "site", "option", "lease"], filter: "select" },
     { key: "sources", label: "Platforms", type: "text", filter: "text" },
     { key: "module", label: "Module", type: "text", filter: "text" }
   ],
@@ -171,12 +177,13 @@ export function Records({ api, customerId, onRecordTitle, onDirtyChange }: Commo
 }
 
 /* ---------- IP addresses (M05.3) ---------- */
-interface ApiAddress { ip: string; kinds: string[]; sources: string[]; macs: string[]; hosts: string[]; names: string[] | null; ptr: string[] | null; device: string | null; subnet: string | null; codes: string[] | null }
+interface ApiAddress { ip: string; kinds: string[]; sources: string[]; macs: string[]; hosts: string[]; names: string[] | null; ptr: string[] | null; device: string | null; subnet: string | null; site: string | null; codes: string[] | null }
 const addressEntity: EntityDef = {
   id: "addresses", singular: "IP address", plural: "IP addresses", readOnly: true, readOnlyReason: "Joined from every platform of this customer. SyNECC v1 never writes back.",
   fields: [
     { key: "ip", label: "Address", type: "text", mono: true, filter: "text" },
     { key: "subnet", label: "Subnet", type: "text", mono: true, filter: "text" },
+    { key: "site", label: "Site", type: "text", filter: "text" },
     { key: "hosts", label: "Host name (IPAM)", type: "text", filter: "text" },
     { key: "names", label: "DNS (A/AAAA)", type: "text", mono: true, filter: "text" },
     { key: "ptr", label: "Reverse (PTR)", type: "text", mono: true, filter: "text" },
@@ -191,9 +198,10 @@ const addressEntity: EntityDef = {
   blank: () => ({})
 };
 
-export function Addresses({ api, customerId, onRecordTitle, onDirtyChange }: Common) {
+/** Address inventory (M05.3); with `reserved` it is the DHCP screen of fixed addresses and reservations (M06.2). */
+export function Addresses({ api, customerId, onRecordTitle, onDirtyChange, reserved }: Common & { reserved?: boolean }) {
   const [q, setQ] = useState("");
-  const [kind, setKind] = useState("");
+  const [kind, setKind] = useState(reserved ? "fixed,host,reservation" : "");
   const [applied, setApplied] = useState({ q: "", kind: "" });
   useEffect(() => { const t = setTimeout(() => setApplied({ q, kind }), 400); return () => clearTimeout(t); }, [q, kind]);
   const params = new URLSearchParams({ limit: "5000", ...(applied.q ? { q: applied.q } : {}), ...(applied.kind ? { kind: applied.kind } : {}) });
@@ -201,7 +209,7 @@ export function Addresses({ api, customerId, onRecordTitle, onDirtyChange }: Com
   const rows = useMemo<Row[]>(() => (data?.items ?? []).map(a => {
     const codes = a.codes ?? [];
     return {
-      id: a.ip, ip: a.ip, subnet: a.subnet ?? undefined, hosts: a.hosts.join(", ") || undefined, names: (a.names ?? []).join(", ") || undefined,
+      id: a.ip, ip: a.ip, subnet: a.subnet ?? undefined, site: a.site ?? undefined, hosts: a.hosts.join(", ") || undefined, names: (a.names ?? []).join(", ") || undefined,
       ptr: (a.ptr ?? []).join(", ") || undefined, macs: a.macs.join(", ") || undefined, kinds: a.kinds.join(", "), device: a.device ?? undefined,
       health: codes.includes("IP_CONFLICT") ? "Warning" : codes.length ? "Info" : "OK", issues: codes.map(c => FINDING_LABELS[c] ?? c).join("; ") || undefined,
       sources: a.sources.join(", ")
@@ -212,11 +220,12 @@ export function Addresses({ api, customerId, onRecordTitle, onDirtyChange }: Com
       {error && <p className="notice error-note">{error}</p>}
       <div className="server-search">
         <label>Search all addresses <input type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Address prefix, host name or MAC, for example 10.12. or printer" /></label>
-        <label>Type <select value={kind} onChange={e => setKind(e.target.value)}><option value="">Any</option><option value="ipam">IPAM</option><option value="fixed">Fixed</option><option value="host">Host</option><option value="reservation">Reservation</option></select></label>
+        <label>Type <select value={kind} onChange={e => setKind(e.target.value)}>{reserved ? <option value="fixed,host,reservation">Fixed and reservations</option> : <option value="">Any</option>}{!reserved && <option value="ipam">IPAM</option>}<option value="fixed">Fixed</option><option value="host">Host</option><option value="reservation">Reservation</option></select></label>
         {data && <span className="muted small">{fmt(data.total)} address{data.total === 1 ? "" : "es"}{data.total > rows.length ? `, showing the first ${fmt(rows.length)}` : ""}{data.access.dns ? "" : " · no DNS access: names hidden"}</span>}
       </div>
-      <CrudPage entity={addressEntity} rows={rows} setRows={() => undefined} roleCanEdit={false} title="IP addresses" loading={loading}
-        description="Every address known in any platform, one row per IP: IPAM and DHCP records, DNS names both ways, MAC, the device that owns it and the subnet it sits in."
+      <CrudPage entity={addressEntity} rows={rows} setRows={() => undefined} roleCanEdit={false} title={reserved ? "Fixed addresses and reservations" : "IP addresses"} loading={loading}
+        description={reserved ? "Every fixed address, host address and DHCP reservation from every platform, with MAC, DNS names, subnet, site and findings (for example a reservation inside a dynamic pool or a lease for another MAC)."
+          : "Every address known in any platform, one row per IP: IPAM and DHCP records, DNS names both ways, MAC, the device that owns it, the subnet and site it sits in."}
         onRecordTitle={onRecordTitle} onDirtyChange={onDirtyChange} />
     </>
   );
@@ -225,7 +234,7 @@ export function Addresses({ api, customerId, onRecordTitle, onDirtyChange }: Com
 /* ---------- Devices (M09.1) ---------- */
 interface ApiDevice { id: string; hostname: string; mgmtIp: string | null; role: string; vendor: string | null; model: string | null; os: string | null; osVersion: string | null;
   serial: string | null; site: string | null; status: string; lastSeen: string | null; endOfLife: string | null; licenceExpiry: string | null; source: string; interfaces: number;
-  codes: string[] | null; findings: number; worst: number | null }
+  codes: string[] | null; findings: number; worst: number | null; location: Record<string, string>; attributes: Record<string, string>; siteName: string | null }
 const deviceEntity: EntityDef = {
   id: "devices", singular: "device", plural: "devices", readOnly: true, readOnlyReason: "Discovered or imported devices. SyNECC v1 never changes device configuration.",
   fields: [
@@ -236,6 +245,8 @@ const deviceEntity: EntityDef = {
     { key: "model", label: "Model", type: "text", filter: "text" },
     { key: "osVersion", label: "OS version", type: "text", filter: "text" },
     { key: "site", label: "Site", type: "text", filter: "text" },
+    { key: "location", label: "Location", type: "text", filter: "text", inGrid: false },
+    { key: "declaredSite", label: "Site on the device", type: "text", filter: "text", inGrid: false },
     { key: "status", label: "Status", type: "select", options: ["Up", "Down", "Unknown"], filter: "select" },
     { key: "health", label: "Health", type: "select", options: ["Critical", "Warning", "Info", "OK"], filter: "select" },
     { key: "issues", label: "Findings", type: "text", filter: "text" },
@@ -273,7 +284,9 @@ export function Devices({ api, customerId, onRecordTitle, onDirtyChange }: Commo
   const { data, error, loading } = useLoad<{ items: ApiDevice[] }>(api, customerId ? `/customers/${customerId}/devices` : undefined);
   const rows = useMemo<Row[]>(() => (data?.items ?? []).map(d => ({
     id: d.id, hostname: d.hostname, mgmtIp: d.mgmtIp ?? undefined, role: capWord(d.role), vendor: d.vendor ?? undefined, model: d.model ?? undefined,
-    osVersion: [d.os, d.osVersion].filter(Boolean).join(" ") || undefined, site: d.site ?? undefined, status: capWord(d.status),
+    osVersion: [d.os, d.osVersion].filter(Boolean).join(" ") || undefined, site: d.siteName ?? d.site ?? undefined, declaredSite: d.site ?? undefined,
+    location: [d.location?.region, d.location?.country, d.location?.state, d.location?.city].filter(Boolean).join(" › ") || undefined,
+    attrs: JSON.stringify(d.attributes ?? {}), loc: JSON.stringify(d.location ?? {}), status: capWord(d.status),
     health: d.worst === 1 ? "Critical" : d.worst === 2 ? "Warning" : d.worst === 3 ? "Info" : "OK",
     issues: (d.codes ?? []).map(c => FINDING_LABELS[c] ?? c).join("; ") || undefined,
     endOfLife: d.endOfLife?.slice(0, 10), licenceExpiry: d.licenceExpiry?.slice(0, 10), serial: d.serial ?? undefined,
@@ -285,7 +298,7 @@ export function Devices({ api, customerId, onRecordTitle, onDirtyChange }: Commo
       <CrudPage entity={deviceEntity} rows={rows} setRows={() => undefined} roleCanEdit={false} title="Devices" loading={loading}
         description="Routers, switches, firewalls and controllers with lifecycle, licence and health. Open a device to see its interfaces and the subnets they sit in."
         onRecordTitle={onRecordTitle} onDirtyChange={onDirtyChange}
-        extra={customerId ? row => <DeviceInterfaces api={api} customerId={customerId} deviceId={row.id} /> : undefined} />
+        extra={customerId ? row => <><LocationSection row={row} /><DeviceInterfaces api={api} customerId={customerId} deviceId={row.id} /></> : undefined} />
     </>
   );
 }

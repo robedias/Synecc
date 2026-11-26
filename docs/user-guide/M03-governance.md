@@ -29,4 +29,10 @@ Multi-tenancy, Role-based access control, Attribute scope (customer x module), L
 
 ## How-to
 
-_To be written when the module is built._
+### Give a team or a person access (M03.3)
+
+1. Open **Governance > Directory > Teams** (or **People**) and open the team or person.
+2. The **Access** section at the bottom lists every grant: customer, modules, role, validity and state.
+3. Platform administrators click **Grant access**, choose the customer and role, tick the **modules** (DNS, DHCP, IPAM, Devices, Audit, Planning, Reports, Alerts, Security, Logs, Tickets), set optional dates and click **Grant**. The pencil changes a grant; the bin revokes it after a confirmation.
+4. **Governance > Access > Access grants** lists every grant of every team and person, with the same module checkboxes in its form.
+5. Changes apply on the person's next request. A team grant applies to every member of the team.

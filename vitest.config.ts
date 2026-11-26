@@ -16,6 +16,8 @@ export default defineConfig({
   test: {
     include: ["packages/*/src/**/*.test.ts", "apps/*/src/**/*.test.ts", "tests/**/*.test.ts"],
     environment: "node",
-    testTimeout: 30000
+    testTimeout: 30000,
+    // Each suite migrates its own in-memory PostgreSQL (PGlite); under a full parallel run setup can take a while.
+    hookTimeout: 180000
   }
 });

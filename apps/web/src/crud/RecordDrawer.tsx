@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Lock, X } from "lucide-react";
-import { isDirty, normalize, validate, valuesOf, type Values } from "../engine/form";
+import { isDirty, normalize, splitList, validate, valuesOf, type Values } from "../engine/form";
 import type { EntityDef, Row } from "../engine/types";
 import { UNSAVED, useConfirm } from "../shell/common";
 
@@ -104,9 +104,22 @@ export function RecordDrawer({ entity, mode, row, position, onMove, onSave, onSa
             };
             const set = (val: string) => setValues(p => ({ ...p, [f.key]: val }));
             return (
-              <div key={f.key} className={`field ${f.type === "textarea" ? "wide" : ""}`}>
-                <label htmlFor={common.id}>{f.label}{f.required && !readOnly && !f.readOnly && <span className="req" aria-hidden="true"> *</span>}</label>
-                {f.type === "select" ? (
+              <div key={f.key} className={`field ${f.type === "textarea" || f.type === "multiselect" ? "wide" : ""}`}>
+                <label id={`lbl-${f.key}`} htmlFor={f.type === "multiselect" ? undefined : common.id}>{f.label}{f.required && !readOnly && !f.readOnly && <span className="req" aria-hidden="true"> *</span>}</label>
+                {f.type === "multiselect" ? (
+                  <div className="checks" role="group" aria-labelledby={`lbl-${f.key}`} id={common.id}>
+                    {f.options?.map(o => {
+                      const on = splitList(v).includes(o);
+                      return (
+                        <label key={o} className={`check ${on ? "on" : ""}`}>
+                          <input type="checkbox" checked={on} disabled={common.disabled}
+                            onChange={e => set((f.options ?? []).filter(x => (x === o ? e.target.checked : splitList(v).includes(x))).join(", "))} />
+                          {f.optionLabels?.[o] ?? o}
+                        </label>
+                      );
+                    })}
+                  </div>
+                ) : f.type === "select" ? (
                   <select {...common} value={v === undefined ? "" : String(v)} onChange={e => set(e.target.value)}>
                     <option value="">{f.required ? "Choose…" : "None"}</option>
                     {f.options?.map(o => <option key={o} value={o}>{o}</option>)}

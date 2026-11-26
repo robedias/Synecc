@@ -19,6 +19,7 @@ export function validate(fields: readonly FieldDef[], values: Values): Record<st
     else if (f.type === "number" && !Number.isFinite(Number(s))) errors[f.key] = "Enter a number.";
     else if (f.type === "date" && !ISO_DATE.test(s)) errors[f.key] = "Use the format YYYY-MM-DD.";
     else if (f.type === "select" && f.options && !f.options.includes(s)) errors[f.key] = "Pick a value from the list.";
+    else if (f.type === "multiselect" && f.options && splitList(s).some(x => !f.options!.includes(x))) errors[f.key] = "Pick values from the list.";
     else if (f.type === "cidr") {
       try { parsePrefix(s); } catch (e) { errors[f.key] = e instanceof Error ? e.message : "Enter a valid prefix."; }
     }
@@ -37,6 +38,9 @@ export function normalize(fields: readonly FieldDef[], values: Values): Values {
   }
   return out;
 }
+
+/** A multiselect value: "a, b" -> ["a", "b"]. */
+export const splitList = (v: unknown): string[] => String(v ?? "").split(/[\s,;]+/).map(x => x.trim()).filter(Boolean);
 
 export function isDirty(fields: readonly FieldDef[], initial: Values, current: Values): boolean {
   const s = (v: unknown) => (v === undefined || v === null ? "" : String(v).trim());

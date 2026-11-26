@@ -12,11 +12,11 @@ Generated from `synecc-catalog.json` (version 0.8.0-p2, updated 2026-11-24). Do 
 | M02 | Identity and access | Platform | P1 | MVP | 32% |
 | M03 | Governance | Platform | P1 | MVP | 45% |
 | M04 | Data integration and connectors | Data | P1 | MVP | 54% |
-| M05 | IPAM | Core DDI | P2 | MVP | 51% |
-| M06 | DHCP | Core DDI | P2 | MVP | 32% |
+| M05 | IPAM | Core DDI | P2 | MVP | 52% |
+| M06 | DHCP | Core DDI | P2 | MVP | 60% |
 | M07 | DNS | Core DDI | P2 | MVP | 32% |
 | M08 | Network discovery | Network | P4 | Later | 0% |
-| M09 | Network asset inventory | Network | P2 | MVP | 30% |
+| M09 | Network asset inventory | Network | P2 | MVP | 40% |
 | M10 | Topology and network explorer | Network | P4 | Later | 0% |
 | M11 | Network planning and architecture | Network | P2 | MVP | 20% |
 | M12 | Overview and analytics dashboards | Insight | P2 | MVP | 25% |
@@ -52,7 +52,7 @@ The persistent frame every screen lives in: app switcher, top bar with breadcrum
 
 | Submodule | Stage | Functions | Objects | Stitch screens |
 | --- | --- | --- | --- | --- |
-| M01.1 App shell and navigation | Built | App switcher (3x3 grid, top left) swaps the sidebar between module contexts without reloading; Top bar: breadcrumbs, global search (Ctrl+K), customer switcher, world clocks, notifications, light/dark toggle, profile; Collapsible sidebar: icons only when collapsed, floating submenu on hover; Accordion groups with indented submenus; Favorites (up to 5 pinned screens) and recent screens on top of the sidebar | Module context, Navigation group, Navigation item, Favorite, Recent screen, User preference | dashboard_1_executive_overview |
+| M01.1 App shell and navigation | Built | App switcher (3x3 grid, top left) swaps the sidebar between module contexts without reloading; Top bar: breadcrumbs, global search (Ctrl+K), customer switcher, world clocks, notifications, light/dark toggle, profile; Collapsible sidebar: icons only when collapsed, floating submenu on hover; Accordion groups with indented submenus; Favorites (up to 5 pinned screens) and recent screens on top of the sidebar; Breadcrumbs are links: the module opens a map of every module and screen, the group lists its screens, the screen closes the open record; Back button and Alt+Left return to the previous screen | Module context, Navigation group, Navigation item, Favorite, Recent screen, User preference | dashboard_1_executive_overview |
 | M01.2 Palettes and appearance | Built | Five palettes, one default; Dropdown switcher in the top-right corner; Choice saved to the user profile | Palette, Design token | appearance_interface_settings |
 | M01.3 Global search | Designed | Command palette (Ctrl+K): jump to any screen, record or action by keywords; Search by IP, CIDR, MAC, hostname, zone, device (server-side index in P2); Results limited to customers and modules the user is granted | Search index entry | search_index_configuration |
 | M01.4 Standard CRUD engine (data grid + drawer) | Built | Data grid: instant search, column filters, advanced filter panel, sorting, 10/25/50/100 rows, compact or comfortable density; Bulk actions on selected rows: export CSV, change status, delete (with confirmation); Row actions: edit (pencil) or view (eye) when the role cannot edit; delete (bin) always asks first; Record drawer with Previous / Next across the filtered list; Fixed action bar: Save (Ctrl+S), Save and new, Cancel (Esc) with unsaved-changes warning, Delete on the opposite side; Add with Alt+N; toasts confirm every save; Platform data (DNS, DHCP, IPAM) opens in view mode only: v1 never writes back | Entity definition, Grid query, Saved view, Bulk action, Record form |  |
@@ -104,7 +104,7 @@ Decides who sees what: customers, teams, people and access grants per customer a
 | --- | --- | --- | --- | --- |
 | M03.1 Customers and onboarding | Built | Create customer; Brands, regions and sites under a customer; Onboarding checklist (connectors, users, first import) | Customer, Brand, Region, Site | tenant_onboarding_hub, dashboard_9_multi_tenancy, dashboard_9_multi_tenancy_management |
 | M03.2 Teams and people | Built | Create teams; Add Systal or customer people to teams; Customer admins manage their own people | Team, Person, Team membership | user_management_dashboard |
-| M03.3 Access matrix | Built | Grant a team or person a role on a customer; Limit a grant to modules (DNS, DHCP, IPAM, Devices, Audit); Validity dates; Effective-access preview | Access grant, Role, Module scope | rbac_configuration |
+| M03.3 Access matrix | Built | Grant a team or person a role on a customer; Limit a grant to modules (DNS, DHCP, IPAM, Devices, Audit); Validity dates; Effective-access preview; Access section in every team and person: see their grants, grant access with module checkboxes, change or revoke | Access grant, Role, Module scope | rbac_configuration |
 | M03.4 Access review | Not started | Periodic review of grants; Report of grants per customer; RBAC change history | Access review | rbac_change_audit |
 
 ## M04 Data integration and connectors
@@ -172,6 +172,7 @@ Every IPv4 and IPv6 block, subnet and address per customer, with hierarchy, util
 | M05.5 Reclamation | Built | Stale addresses (not seen, no lease, no DNS); Reclaim candidates report | Reclaim candidate | ip_lifecycle_reclamation |
 | M05.6 IPv6 and VLAN views | Not started | IPv6 prefix hierarchy; Dual-stack mapping; VLAN to subnet distribution | IPv6 prefix, VLAN | dashboard_14_ipv6_management, ipv6_global_transition, ipv4_ipv6_subnet_mapper, vlan_logical_distribution, asset_aware_subnet_intelligence |
 | M05.7 Network-to-endpoint correlation | Built | Open a subnet and see every endpoint in it: IPAM addresses, DHCP leases and reservations, DNS records and CMDB items; Join on (customer, IP address): IP <-> DNS A/AAAA and PTR records <-> CMDB configuration item <-> device interface; Findings: A record with no matching PTR, PTR with no A record, A record pointing outside every known subnet, CMDB item with an IP in no subnet, IP in use but not in IPAM; Same view from any side: open a DNS record, an IP or a CMDB item and see its subnet, names and owner | Endpoint, Correlation link, Correlation finding, CMDB configuration item |  |
+| M05.8 Network attributes | Built | Every attribute the platform sends on a network or container (extensible attributes, tags, custom fields) shown in the subnet detail; Location of each network (region, country, state, city, site, building, address), own or inherited from the container above; Check: network without any site attribute on it or above it | Subnet attribute |  |
 
 ## M06 DHCP
 
@@ -193,10 +194,10 @@ Scopes and ranges, reservations, exclusions and options across all DHCP platform
 | Submodule | Stage | Functions | Objects | Stitch screens |
 | --- | --- | --- | --- | --- |
 | M06.1 DHCP overview and pool utilization | Built | Utilization per range and scope; Pools above 70/85/90%; Per-server view | Scope, Range, Server | dashboard_3_dhcp_operations_center, dhcp_operations_center, dhcp_pool_utilization, dhcp_scope_analytics |
-| M06.2 Reservations | Specified | All reservations and fixed addresses; Reservation outside range or duplicated MAC | Reservation, Fixed address | dashboard_16_dhcp_reservation_manager, dhcp_reservation_manager |
-| M06.3 Options | Specified | Options per scope, range and server; Differences from the customer standard | DHCP option | dhcp_option_management |
+| M06.2 Reservations | Built | All fixed addresses, host addresses and reservations with MAC, DNS names, subnet and site; Reservation inside a dynamic pool, duplicated MAC, lease for another MAC on a reserved address | Reservation, Fixed address | dashboard_16_dhcp_reservation_manager, dhcp_reservation_manager |
+| M06.3 Options | Built | Options per server, client class, network (scope), range and fixed address: code, name, value, vendor and user class; Each option tied to its subnet and site; Check: option 3 (routers) outside its subnet; Differences from a customer standard (later) | DHCP option | dhcp_option_management |
 | M06.4 Failover and conflicts | Built | Failover relationships; Address conflicts and declines | Failover relationship | dhcp_failover_status, dhcp_conflict_monitor |
-| M06.5 Lease and client insight | Not started | Lease history from imports; Client types from fingerprints | Lease, DHCP fingerprint | dhcp_lease_activity, dhcp_client_insights |
+| M06.5 Lease and client insight | Built | Leases from every DHCP server with state, MAC, host name, start and end, server; Each lease tied to its subnet, range and site; Check: active lease for another MAC on a fixed or reserved address; Lease history and client fingerprints (later) | Lease, DHCP fingerprint | dhcp_lease_activity, dhcp_client_insights |
 
 ## M07 DNS
 
@@ -268,7 +269,7 @@ Every device and interface per customer, from DDI data first and discovery later
 | Submodule | Stage | Functions | Objects | Stitch screens |
 | --- | --- | --- | --- | --- |
 | M09.1 Device list and detail | Built | Devices correlated from fixed addresses, host records, reservations; Device page with IPs, names, leases, site | Device, Interface, MAC address | dashboard_7_device_inventory, overall_inventory_hub |
-| M09.2 Locations and sites | Specified | Customer > region > site > building tree; Subnets and devices per site | Region, Site, Building | location_hierarchy_explorer |
+| M09.2 Locations and sites | Built | Region > Country > State > City > Site tree per customer, built after every import from platform attributes; Attribute names mapped to location levels: Infoblox extensible attributes, Universal DDI tags, Microsoft IPAM custom fields, CMDB and discovery fields; defaults plus per-customer names (Administration > Location attributes); Networks inherit missing levels from the closest container; devices take their own site, else the site of their management subnet; Automatic cross-reference per site: networks, VLANs, DHCP ranges, options, fixed addresses, reservations, leases, devices and interfaces; Checks: site attributes that disagree between platforms, devices declaring another site than their subnet; Site drill-down screen and the Sites and locations report (Excel, Word, CSV, HTML), filtered by grants | Site, Location attribute name, VLAN | location_hierarchy_explorer |
 | M09.3 Vendors and lifecycle | Designed | Manufacturer distribution; End-of-sale and end-of-life tracking | Manufacturer, Model, Lifecycle date | global_manufacturer_map, hardware_lifecycle_tracker |
 | M09.4 Unmanaged asset triage | Not started | Devices seen but not registered; Assign owner or mark as known | Triage item | unmanaged_asset_triage, global_asset_aware_intelligence |
 
@@ -361,7 +362,7 @@ Report library, scheduled delivery and exports so every dashboard can become a d
 
 | Submodule | Stage | Functions | Objects | Stitch screens |
 | --- | --- | --- | --- | --- |
-| M13.1 Report library and exports | Built | CSV and Excel (.xlsx) export from every table (filtered rows, or the selected rows); Seven ready-made reports: executive summary, subnet inventory, issues and conflicts, devices and lifecycle, DNS zones, open alerts, managed data per company; Report export to Excel (summary sheet plus one sheet per table), Word (.docx), CSV and HTML; Reports and exports contain only the companies and modules the user is granted; CSV cells are protected against formula injection; PDF: print the HTML report from the browser (native PDF later); Plan export (M11) when plans are built | Report template, Report run |  |
+| M13.1 Report library and exports | Built | CSV and Excel (.xlsx) export from every table (filtered rows, or the selected rows); Seven ready-made reports: executive summary, subnet inventory, issues and conflicts, devices and lifecycle, DNS zones, open alerts, managed data per company; Sites and locations report, and DHCP scopes, options and leases report; Report export to Excel (summary sheet plus one sheet per table), Word (.docx), CSV and HTML; Reports and exports contain only the companies and modules the user is granted; CSV cells are protected against formula injection; PDF: print the HTML report from the browser (native PDF later); Plan export (M11) when plans are built | Report template, Report run |  |
 | M13.2 Scheduled reports | Not started | Daily, weekly, monthly schedules; Recipients from governance | Schedule |  |
 | M13.3 Compliance reports | Not started | Framework mapping; Evidence packs | Control, Evidence | dashboard_11_compliance_reporting, security_compliance_audit, dns_compliance_audit_monitor, inventory_compliance_audit |
 
@@ -437,7 +438,7 @@ Immutable record of logins, governance changes, imports and every data change de
 | Submodule | Stage | Functions | Objects | Stitch screens |
 | --- | --- | --- | --- | --- |
 | M16.1 Change log | Specified | Filter by customer, module, object, import run; Before/after diff | Audit event, Change | dashboard_6_audit_change_management, configuration_change_audit |
-| M16.2 Access audit | Designed | Logins, failures, MFA events; Who viewed which customer | Access event | user_access_audit, access_control_audit |
+| M16.2 Access audit | Designed | Sign-in (once per identity-provider session) and sign-out recorded in the audit log (built); Logins, failures, MFA events; Who viewed which customer | Access event | user_access_audit, access_control_audit |
 | M16.3 Domain audits and summary | Not started | Saved filters for DNS, DHCP, IPAM, policy, infra; SIEM export | Saved filter | dns_record_audit, dhcp_scope_audit, ipam_allocation_audit, policy_changes_audit, system_infra_audit, global_audit_summary, dashboard_23_user_activity_dashboard, dashboard_8_user_activity, audit_policy_manager |
 | M16.4 Syslog ingestion at scale | Specified | Receive syslog (RFC 5424 / RFC 3164) over UDP, TCP and TLS; Target throughput of millions of rows per second with horizontal scaling; Store in a columnar log database partitioned by customer and day; Retention and down-sampling policies | Log source, Log event, Partition | global_audit_summary |
 | M16.5 Log analytics, patterns and regex filters | Specified | Regular-expression filters and saved searches; Automatic pattern (template) mining to group millions of lines; Drop or mask rows by rule before storage; Scheduled log reports | Filter, Pattern, Log report | policy_changes_audit |

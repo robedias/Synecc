@@ -137,7 +137,8 @@
             "Top bar: breadcrumbs, global search (Ctrl+K), customer switcher, world clocks, notifications, light/dark toggle, profile",
             "Collapsible sidebar: icons only when collapsed, floating submenu on hover",
             "Accordion groups with indented submenus",
-            "Favorites (up to 5 pinned screens) and recent screens on top of the sidebar"
+            "Favorites (up to 5 pinned screens) and recent screens on top of the sidebar",
+            "Breadcrumbs are links: the module opens a map of every module and screen, the group lists its screens, the screen closes the open record; Back button and Alt+Left return to the previous screen"
           ],
           "objects": [
             "Module context",
@@ -458,7 +459,8 @@
             "Grant a team or person a role on a customer",
             "Limit a grant to modules (DNS, DHCP, IPAM, Devices, Audit)",
             "Validity dates",
-            "Effective-access preview"
+            "Effective-access preview",
+            "Access section in every team and person: see their grants, grant access with module checkboxes, change or revoke"
           ],
           "objects": [
             "Access grant",
@@ -912,6 +914,21 @@
           ],
           "screens": [],
           "help": "Open a subnet and choose the Endpoints tab to see every address with its DNS names and CMDB item side by side. Mismatches are flagged in the Findings column."
+        },
+        {
+          "id": "M05.8",
+          "name": "Network attributes",
+          "stage": "Built",
+          "functions": [
+            "Every attribute the platform sends on a network or container (extensible attributes, tags, custom fields) shown in the subnet detail",
+            "Location of each network (region, country, state, city, site, building, address), own or inherited from the container above",
+            "Check: network without any site attribute on it or above it"
+          ],
+          "objects": [
+            "Subnet attribute"
+          ],
+          "screens": [],
+          "help": "IPAM > Subnets: open a subnet and read Location and attributes. Levels missing on the network come from the closest container above it."
         }
       ]
     },
@@ -989,10 +1006,10 @@
         {
           "id": "M06.2",
           "name": "Reservations",
-          "stage": "Specified",
+          "stage": "Built",
           "functions": [
-            "All reservations and fixed addresses",
-            "Reservation outside range or duplicated MAC"
+            "All fixed addresses, host addresses and reservations with MAC, DNS names, subnet and site",
+            "Reservation inside a dynamic pool, duplicated MAC, lease for another MAC on a reserved address"
           ],
           "objects": [
             "Reservation",
@@ -1002,15 +1019,17 @@
             "dashboard_16_dhcp_reservation_manager",
             "dhcp_reservation_manager"
           ],
-          "help": "DHCP > Reservations lists every reserved address; filter by MAC, name or scope."
+          "help": "DHCP > Fixed addresses and reservations. Search on the server by address, host name or MAC."
         },
         {
           "id": "M06.3",
           "name": "Options",
-          "stage": "Specified",
+          "stage": "Built",
           "functions": [
-            "Options per scope, range and server",
-            "Differences from the customer standard"
+            "Options per server, client class, network (scope), range and fixed address: code, name, value, vendor and user class",
+            "Each option tied to its subnet and site",
+            "Check: option 3 (routers) outside its subnet",
+            "Differences from a customer standard (later)"
           ],
           "objects": [
             "DHCP option"
@@ -1018,7 +1037,7 @@
           "screens": [
             "dhcp_option_management"
           ],
-          "help": "DHCP > Options compares scope options with the customer's standard set."
+          "help": "DHCP > DHCP options. Filter by level, option code or site; the site detail shows the options of its scopes."
         },
         {
           "id": "M06.4",
@@ -1040,10 +1059,12 @@
         {
           "id": "M06.5",
           "name": "Lease and client insight",
-          "stage": "Not started",
+          "stage": "Built",
           "functions": [
-            "Lease history from imports",
-            "Client types from fingerprints"
+            "Leases from every DHCP server with state, MAC, host name, start and end, server",
+            "Each lease tied to its subnet, range and site",
+            "Check: active lease for another MAC on a fixed or reserved address",
+            "Lease history and client fingerprints (later)"
           ],
           "objects": [
             "Lease",
@@ -1053,7 +1074,7 @@
             "dhcp_lease_activity",
             "dhcp_client_insights"
           ],
-          "help": "Requires lease data from a live connector."
+          "help": "DHCP > Leases. Search on the server by address, host name or MAC, and filter by state."
         }
       ]
     },
@@ -1387,20 +1408,24 @@
         {
           "id": "M09.2",
           "name": "Locations and sites",
-          "stage": "Specified",
+          "stage": "Built",
           "functions": [
-            "Customer > region > site > building tree",
-            "Subnets and devices per site"
+            "Region > Country > State > City > Site tree per customer, built after every import from platform attributes",
+            "Attribute names mapped to location levels: Infoblox extensible attributes, Universal DDI tags, Microsoft IPAM custom fields, CMDB and discovery fields; defaults plus per-customer names (Administration > Location attributes)",
+            "Networks inherit missing levels from the closest container; devices take their own site, else the site of their management subnet",
+            "Automatic cross-reference per site: networks, VLANs, DHCP ranges, options, fixed addresses, reservations, leases, devices and interfaces",
+            "Checks: site attributes that disagree between platforms, devices declaring another site than their subnet",
+            "Site drill-down screen and the Sites and locations report (Excel, Word, CSV, HTML), filtered by grants"
           ],
           "objects": [
-            "Region",
             "Site",
-            "Building"
+            "Location attribute name",
+            "VLAN"
           ],
           "screens": [
             "location_hierarchy_explorer"
           ],
-          "help": "Devices > Locations. Pick a site to see its networks and devices."
+          "help": "IPAM > Sites and locations. Open a region, country, state or city in the tree to compare its sites, or open a site to see its networks, VLANs, DHCP ranges and options, fixed addresses, leases, devices, interfaces and findings. Location comes from the platforms' attributes; administrators map attribute names under Administration > Integration > Location attributes."
         },
         {
           "id": "M09.3",
@@ -1836,6 +1861,7 @@
           "functions": [
             "CSV and Excel (.xlsx) export from every table (filtered rows, or the selected rows)",
             "Seven ready-made reports: executive summary, subnet inventory, issues and conflicts, devices and lifecycle, DNS zones, open alerts, managed data per company",
+            "Sites and locations report, and DHCP scopes, options and leases report",
             "Report export to Excel (summary sheet plus one sheet per table), Word (.docx), CSV and HTML",
             "Reports and exports contain only the companies and modules the user is granted; CSV cells are protected against formula injection",
             "PDF: print the HTML report from the browser (native PDF later)",
@@ -2216,6 +2242,7 @@
           "name": "Access audit",
           "stage": "Designed",
           "functions": [
+            "Sign-in (once per identity-provider session) and sign-out recorded in the audit log (built)",
             "Logins, failures, MFA events",
             "Who viewed which customer"
           ],
@@ -4646,6 +4673,36 @@
       "module": "M14",
       "object": "Alert",
       "description": "Open, acknowledged and resolved alerts per company, deduplicated, with comments."
+    },
+    {
+      "table": "location_attribute",
+      "module": "M09",
+      "object": "Location attribute name",
+      "description": "Maps platform attribute names (Infoblox extensible attributes, Universal DDI tags, Microsoft IPAM custom fields, CMDB fields) to location levels: region, country, state, city, site, building, address. Defaults for every customer plus per-customer overrides."
+    },
+    {
+      "table": "site",
+      "module": "M09",
+      "object": "Site",
+      "description": "One row per customer site, built after every import from the location attributes of subnets and devices, with region, country, state, city, address, buildings and conflicting values."
+    },
+    {
+      "table": "vlan",
+      "module": "M09",
+      "object": "VLAN",
+      "description": "VLANs per site, rebuilt after every import from subnet VLAN numbers and device interface VLANs, with counts of subnets, interfaces and devices."
+    },
+    {
+      "table": "dhcp_option",
+      "module": "M06",
+      "object": "DHCP option",
+      "description": "DHCP options per server, network, range, fixed address or client class, with code, name, value, vendor or user class, and the subnet and site they apply to."
+    },
+    {
+      "table": "dhcp_lease",
+      "module": "M06",
+      "object": "DHCP lease",
+      "description": "DHCP leases with address, MAC, client id, host name, state, start and end, serving server, and their subnet, range and site."
     }
   ]
 }

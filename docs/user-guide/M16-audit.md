@@ -31,4 +31,8 @@ Append-only log, Before/after diff, Retention (7 years), Who, what, when, where,
 
 ## How-to
 
-_To be written when the module is built._
+### Review changes, sign-ins and sign-outs (M16.2)
+
+1. Open **Governance > Access > Audit log** (platform administrators).
+2. Every change to customers, teams, people, grants, connectors and alert rules is listed with who, when and the changed fields.
+3. **Sign in** is recorded once per sign-in session (the first time SyNECC sees that session) and **Sign out** when the person signs out from SyNECC. Filter **Action** to see only sign-ins or sign-outs. Failed sign-ins and multi-factor events are recorded by Keycloak and will be imported later.

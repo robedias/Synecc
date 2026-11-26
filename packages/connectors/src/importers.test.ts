@@ -104,3 +104,29 @@ describe("Microsoft IPAM export importer", () => {
     expect([e?.subnetId, e?.findings.length, e?.names]).toEqual(["n1", 0, ["srv-ex01.corp.example.net"]]);
   });
 });
+
+describe("Microsoft DHCP options, leases and IPAM custom fields", () => {
+  const tsv = (rows: string[][]) => rows.map(r => r.map(c => `"${c}"`).join("\t")).join("\n");
+  const r = importMicrosoftIpam([
+    { name: "IPAM_Subnets_20261126_101010.csv", text: tsv([["Name", "NetworkId", "PrefixLength", "AddressCategory", "AddressFamily", "VlanId", "CustomConfiguration"],
+      ["Users", "10.60.1.0/24", "24", "Private", "IPv4", "110", "Site=Porto;Building=B2;Country=PT"]]) },
+    { name: "IPAM_DhcpOptionValues_20261126_101010.csv", text: tsv([["ServerName", "Level", "ScopeId", "SubnetMask", "ReservedIP", "OptionId", "Name", "Value", "VendorClass", "UserClass"],
+      ["dhcp01", "server", "", "", "", "6", "DNS Servers", "10.0.0.53, 10.0.1.53", "", ""],
+      ["dhcp01", "network", "10.60.1.0", "255.255.255.0", "", "3", "Router", "10.60.1.1", "", ""],
+      ["dhcp01", "fixed", "10.60.1.0", "255.255.255.0", "10.60.1.20", "12", "Host Name", "printer", "", ""]]) },
+    { name: "IPAM_DhcpLeasesV4_20261126_101010.csv", text: tsv([["ServerName", "ScopeId", "IPAddress", "ClientId", "HostName", "AddressState", "LeaseExpiryTime"],
+      ["dhcp01", "10.60.1.0", "10.60.1.50", "aa-bb-cc-dd-ee-01", "pc50", "Active", "2026-11-27T10:00:00.0000000Z"],
+      ["dhcp01", "10.60.1.0", "10.60.1.20", "aa-bb-cc-dd-ee-02", "printer", "InactiveReservation", ""]]) }
+  ]);
+  it("reads custom fields as attributes and the VLAN id", () => {
+    expect(r.snapshot.subnets[0]).toMatchObject({ network: "10.60.1.0/24", vlan: "110", attributes: { AddressCategory: "Private", Site: "Porto", Building: "B2", Country: "PT" } });
+  });
+  it("reads options at server, scope and reservation level", () => {
+    expect(r.snapshot.options?.map(o => `${o.level}:${o.network ?? o.ip ?? o.target}:${o.code}=${o.value}`)).toEqual([
+      "server:dhcp01:6=10.0.0.53, 10.0.1.53", "network:10.60.1.0/24:3=10.60.1.1", "fixed:10.60.1.20:12=printer"]);
+  });
+  it("reads leases with their state", () => {
+    expect(r.snapshot.leases?.map(l => `${l.ip}:${l.mac}:${l.state}`)).toEqual(["10.60.1.50:aa:bb:cc:dd:ee:01:active", "10.60.1.20:aa:bb:cc:dd:ee:02:reserved"]);
+    expect(r.stats.DhcpLeasesV4).toEqual({ read: 2, imported: 2, merged: 0, skipped: 0 });
+  });
+});

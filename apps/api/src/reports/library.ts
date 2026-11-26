@@ -4,11 +4,14 @@
  */
 import type { Queryable } from "../db.js";
 import type { Cell, Report, Section } from "./model.js";
+import { listSites } from "../sites.js";
 
 export interface ReportDef { id: string; title: string; description: string; perCompany: boolean }
 
 export const REPORTS: readonly ReportDef[] = [
   { id: "executive", title: "Executive summary", description: "Key figures, findings by check, fullest subnets, open alerts and latest imports.", perCompany: true },
+  { id: "sites", title: "Sites and locations", description: "Region, country, state, city and site, with networks, VLANs, DHCP, devices and findings per site; networks and devices by site.", perCompany: true },
+  { id: "dhcp", title: "DHCP scopes, options and leases", description: "Ranges with active leases, every DHCP option with its level and site, fixed addresses and reservations.", perCompany: true },
   { id: "subnets", title: "Subnet inventory", description: "Every subnet with utilisation, health, findings, site, VLAN and platform.", perCompany: true },
   { id: "findings", title: "Issues and conflicts", description: "Every finding of the hygiene checks with severity, object and detail.", perCompany: true },
   { id: "devices", title: "Devices, lifecycle and licences", description: "Devices with model, OS, end of support, licence expiry and status.", perCompany: true },
@@ -70,11 +73,11 @@ export async function buildReport(q: Queryable, id: string, customerId: string |
       { key: "network", label: "Network" }, { key: "name", label: "Name" }, { key: "kind", label: "Kind" }, { key: "vlan", label: "VLAN" }, { key: "site", label: "Site" },
       { key: "used", label: "In use", type: "number" }, { key: "usable", label: "Usable", type: "number" }, { key: "pct", label: "Utilisation", type: "percent" },
       { key: "findings", label: "Findings" }, { key: "source", label: "Platform" }],
-      rows: await all(q, `SELECT s.network::text AS network, s.name, s.kind, s.vlan, s.attributes ->> 'Site' AS site, s.used_addresses AS used,
+      rows: await all(q, `SELECT s.network::text AS network, s.name, s.kind, s.vlan, st.name AS site, s.used_addresses AS used,
           CASE WHEN family(s.network) = 4 AND masklen(s.network) <= 30 THEN (2 ^ (32 - masklen(s.network)) - 2)::bigint END AS usable,
           CASE WHEN family(s.network) = 4 AND masklen(s.network) <= 30 AND s.used_addresses IS NOT NULL THEN round(100.0 * s.used_addresses / (2 ^ (32 - masklen(s.network)) - 2))::int END AS pct,
           (SELECT string_agg(DISTINCT f.code, ', ') FROM synecc.finding f WHERE f.customer_id = s.customer_id AND f.object_id = s.id) AS findings, s.source
-        FROM synecc.ipam_subnet s WHERE s.customer_id = $1 ORDER BY s.network`, p) });
+        FROM synecc.ipam_subnet s LEFT JOIN synecc.site st ON st.id = s.site_id WHERE s.customer_id = $1 ORDER BY s.network`, p) });
   }
 
   if (id === "findings") {
@@ -87,9 +90,9 @@ export async function buildReport(q: Queryable, id: string, customerId: string |
   }
 
   if (id === "devices") {
-    const rows = await all(q, `SELECT hostname, host(mgmt_ip) AS mgmt_ip, role, vendor, model, os || ' ' || coalesce(os_version, '') AS os, site, status,
-        to_char(end_of_life, 'YYYY-MM-DD') AS eol, to_char(licence_expiry, 'YYYY-MM-DD') AS licence, serial, source
-      FROM synecc.device WHERE customer_id = $1 ORDER BY site, hostname`, p);
+    const rows = await all(q, `SELECT d.hostname, host(d.mgmt_ip) AS mgmt_ip, d.role, d.vendor, d.model, d.os || ' ' || coalesce(d.os_version, '') AS os, coalesce(st.name, d.site) AS site, d.status,
+        to_char(d.end_of_life, 'YYYY-MM-DD') AS eol, to_char(d.licence_expiry, 'YYYY-MM-DD') AS licence, d.serial, d.source
+      FROM synecc.device d LEFT JOIN synecc.site st ON st.id = d.site_id WHERE d.customer_id = $1 ORDER BY 7, d.hostname`, p);
     const today = new Date().toISOString().slice(0, 10);
     const soon = new Date(Date.now() + 60 * 86400000).toISOString().slice(0, 10);
     sections.push({ kind: "figures", title: "Lifecycle", items: [
@@ -100,6 +103,60 @@ export async function buildReport(q: Queryable, id: string, customerId: string |
     sections.push({ kind: "table", title: "Devices", columns: [{ key: "hostname", label: "Hostname" }, { key: "mgmt_ip", label: "Management IP" }, { key: "role", label: "Role" }, { key: "vendor", label: "Vendor" },
       { key: "model", label: "Model" }, { key: "os", label: "OS" }, { key: "site", label: "Site" }, { key: "status", label: "Status" }, { key: "eol", label: "End of support", type: "date" },
       { key: "licence", label: "Licence expiry", type: "date" }, { key: "serial", label: "Serial" }, { key: "source", label: "Source" }], rows });
+  }
+
+  if (id === "sites") {
+    const sites = await listSites(q, customerId!) as Row[];
+    const g = await q1<{ ipam: boolean; dhcp: boolean; devices: boolean }>(q, "SELECT synecc.can_read($1, 'ipam') AS ipam, synecc.can_read($1, 'dhcp') AS dhcp, synecc.can_read($1, 'devices') AS devices", p);
+    const count = (k: string) => sites.reduce((n, s) => n + num(s[k]), 0);
+    sections.push({ kind: "figures", title: "Locations", items: [
+      { label: "Sites", value: sites.length }, { label: "Regions", value: new Set(sites.map(s => s.region ?? "")).size }, { label: "Countries", value: new Set(sites.map(s => s.country ?? "")).size },
+      { label: "Cities", value: new Set(sites.map(s => `${String(s.country)}/${String(s.city)}`)).size },
+      { label: "Networks", value: count("networks") }, { label: "Devices", value: count("devices") }, { label: "Active leases", value: count("leases") },
+      { label: "Sites with conflicting attributes", value: sites.filter(s => s.conflicts && JSON.stringify(s.conflicts) !== "{}").length, tone: "warn" }] });
+    sections.push({ kind: "table", title: "Sites", columns: [{ key: "region", label: "Region" }, { key: "country", label: "Country" }, { key: "state", label: "State" }, { key: "city", label: "City" },
+      { key: "name", label: "Site" }, { key: "buildings", label: "Buildings" }, { key: "address", label: "Address" }, { key: "networks", label: "Networks", type: "number" }, { key: "pct", label: "IPv4 in use", type: "percent" },
+      { key: "vlans", label: "VLANs", type: "number" }, { key: "ranges", label: "DHCP ranges", type: "number" }, { key: "leases", label: "Active leases", type: "number" },
+      { key: "devices", label: "Devices", type: "number" }, { key: "devicesDown", label: "Devices down", type: "number" }, { key: "findings", label: "Findings", type: "number" }, { key: "conflicts", label: "Conflicting attributes" }],
+      rows: sites.map(s => ({ ...s, buildings: Array.isArray(s.buildings) ? (s.buildings as unknown as string[]).join(", ") : null,
+        pct: num(s.usable) ? Math.round((100 * num(s.used)) / num(s.usable)) : null,
+        conflicts: s.conflicts && JSON.stringify(s.conflicts) !== "{}" ? Object.entries(s.conflicts as unknown as Record<string, string[]>).map(([k, v]) => `${k}: ${v.join(" / ")}`).join("; ") : null })),
+      note: g?.devices ? undefined : "Device counts are empty: you have no Devices grant for this company." });
+    if (g?.ipam) sections.push({ kind: "table", title: "Networks by site", columns: [{ key: "site", label: "Site" }, { key: "building", label: "Building" }, { key: "network", label: "Network" }, { key: "name", label: "Name" },
+      { key: "vlan", label: "VLAN" }, { key: "used", label: "In use", type: "number" }, { key: "source", label: "Platform" }],
+      rows: await all(q, `SELECT coalesce(st.name, '(no site)') AS site, s.location->>'building' AS building, s.network::text AS network, s.name, s.vlan, s.used_addresses AS used, s.source
+        FROM synecc.ipam_subnet s LEFT JOIN synecc.site st ON st.id = s.site_id WHERE s.customer_id = $1 AND s.kind = 'network' ORDER BY st.name NULLS LAST, s.network`, p) });
+    if (g?.ipam || g?.devices) sections.push({ kind: "table", title: "VLANs by site", columns: [{ key: "site", label: "Site" }, { key: "vlan", label: "VLAN" }, { key: "name", label: "Name" },
+      { key: "subnets", label: "Subnets", type: "number" }, { key: "interfaces", label: "Interfaces", type: "number" }, { key: "devices", label: "Devices", type: "number" }],
+      rows: await all(q, `SELECT coalesce(st.name, '(no site)') AS site, v.vlan_id AS vlan, v.name, v.subnets, v.interfaces, v.devices FROM synecc.vlan v LEFT JOIN synecc.site st ON st.id = v.site_id
+        WHERE v.customer_id = $1 ORDER BY st.name NULLS LAST, CASE WHEN v.vlan_id ~ '^[0-9]+$' THEN v.vlan_id::int END`, p) });
+    if (g?.devices) sections.push({ kind: "table", title: "Devices by site", columns: [{ key: "site", label: "Site" }, { key: "building", label: "Building" }, { key: "hostname", label: "Hostname" },
+      { key: "role", label: "Role" }, { key: "model", label: "Model" }, { key: "status", label: "Status" }, { key: "declared", label: "Site on the device" }],
+      rows: await all(q, `SELECT coalesce(st.name, '(no site)') AS site, d.location->>'building' AS building, d.hostname, d.role, coalesce(d.vendor || ' ', '') || coalesce(d.model, '') AS model, d.status, d.site AS declared
+        FROM synecc.device d LEFT JOIN synecc.site st ON st.id = d.site_id WHERE d.customer_id = $1 ORDER BY st.name NULLS LAST, d.hostname`, p) });
+  }
+
+  if (id === "dhcp") {
+    const ranges = await all(q, `SELECT coalesce(st.name, '(no site)') AS site, host(r.start_ip) || ' - ' || host(r.end_ip) AS range, r.name, s.network::text AS subnet, (r.end_ip - r.start_ip + 1)::bigint AS size,
+        (SELECT count(*) FROM synecc.dhcp_lease l WHERE l.range_id = r.id AND l.state = 'active')::int AS leases, array_to_string(r.servers, ', ') AS servers, r.source
+      FROM synecc.ddi_range r LEFT JOIN synecc.site st ON st.id = r.site_id LEFT JOIN synecc.ipam_subnet s ON s.id = r.subnet_id
+      WHERE r.customer_id = $1 AND r.kind = 'dhcp' ORDER BY st.name NULLS LAST, r.start_ip`, p);
+    const options = await all(q, `SELECT coalesce(st.name, '') AS site, o.level, o.target, o.code, o.name, o.value, o.vendor_class AS vendor_class, o.user_class AS user_class, o.server, o.source
+      FROM synecc.dhcp_option o LEFT JOIN synecc.site st ON st.id = o.site_id WHERE o.customer_id = $1
+      ORDER BY CASE o.level WHEN 'server' THEN 1 WHEN 'class' THEN 2 ELSE 3 END, st.name NULLS FIRST, o.target, o.code`, p);
+    const reserved = await all(q, `SELECT coalesce(st.name, '(no site)') AS site, host(a.ip) AS ip, a.kind, a.mac, a.hostname, s.network::text AS subnet, a.source
+      FROM synecc.ipam_address a LEFT JOIN synecc.ipam_subnet s ON s.id = a.subnet_id LEFT JOIN synecc.site st ON st.id = s.site_id
+      WHERE a.customer_id = $1 AND a.kind IN ('fixed', 'reservation') ORDER BY st.name NULLS LAST, a.ip`, p);
+    const leases = await q1<Row>(q, `SELECT count(*) FILTER (WHERE state = 'active')::int AS active, count(*) FILTER (WHERE state = 'expired')::int AS expired, count(*)::int AS total FROM synecc.dhcp_lease WHERE customer_id = $1`, p);
+    sections.push({ kind: "figures", title: "DHCP", items: [{ label: "DHCP ranges", value: ranges.length }, { label: "Options", value: options.length }, { label: "Fixed addresses and reservations", value: reserved.length },
+      { label: "Active leases", value: num(leases?.active) }, { label: "Expired leases", value: num(leases?.expired) }] });
+    sections.push({ kind: "table", title: "Ranges", columns: [{ key: "site", label: "Site" }, { key: "range", label: "Range" }, { key: "name", label: "Name" }, { key: "subnet", label: "Subnet" },
+      { key: "size", label: "Size", type: "number" }, { key: "leases", label: "Active leases", type: "number" }, { key: "servers", label: "Servers" }, { key: "source", label: "Platform" }], rows: ranges });
+    sections.push({ kind: "table", title: "Options", columns: [{ key: "site", label: "Site" }, { key: "level", label: "Level" }, { key: "target", label: "Set on" }, { key: "code", label: "Option", type: "number" },
+      { key: "name", label: "Name" }, { key: "value", label: "Value" }, { key: "vendor_class", label: "Vendor class" }, { key: "user_class", label: "User class" }, { key: "server", label: "Server" }, { key: "source", label: "Platform" }], rows: options });
+    sections.push({ kind: "table", title: "Fixed addresses and reservations", columns: [{ key: "site", label: "Site" }, { key: "ip", label: "Address" }, { key: "kind", label: "Type" }, { key: "mac", label: "MAC" },
+      { key: "hostname", label: "Host name" }, { key: "subnet", label: "Subnet" }, { key: "source", label: "Platform" }], rows: reserved,
+      note: reserved.length || !ranges.length ? undefined : "Fixed addresses need the IPAM grant." });
   }
 
   if (id === "dns-zones") {

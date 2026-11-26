@@ -5,7 +5,7 @@
  * read-only on the objects below). Maps every object into the vendor-neutral snapshot; nothing is written.
  */
 import { canonicalIp, canonicalPrefix, lowerName, normalizeMac } from "../net.js";
-import { emptySnapshot, Ledger, type ImportResult, type SourceRef } from "../model.js";
+import { emptySnapshot, Ledger, type DhcpLeaseItem, type DhcpOptionItem, type ImportResult, type SourceRef } from "../model.js";
 import { ReadOnlyHttp, type HttpOptions } from "./http.js";
 
 export interface WapiConfig {
@@ -26,11 +26,12 @@ interface Page<T> { result: T[]; next_page_id?: string }
 
 const OBJECTS = {
   networkcontainer: "network,network_view,comment,extattrs",
-  network: "network,network_view,comment,extattrs,vlans",
+  network: "network,network_view,comment,extattrs,vlans,options",
   ipv6networkcontainer: "network,network_view,comment,extattrs",
   ipv6network: "network,network_view,comment,extattrs",
-  range: "start_addr,end_addr,name,network_view,member,comment",
-  fixedaddress: "ipv4addr,mac,name,network_view,comment",
+  range: "start_addr,end_addr,name,network_view,member,comment,options",
+  fixedaddress: "ipv4addr,mac,name,network_view,comment,options",
+  lease: "address,binding_state,hardware,client_hostname,uid,starts,ends,served_by,network_view",
   "record:host": "name,ipv4addrs,ipv6addrs,view,ttl,configure_for_dns",
   "record:a": "name,ipv4addr,view,ttl",
   "record:aaaa": "name,ipv6addr,view,ttl",
@@ -38,6 +39,12 @@ const OBJECTS = {
   "record:cname": "name,canonical,view,ttl",
   zone_auth: "fqdn,zone_format,view"
 } as const;
+
+/** NIOS DHCP options on a network, range or fixed address: { name, num, value, vendor_class, use_option }. */
+type WapiOption = { name?: string; num?: number; value?: string; vendor_class?: string; use_option?: boolean };
+const LEASE_STATE: Record<string, DhcpLeaseItem["state"]> = { ACTIVE: "active", FREE: "free", BACKUP: "backup", EXPIRED: "expired", ABANDONED: "abandoned", RELEASED: "free",
+  RESET: "free", OFFERED: "active", STATIC: "reserved", DECLINED: "declined" };
+const epoch = (v: unknown) => (typeof v === "number" && v > 0 ? new Date(v * 1000).toISOString() : undefined);
 
 const eaToMap = (ea: Ea | undefined): Record<string, string> => {
   const out: Record<string, string> = {};
@@ -74,6 +81,14 @@ export async function fetchWapi(cfg: WapiConfig): Promise<ImportResult & { reque
   const ledger = new Ledger();
   const netFilter: Record<string, string> = cfg.networkView ? { network_view: cfg.networkView } : {};
   const dnsFilter: Record<string, string> = cfg.dnsView ? { view: cfg.dnsView } : {};
+  snap.options = [];
+  snap.leases = [];
+  const options = (o: Record<string, unknown>, level: DhcpOptionItem["level"], at: { network?: string; ip?: string; target: string }, ref: SourceRef) => {
+    for (const x of (Array.isArray(o.options) ? o.options : []) as WapiOption[]) {
+      if (x.use_option === false || typeof x.num !== "number" || x.value === undefined) continue;
+      snap.options!.push({ level, ...at, code: x.num, name: x.name, value: String(x.value), vendorClass: x.vendor_class || undefined, ref });
+    }
+  };
 
   for (const [object, fields] of Object.entries(OBJECTS)) {
     const isDns = object.startsWith("record:") || object === "zone_auth";
@@ -92,15 +107,25 @@ export async function fetchWapi(cfg: WapiConfig): Promise<ImportResult & { reque
               const attributes = eaToMap(o.extattrs as Ea);
               const vlans = Array.isArray(o.vlans) ? (o.vlans as { id?: number }[]).map(v => v.id).filter(Boolean).join(",") : undefined;
               snap.subnets.push({ network: cidr, kind: object.endsWith("container") ? "container" : "network", name: str("comment"), comment: str("comment"), view: str("network_view"), vlan: vlans || attributes["VLAN"], attributes, ref });
+              if (object === "network") options(o, "network", { network: cidr, target: cidr }, ref);
               break;
             }
             case "range": {
               const member = o.member as { name?: string; ipv4addr?: string } | undefined;
-              snap.ranges.push({ start: canonicalIp(str("start_addr") ?? ""), end: canonicalIp(str("end_addr") ?? ""), kind: "dhcp", name: str("name") ?? str("comment"), view: str("network_view"), servers: member?.name ? [member.name] : [], ref });
+              const start = canonicalIp(str("start_addr") ?? ""), end = canonicalIp(str("end_addr") ?? "");
+              snap.ranges.push({ start, end, kind: "dhcp", name: str("name") ?? str("comment"), view: str("network_view"), servers: member?.name ? [member.name] : [], ref });
+              options(o, "range", { ip: start, target: `${start} - ${end}` }, ref);
               break;
             }
-            case "fixedaddress":
-              snap.addresses.push({ ip: canonicalIp(str("ipv4addr") ?? ""), kind: "fixed", mac: normalizeMac(str("mac")), hostname: str("name"), view: str("network_view"), comment: str("comment"), ref });
+            case "fixedaddress": {
+              const ip = canonicalIp(str("ipv4addr") ?? "");
+              snap.addresses.push({ ip, kind: "fixed", mac: normalizeMac(str("mac")), hostname: str("name"), view: str("network_view"), comment: str("comment"), ref });
+              options(o, "fixed", { ip, target: ip }, ref);
+              break;
+            }
+            case "lease":
+              snap.leases!.push({ ip: canonicalIp(str("address") ?? ""), mac: normalizeMac(str("hardware")), clientId: str("uid"), hostname: str("client_hostname"),
+                state: LEASE_STATE[(str("binding_state") ?? "").toUpperCase()] ?? "unknown", starts: epoch(o.starts), ends: epoch(o.ends), server: str("served_by"), ref });
               break;
             case "record:host": {
               const fqdn = lowerName(str("name") ?? "");

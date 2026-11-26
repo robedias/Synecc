@@ -1,4 +1,4 @@
-﻿<!-- GENERATED:START (from synecc-catalog.json; do not edit inside) -->
+<!-- GENERATED:START (from synecc-catalog.json; do not edit inside) -->
 # M13 Reports and compliance
 
 Report library, scheduled delivery and exports so every dashboard can become a document for decisions.

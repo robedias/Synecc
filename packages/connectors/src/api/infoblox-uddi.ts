@@ -2,6 +2,8 @@
  * Infoblox Universal DDI (Cloud Services Portal) connector (catalogue M04.7, read-only).
  * REST API at https://csp.infoblox.com/api/ddi/v1/... with header "Authorization: Token <API key>".
  * Use a service-user API key with a read-only role. Paged with _limit/_offset; nothing is written.
+ * DHCP options come from the dhcp_options of subnets and ranges, named through dhcp/option_code. Leases are not
+ * read yet: the lease endpoint must first be confirmed against a real tenant (research thread, Staging).
  */
 import { canonicalIp, canonicalPrefix, lowerName, normalizeMac } from "../net.js";
 import { emptySnapshot, Ledger, type ImportResult, type SourceRef } from "../model.js";
@@ -46,6 +48,16 @@ export async function fetchUddi(cfg: UddiConfig): Promise<ImportResult & { reque
   const views = new Map<string, string>();
   for await (const rows of uddiPages(http, "api/ddi/v1/ipam/ip_space", size, "id,name")) for (const s of rows) spaces.set(String(s.id), String(s.name ?? s.id));
   for await (const rows of uddiPages(http, "api/ddi/v1/dns/view", size, "id,name")) for (const v of rows) views.set(String(v.id), String(v.name ?? v.id));
+  const codes = new Map<string, { code: number; name?: string }>();
+  for await (const rows of uddiPages(http, "api/ddi/v1/dhcp/option_code", size, "id,code,name")) for (const c of rows) if (typeof c.code === "number") codes.set(String(c.id), { code: c.code, name: typeof c.name === "string" ? c.name : undefined });
+  snap.options = [];
+  const dhcpOptions = (o: Obj, level: "network" | "range", at: { network?: string; ip?: string; target: string }, ref: SourceRef) => {
+    for (const x of (Array.isArray(o.dhcp_options) ? o.dhcp_options : []) as Obj[]) {
+      const c = codes.get(String(x.option_code));
+      if (!c || x.option_value === undefined) continue;
+      snap.options!.push({ level, ...at, code: c.code, name: c.name, value: String(x.option_value), ref });
+    }
+  };
   const str = (o: Obj, k: string) => (typeof o[k] === "string" ? (o[k] as string) : undefined);
   const tags = (o: Obj): Record<string, string> => Object.fromEntries(Object.entries((o.tags as Obj | undefined) ?? {}).map(([k, v]) => [k, String(v)]));
 
@@ -53,12 +65,16 @@ export async function fetchUddi(cfg: UddiConfig): Promise<ImportResult & { reque
     ["address_block", "api/ddi/v1/ipam/address_block", "address,cidr,name,comment,space,tags", (o, ref) => {
       snap.subnets.push({ network: canonicalPrefix(`${str(o, "address")}/${o.cidr}`).cidr, kind: "container", name: str(o, "name"), comment: str(o, "comment"), view: spaces.get(String(o.space)), attributes: tags(o), ref });
     }],
-    ["subnet", "api/ddi/v1/ipam/subnet", "address,cidr,name,comment,space,tags", (o, ref) => {
+    ["subnet", "api/ddi/v1/ipam/subnet", "address,cidr,name,comment,space,tags,dhcp_options", (o, ref) => {
       const t = tags(o);
-      snap.subnets.push({ network: canonicalPrefix(`${str(o, "address")}/${o.cidr}`).cidr, kind: "network", name: str(o, "name"), comment: str(o, "comment"), view: spaces.get(String(o.space)), vlan: t["VLAN"], attributes: t, ref });
+      const network = canonicalPrefix(`${str(o, "address")}/${o.cidr}`).cidr;
+      snap.subnets.push({ network, kind: "network", name: str(o, "name"), comment: str(o, "comment"), view: spaces.get(String(o.space)), vlan: t["VLAN"], attributes: t, ref });
+      dhcpOptions(o, "network", { network, target: network }, ref);
     }],
-    ["range", "api/ddi/v1/ipam/range", "start,end,name,comment,space", (o, ref) => {
-      snap.ranges.push({ start: canonicalIp(str(o, "start") ?? ""), end: canonicalIp(str(o, "end") ?? ""), kind: "dhcp", name: str(o, "name") ?? str(o, "comment"), view: spaces.get(String(o.space)), servers: [], ref });
+    ["range", "api/ddi/v1/ipam/range", "start,end,name,comment,space,dhcp_options", (o, ref) => {
+      const start = canonicalIp(str(o, "start") ?? ""), end = canonicalIp(str(o, "end") ?? "");
+      snap.ranges.push({ start, end, kind: "dhcp", name: str(o, "name") ?? str(o, "comment"), view: spaces.get(String(o.space)), servers: [], ref });
+      dhcpOptions(o, "range", { ip: start, target: `${start} - ${end}` }, ref);
     }],
     ["address", "api/ddi/v1/ipam/address", "address,hwaddr,names,usage,comment,space", (o, ref) => {
       const usage = Array.isArray(o.usage) ? (o.usage as string[]) : [];

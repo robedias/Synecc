@@ -12,11 +12,11 @@ beforeAll(async () => {
   ipamUser = (await db.query<{ id: string }>("INSERT INTO synecc.person (idp_subject, email, display_name) VALUES ('u', 'u@x.example', 'U') RETURNING id")).rows[0]!.id;
   await db.query("INSERT INTO synecc.access_grant (customer_id, subject_person_id, role, modules) VALUES ($1, $2, 'viewer', '{ipam}')", [cust, ipamUser]);
   const q = (sql: string) => db.query(sql.replaceAll("$C", `'${cust}'`));
-  await q(`INSERT INTO synecc.ipam_subnet (customer_id, source, kind, network, name) VALUES
-    ($C, 'ib', 'network', '10.1.0.0/24', 'dup'), ($C, 'ms', 'network', '10.1.0.0/24', 'dup'),
-    ($C, 'ib', 'network', '10.2.0.0/23', 'outer'), ($C, 'ib', 'network', '10.2.0.0/24', 'inner'),
-    ($C, 'ib', 'network', '10.3.0.0/30', 'full'), ($C, 'ib', 'network', '10.4.0.0/24', 'empty'),
-    ($C, 'ib', 'network', '2001:db8:1::/64', 'v6')`);
+  await q(`INSERT INTO synecc.ipam_subnet (customer_id, source, kind, network, name, attributes) VALUES
+    ($C, 'ib', 'network', '10.1.0.0/24', 'dup', '{"Site": "HQ"}'), ($C, 'ms', 'network', '10.1.0.0/24', 'dup', '{"Site": "HQ"}'),
+    ($C, 'ib', 'network', '10.2.0.0/23', 'outer', '{"Site": "HQ"}'), ($C, 'ib', 'network', '10.2.0.0/24', 'inner', '{"Site": "HQ"}'),
+    ($C, 'ib', 'network', '10.3.0.0/30', 'full', '{"Site": "HQ"}'), ($C, 'ib', 'network', '10.4.0.0/24', 'empty', '{"Site": "HQ"}'),
+    ($C, 'ib', 'network', '2001:db8:1::/64', 'v6', '{"Site": "HQ"}')`);
   await q(`INSERT INTO synecc.ipam_address (customer_id, source, ip, kind, mac) VALUES
     ($C, 'ib', '10.1.0.5', 'ipam', 'aa:aa:aa:aa:aa:01'), ($C, 'ms', '10.1.0.5', 'ipam', 'aa:aa:aa:aa:aa:02'),
     ($C, 'ib', '10.1.0.6', 'ipam', 'bb:bb:bb:bb:bb:01'), ($C, 'ib', '10.1.0.7', 'ipam', 'bb:bb:bb:bb:bb:01'),
@@ -34,7 +34,7 @@ beforeAll(async () => {
     ($C, 'ib', 'old.acme.example', 'A', '192.0.2.10', '192.0.2.10', 'acme.example'),
     ($C, 'ib', 'www.acme.example', 'CNAME', 'gone.acme.example', NULL, 'acme.example'),
     ($C, 'ib', 'ext.acme.example', 'CNAME', 'cdn.other.example', NULL, 'acme.example')`);
-  await db.query("SELECT synecc.refresh_subnet_usage($1), synecc.refresh_findings($1)", [cust]);
+  await db.query("SELECT synecc.refresh_subnet_usage($1), synecc.refresh_sites($1), synecc.refresh_findings($1)", [cust]);
 });
 
 afterAll(async () => { await db.close(); });

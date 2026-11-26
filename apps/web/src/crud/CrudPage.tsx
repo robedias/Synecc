@@ -7,7 +7,7 @@ import { Download, FileSpreadsheet, Filter, Plus, Rows3, Rows4, Search, SlidersH
 import { applyQuery, emptyQuery, toCsv, type GridQuery } from "../engine/grid";
 import type { Values } from "../engine/form";
 import type { EntityDef, Row } from "../engine/types";
-import { isString, useConfirm, useExcelExport, useStored, useToast } from "../shell/common";
+import { isString, useConfirm, useExcelExport, useRecordClose, useStored, useToast } from "../shell/common";
 import { newId } from "../demo/data";
 import { DataGrid, type Density } from "./DataGrid";
 import { FilterPanel, describeFilter } from "./FilterPanel";
@@ -92,6 +92,11 @@ export function CrudPage({ entity, rows, setRows, roleCanEdit, title, descriptio
     else setDrawer({ mode: canEdit ? "edit" : "view", id: request.id, nonce: request.nonce });
     // Only react to a new request (its nonce), not to role changes.
   }, [request?.nonce]);
+
+  // The breadcrumb asked to go back to the list (unsaved changes were already confirmed by the shell).
+  const closeSignal = useRecordClose();
+  const [seenClose, setSeenClose] = useState(closeSignal);
+  useEffect(() => { if (closeSignal !== seenClose) { setSeenClose(closeSignal); setDrawer(null); } }, [closeSignal, seenClose]);
 
   // Alt+N: new record (only when nothing else is open).
   useEffect(() => {

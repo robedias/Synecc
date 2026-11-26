@@ -15,8 +15,10 @@ export interface ApiGrant { id: string; customerId: string; customerName: string
 export interface ApiAudit { id: string; at: string; action: string; entity: string; entityId: string; actorName: string | null; before: Record<string, unknown> | null; after: Record<string, unknown> | null }
 export interface Me { person: ApiPerson; grants: ApiGrant[] }
 
-const MODULES = ["dns", "dhcp", "ipam", "devices", "audit", "planning", "reports", "alerts", "security", "logs", "tickets"];
-const ROLES: Record<string, string> = { viewer: "Viewer", operator: "Operator", auditor: "Auditor", customer_admin: "Customer admin" };
+export const MODULES = ["dns", "dhcp", "ipam", "devices", "audit", "planning", "reports", "alerts", "security", "logs", "tickets"];
+export const MODULE_LABELS: Record<string, string> = { dns: "DNS", dhcp: "DHCP", ipam: "IPAM", devices: "Devices", audit: "Audit", planning: "Planning", reports: "Reports",
+  alerts: "Alerts", security: "Security", logs: "Logs", tickets: "Tickets" };
+export const ROLES: Record<string, string> = { viewer: "Viewer", operator: "Operator", auditor: "Auditor", customer_admin: "Customer admin" };
 const ZONES = ["Etc/GMT", "Europe/London", "Europe/Lisbon", "America/Sao_Paulo", "America/New_York", "Asia/Singapore", "Asia/Kolkata", "Australia/Sydney"];
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -25,6 +27,8 @@ const str = (v: unknown) => (v === undefined || v === null ? "" : String(v).trim
 const day = (iso: string | null | undefined) => (iso ? iso.slice(0, 10) : "");
 const byName = <T extends { id: string }>(list: readonly T[], label: (t: T) => string, value: unknown) => list.find(t => label(t) === str(value))?.id ?? null;
 const subjectLabel = (kind: "team" | "person", name: string) => `${kind === "team" ? "Team" : "Person"}: ${name}`;
+
+const ACTIONS: Record<string, string> = { insert: "Insert", update: "Update", delete: "Delete", sign_in: "Sign in", sign_out: "Sign out" };
 
 export interface GovernanceData {
   customers: ApiCustomer[];
@@ -202,7 +206,7 @@ function buildScreens(api: ApiClient, d: GovernanceData, reload: () => Promise<v
       fields: [
         { key: "subject", label: "Team or person", type: "select", options: subjects, required: true, filter: "text" },
         { key: "customer", label: "Customer", type: "select", options: d.customers.map(c => c.name), required: true, filter: "select" },
-        { key: "modules", label: "Modules", type: "text", required: true, filter: "text", help: `Comma-separated: ${MODULES.join(", ")}.` },
+        { key: "modules", label: "Modules", type: "multiselect", options: MODULES, optionLabels: MODULE_LABELS, required: true, filter: "text", help: "Tick every module this team or person may see for the customer." },
         { key: "role", label: "Role", type: "select", options: Object.values(ROLES), required: true, filter: "select" },
         { key: "validFrom", label: "Valid from", type: "date", filter: "date", help: "Empty means from now." },
         { key: "validTo", label: "Valid to", type: "date", filter: "date", help: "Empty means no end date." },
@@ -224,17 +228,17 @@ function buildScreens(api: ApiClient, d: GovernanceData, reload: () => Promise<v
     if (a.action !== "update" || !a.before || !a.after) return "";
     return Object.keys(a.after).filter(k => !["updated_at"].includes(k) && JSON.stringify(a.before?.[k]) !== JSON.stringify(a.after?.[k])).join(", ");
   };
-  const label = (a: ApiAudit) => str((a.after ?? a.before)?.["name"] ?? (a.after ?? a.before)?.["display_name"] ?? (a.after ?? a.before)?.["email"] ?? a.entityId);
+  const label = (a: ApiAudit) => a.entity === "session" ? str((a.after?.["person"] as { email?: string } | undefined)?.email ?? a.entityId) : str((a.after ?? a.before)?.["name"] ?? (a.after ?? a.before)?.["display_name"] ?? (a.after ?? a.before)?.["email"] ?? a.entityId);
   const audit: LiveScreen = {
-    description: "Every change to governance records, who made it and when. Append-only: nobody can edit or delete it.",
-    rows: d.audit.map(a => ({ id: a.id, at: a.at.replace("T", " ").slice(0, 19), actor: a.actorName ?? "System", action: cap(a.action), entity: a.entity.replace("_", " "), record: label(a), fields: changed(a) })),
+    description: "Every change to governance records, and every sign-in and sign-out, with who and when. Append-only: nobody can edit or delete it.",
+    rows: d.audit.map(a => ({ id: a.id, at: a.at.replace("T", " ").slice(0, 19), actor: a.actorName ?? "System", action: ACTIONS[a.action] ?? cap(a.action), entity: a.entity.replace("_", " "), record: label(a), fields: changed(a) })),
     entity: {
       id: "audit", singular: "audit event", plural: "audit events", readOnly: true,
       readOnlyReason: "The audit trail is append-only: nobody can change or delete an event.",
       fields: [
         { key: "at", label: "When (UTC)", type: "text", mono: true, filter: "text" },
         { key: "actor", label: "Who", type: "text", filter: "text" },
-        { key: "action", label: "Action", type: "select", options: ["Insert", "Update", "Delete"], filter: "select" },
+        { key: "action", label: "Action", type: "select", options: Object.values(ACTIONS), filter: "select" },
         { key: "entity", label: "Record type", type: "text", filter: "text" },
         { key: "record", label: "Record", type: "text", filter: "text" },
         { key: "fields", label: "Changed fields", type: "text", filter: "text" }

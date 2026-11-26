@@ -33,7 +33,7 @@ Information architecture, Persistent app shell, Collapsible hierarchical navigat
 ### Find your way around
 
 - **Switch module:** click the grid icon at the top left (next to the SyNECC logo) and pick a module: DDI Operations, Network Assets, Planning, Security and Logs, Governance or Administration. The sidebar changes to that module's menu; nothing reloads.
-- **Know where you are:** the breadcrumb in the top bar always shows Module > Group > Screen, and the open record when a drawer is open.
+- **Know where you are:** the breadcrumb in the top bar always shows Module > Group > Screen, and the open record when a drawer is open. Each part is a link (see Breadcrumbs and Back below).
 - **Jump anywhere:** press **Ctrl+K** (or click "Search or jump to…"). Type a few words, such as `subnets`, `add team` or a customer name, then use the arrow keys and **Enter**.
 - **Change customer:** use the customer list in the top bar. DNS, DHCP and IPAM screens then show only that customer.
 - **Light or dark:** the sun/moon button switches between light and dark. Pick any of the five palettes in the profile menu (person icon, top right).
@@ -60,3 +60,8 @@ Information architecture, Persistent app shell, Collapsible hierarchical navigat
 - **Save** with the button or **Ctrl+S**. **Save and new** saves and opens an empty form for the next record. **Cancel** or **Esc** closes; if you changed something, SyNECC asks before discarding it.
 - **Delete** sits on the left of the action bar, away from Save. Deleting always opens a confirmation that explains the impact and needs you to tick "I understand".
 - Data imported from DNS, DHCP and IPAM platforms opens read-only: SyNECC v1 never writes back to customer platforms.
+
+### Breadcrumbs and Back
+
+- Every part of the breadcrumb in the top bar is a link. Click the **module** (first part) to open a map of every module, group and screen of SyNECC and jump to any of them. Click the **group** to list its screens and the other groups of the module. When a record is open, click the **screen** to close the record and return to its list.
+- The **Back** arrow before the breadcrumb (or **Alt+Left**) returns to the previous screen.

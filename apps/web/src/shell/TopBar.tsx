@@ -3,9 +3,9 @@
  * customer switcher, world clocks, notifications, light/dark toggle and the profile menu.
  */
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { Bell, ChevronRight, CircleHelp, LayoutGrid, Moon, Search, Sun, UserCircle } from "lucide-react";
+import { ArrowLeft, Bell, ChevronDown, ChevronRight, CircleHelp, LayoutGrid, Moon, Search, Sun, UserCircle } from "lucide-react";
 import { DEFAULT_PALETTE_ID, PALETTES } from "@synecc/ui";
-import type { ModuleContext } from "../engine/nav";
+import { locate, type ModuleContext } from "../engine/nav";
 import { WorldClocks } from "../WorldClocks";
 import { Icon } from "./common";
 
@@ -17,7 +17,7 @@ function usePopover(): [boolean, (v: boolean) => void, RefObject<HTMLDivElement>
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); setOpen(false); } }; // an open record stays open
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
     return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); };
@@ -35,6 +35,67 @@ function Menu({ button, label, children, className = "" }: { button: (open: bool
   );
 }
 
+/**
+ * Breadcrumbs (M01.1): every level is a link. The module opens a map of every module, group and screen; the group
+ * lists its screens and the other groups of the module; the screen closes the open record and returns to the list.
+ */
+function Breadcrumbs({ contexts, active, record, onNavigate, onCloseRecord }: { contexts: readonly ModuleContext[]; active: string; record?: string; onNavigate(id: string): void; onCloseRecord(): void }) {
+  const at = locate(contexts, active);
+  if (!at) return <nav className="crumbs" aria-label="Breadcrumb" />;
+  const item = (id: string, label: string, close: () => void) => (
+    <button key={id} role="menuitem" className={id === active ? "on" : ""} aria-current={id === active ? "page" : undefined} onClick={() => { close(); onNavigate(id); }}>{label}</button>
+  );
+  return (
+    <nav className="crumbs" aria-label="Breadcrumb">
+      <ol>
+        <li>
+          <Menu label="All modules" className="crumb-menu" button={(open, toggle) => (
+            <button className="crumb" aria-haspopup="menu" aria-expanded={open} onClick={toggle} title="Every module and screen">{at.context.label}<ChevronDown size={12} aria-hidden="true" /></button>
+          )}>
+            {close => (
+              <div className="crumb-map">
+                {contexts.map(c => (
+                  <section key={c.id} className={c.id === at.context.id ? "on" : ""}>
+                    <h4><Icon name={c.icon} size={14} /> {c.label}</h4>
+                    {c.groups.map(g => (
+                      <div key={g.id} className="crumb-group">
+                        <span>{g.label}</span>
+                        {g.items.map(i => item(i.id, i.label, close))}
+                      </div>
+                    ))}
+                  </section>
+                ))}
+              </div>
+            )}
+          </Menu>
+        </li>
+        <li>
+          <ChevronRight size={13} aria-hidden="true" />
+          <Menu label={`${at.group.label} screens`} className="crumb-menu" button={(open, toggle) => (
+            <button className="crumb" aria-haspopup="menu" aria-expanded={open} onClick={toggle}>{at.group.label}<ChevronDown size={12} aria-hidden="true" /></button>
+          )}>
+            {close => (
+              <div className="crumb-list">
+                {at.context.groups.map(g => (
+                  <div key={g.id} className={`crumb-group ${g.id === at.group.id ? "on" : ""}`}>
+                    <span>{g.label}</span>
+                    {g.items.map(i => item(i.id, i.label, close))}
+                  </div>
+                ))}
+              </div>
+            )}
+          </Menu>
+        </li>
+        <li aria-current={record ? undefined : "page"}>
+          <ChevronRight size={13} aria-hidden="true" />
+          {record ? <button className="crumb" onClick={onCloseRecord} title={`Back to the ${at.item.label} list`}>{at.item.label}</button> : <span className="crumb-here">{at.item.label}</span>}
+        </li>
+        {record && <li aria-current="page"><ChevronRight size={13} aria-hidden="true" /><span className="crumb-here">{record}</span></li>}
+      </ol>
+    </nav>
+  );
+}
+
 const NOTIFICATIONS = [
   { id: "n1", tone: "crit", text: "Conflict: 10.20.4.0/24 is defined in Infoblox and Microsoft IPAM", when: "12 min ago" },
   { id: "n2", tone: "warn", text: "Licence for 3 firewalls expires in 21 days", when: "2 h ago" },
@@ -45,7 +106,14 @@ interface Props {
   contexts: readonly ModuleContext[];
   context: ModuleContext;
   onSwitchContext(id: string): void;
-  trail: readonly string[];
+  /** Screen shown now and the open record (drawer), for the breadcrumb trail. */
+  active: string;
+  record?: string;
+  onNavigate(id: string): void;
+  /** Close the open record and go back to its list. */
+  onCloseRecord(): void;
+  /** Previous screen (Alt+Left), when there is one. */
+  back?: { label: string; go(): void };
   onOpenPalette(): void;
   customers: readonly string[];
   customer: string;
@@ -63,7 +131,7 @@ interface Props {
   onOpenAlerts?(): void;
 }
 
-export function TopBar({ contexts, context, onSwitchContext, trail, onOpenPalette, customers, customer, setCustomer, palette, setPalette, role, setRole, user, onSignOut, onHelp, alerts, onOpenAlerts }: Props) {
+export function TopBar({ contexts, context, onSwitchContext, active, record, onNavigate, onCloseRecord, back, onOpenPalette, customers, customer, setCustomer, palette, setPalette, role, setRole, user, onSignOut, onHelp, alerts, onOpenAlerts }: Props) {
   const notes = alerts ? alerts.slice(0, 6).map((a, i) => ({ id: `a${i}`, tone: a.severity === "critical" ? "crit" : a.severity === "warning" ? "warn" : "info", text: a.title, when: a.when })) : NOTIFICATIONS;
   const count = alerts ? alerts.length : NOTIFICATIONS.length;
   const mode = PALETTES.find(p => p.id === palette)?.mode ?? "dark";
@@ -91,15 +159,10 @@ export function TopBar({ contexts, context, onSwitchContext, trail, onOpenPalett
         )}
       </Menu>
 
-      <nav className="crumbs" aria-label="Breadcrumb">
-        <ol>
-          {trail.map((t, i) => (
-            <li key={`${i}-${t}`} aria-current={i === trail.length - 1 ? "page" : undefined}>
-              {i > 0 && <ChevronRight size={13} aria-hidden="true" />}{t}
-            </li>
-          ))}
-        </ol>
-      </nav>
+      {back && (
+        <button className="icon-btn back" onClick={back.go} title={`Back to ${back.label} (Alt+Left)`} aria-label={`Back to ${back.label}`}><ArrowLeft size={17} /></button>
+      )}
+      <Breadcrumbs contexts={contexts} active={active} record={record} onNavigate={onNavigate} onCloseRecord={onCloseRecord} />
 
       <span className="grow" />
 

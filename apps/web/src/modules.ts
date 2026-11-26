@@ -14,7 +14,8 @@ export const CONTEXTS: readonly ModuleContext[] = [
         { id: "issues", label: "Issues and conflicts", catalog: "M05.4", keywords: ["findings", "problems", "hygiene", "conflict", "dhcp", "dns", "ptr"] }
       ] },
       { id: "ipam", label: "IPAM", icon: "network", items: [
-        { id: "subnets", label: "Subnets", catalog: "M05.2", keywords: ["networks", "cidr", "prefix", "vlan"] },
+        { id: "sites", label: "Sites and locations", catalog: "M09.2", keywords: ["location", "branch", "region", "country", "state", "city", "building", "address", "tree", "extensible attributes", "tags"] },
+        { id: "subnets", label: "Subnets", catalog: "M05.2", keywords: ["networks", "cidr", "prefix", "vlan", "attributes"] },
         { id: "addresses", label: "IP addresses", catalog: "M05.3", keywords: ["ip", "host", "mac"] },
         { id: "overlaps", label: "Overlaps and conflicts", catalog: "M05.4", keywords: ["overlap", "duplicate", "conflict", "mac", "full", "unused"] }
       ] },
@@ -24,8 +25,10 @@ export const CONTEXTS: readonly ModuleContext[] = [
         { id: "dns-trace", label: "DNS path tracer", catalog: "M18.4", keywords: ["dig", "trace", "resolution"] }
       ] },
       { id: "dhcp", label: "DHCP", icon: "router", items: [
-        { id: "scopes", label: "Scopes and ranges", catalog: "M06.1", keywords: ["pool", "range"] },
-        { id: "leases", label: "Leases", catalog: "M06.5", keywords: ["lease", "mac"] }
+        { id: "scopes", label: "Scopes and ranges", catalog: "M06.1", keywords: ["pool", "range", "exclusion", "reserved"] },
+        { id: "reservations", label: "Fixed addresses and reservations", catalog: "M06.2", keywords: ["fixed", "reservation", "reserved", "mac"] },
+        { id: "dhcp-options", label: "DHCP options", catalog: "M06.3", keywords: ["option", "router", "dns", "class", "vendor", "code"] },
+        { id: "leases", label: "Leases", catalog: "M06.5", keywords: ["lease", "mac", "client"] }
       ] }
     ]
   },
@@ -45,8 +48,7 @@ export const CONTEXTS: readonly ModuleContext[] = [
     id: "planning", label: "Planning", icon: "ruler", description: "Addressing, sites and capacity decisions",
     groups: [
       { id: "addressing", label: "Addressing", icon: "calculator", items: [
-        { id: "planner", label: "Subnet planner", catalog: "M11.1", keywords: ["vlsm", "calculator", "ipv6", "divide", "join"] },
-        { id: "sites", label: "Sites", catalog: "M09.2", keywords: ["location", "branch"] }
+        { id: "planner", label: "Subnet planner", catalog: "M11.1", keywords: ["vlsm", "calculator", "ipv6", "divide", "join"] }
       ] }
     ]
   },
@@ -81,7 +83,8 @@ export const CONTEXTS: readonly ModuleContext[] = [
     id: "admin", label: "Administration", icon: "settings", description: "Connectors, settings and help",
     groups: [
       { id: "integration", label: "Integration", icon: "plug", items: [
-        { id: "connectors", label: "Connectors", catalog: "M04.1", keywords: ["infoblox", "microsoft", "api", "uddi"] }
+        { id: "connectors", label: "Connectors", catalog: "M04.1", keywords: ["infoblox", "microsoft", "api", "uddi"] },
+        { id: "location-attributes", label: "Location attributes", catalog: "M09.2", keywords: ["extensible attributes", "tags", "custom fields", "site", "region", "mapping"] }
       ] },
       { id: "operations", label: "Operations", icon: "gauge", items: [
         { id: "capacity", label: "Capacity and data volume", catalog: "M24.2", keywords: ["count", "records", "tables", "size", "report", "company", "volume"] }

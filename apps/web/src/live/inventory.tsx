@@ -8,6 +8,7 @@ import type { ApiClient } from "./api";
 import { FINDING_LABELS as FINDING_LABEL_LONG } from "./screens";
 
 interface ApiSubnet { id: string; network: string; kind: string; name: string | null; view: string; vlan: string | null; comment: string | null; source: string; attributes: Record<string, string>;
+  location: Record<string, string>; siteName: string | null;
   used: number | null; usable: number | string | null; findings: number; codes: string[] | null; worst: number | null }
 interface ApiZone { id: string; fqdn: string; kind: string; view: string; signed: boolean | null; source: string; records: number }
 interface Finding { code: string; severity: "info" | "warning"; message: string }
@@ -28,6 +29,9 @@ export const liveSubnetEntity: EntityDef = {
     { key: "health", label: "Health", type: "select", options: ["Critical", "Warning", "Info", "OK"], filter: "select" },
     { key: "issues", label: "Findings", type: "text", filter: "text" },
     { key: "site", label: "Site", type: "text", filter: "text" },
+    { key: "location", label: "Location", type: "text", filter: "text", inGrid: false },
+    { key: "building", label: "Building", type: "text", filter: "text", inGrid: false },
+    { key: "comment", label: "Comment", type: "text", filter: "text", inGrid: false },
     { key: "view", label: "View", type: "text", filter: "text", inGrid: false },
     { key: "source", label: "Source", type: "text", filter: "text" }
   ],
@@ -69,7 +73,9 @@ export function useInventory(api: ApiClient | undefined, customerId: string | un
             utilisation: s.used != null && usable ? Math.min(100, Math.round((100 * s.used) / usable)) : undefined, used: s.used ?? undefined,
             health: s.worst === 1 ? "Critical" : s.worst === 2 ? "Warning" : s.worst === 3 ? "Info" : "OK",
             issues: (s.codes ?? []).map(code => FINDING_LABEL_LONG[code] ?? code).join("; ") || undefined,
-            site: s.attributes["Site"] ?? undefined, view: s.view || undefined, source: s.source
+            site: s.siteName ?? undefined, location: [s.location.region, s.location.country, s.location.state, s.location.city].filter(Boolean).join(" › ") || undefined,
+            building: s.location.building, comment: s.comment ?? undefined, view: s.view || undefined, source: s.source,
+            attrs: JSON.stringify(s.attributes ?? {}), loc: JSON.stringify(s.location ?? {})
           };
         }));
       } else {

@@ -3,15 +3,27 @@
  * IPAM export script (IPAM_<Kind>_<timestamp>.csv). Each file is optional; unknown files are reported.
  * The same scope or DNS record exported by several servers is merged once and counted as "merged".
  */
-import { canonicalIp, canonicalPrefix, lowerName, normalizeMac } from "./net.js";
+import { canonicalIp, canonicalPrefix, lowerName, maskToLength, normalizeMac } from "./net.js";
 import { parseDelimited, withHeader } from "./csv.js";
-import { emptySnapshot, Ledger, type ImportResult, type SourceRef } from "./model.js";
+import { emptySnapshot, Ledger, type DhcpOptionItem, type ImportResult, type SourceRef } from "./model.js";
 
 export interface MicrosoftFile { name: string; text: string }
 
 /** Kinds the importer understands, matched on the file name (IPAM_<Kind>_...). */
 const KINDS = ["Subnets", "IPBlocks", "AddressRanges", "DhcpScopes_Enhanced", "DhcpExclusionRanges_Optimized", "DhcpReservationsV4_Optimized",
-  "IPAddresses", "DnsResourceRecords", "DnsForwardZones", "DnsReverseZones", "DnsConditionalForwarders"] as const;
+  "IPAddresses", "DnsResourceRecords", "DnsForwardZones", "DnsReverseZones", "DnsConditionalForwarders", "DhcpOptionValues", "DhcpLeasesV4"] as const;
+
+/** IPAM custom fields as written by Get-Ipam* CustomConfiguration: "Site=London;Building=B1". */
+export function customFields(text: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const part of text.split(";")) {
+    const i = part.indexOf("=");
+    if (i > 0) { const k = part.slice(0, i).trim(), v = part.slice(i + 1).trim(); if (k && v) out[k] = v; }
+  }
+  return out;
+}
+const LEASE_STATE: Record<string, "active" | "expired" | "declined" | "reserved" | "unknown"> = {
+  active: "active", activereservation: "active", offered: "active", expired: "expired", declined: "declined", inactivereservation: "reserved" };
 /** Files that hold no new facts (derived views or server inventory) and are skipped on purpose. */
 const DERIVED = ["IPsInExclusionRanges", "AddressSpace", "DnsServers", "ServerAccessStatus", "ServerConfig"];
 
@@ -53,7 +65,8 @@ export function importMicrosoftIpam(files: readonly MicrosoftFile[]): ImportResu
             const { cidr, hostBitsCleared } = canonicalPrefix(r.get("NetworkId"));
             if (hostBitsCleared) ledger.warn({ severity: "warning", code: "HOST_BITS_SET", message: `${r.get("NetworkId")} has host bits set; stored as ${cidr}.`, ref });
             const vlan = /(?:^|[_\s])VL(?:AN)?[_\s-]?(\d{1,4})(?:$|[_\s])/i.exec(r.get("Name"))?.[1];
-            snap.subnets.push({ network: cidr, kind: kind === "IPBlocks" ? "container" : "network", name: r.get("Name") || undefined, vlan, attributes: r.get("AddressCategory") ? { AddressCategory: r.get("AddressCategory") } : {}, ref });
+            const attributes = { ...(r.get("AddressCategory") ? { AddressCategory: r.get("AddressCategory") } : {}), ...customFields(r.get("CustomConfiguration")) };
+            snap.subnets.push({ network: cidr, kind: kind === "IPBlocks" ? "container" : "network", name: r.get("Name") || undefined, vlan: r.get("VlanId") || vlan, attributes, ref });
             ledger.imported(kind);
             break;
           }
@@ -116,6 +129,24 @@ export function importMicrosoftIpam(files: readonly MicrosoftFile[]): ImportResu
           case "DnsForwardZones":
           case "DnsReverseZones":
             snap.zones.push({ fqdn: lowerName(r.get("ZoneName")), kind: kind === "DnsReverseZones" ? "reverse" : "authoritative", signed: r.get("IsSigned").toLowerCase() === "true", ref });
+            ledger.imported(kind);
+            break;
+          case "DhcpOptionValues": {
+            const level = (r.get("Level") || "server").toLowerCase();
+            const code = Number(r.get("OptionId"));
+            if (!Number.isInteger(code) || code < 0 || code > 255) throw new Error(`option id ${r.get("OptionId")}`);
+            const len = r.get("SubnetMask") ? maskToLength(r.get("SubnetMask")) : undefined;
+            const network = level === "network" && r.get("ScopeId") && len !== undefined ? canonicalPrefix(`${r.get("ScopeId")}/${len}`).cidr : undefined;
+            const ip = level === "fixed" && r.get("ReservedIP") ? canonicalIp(r.get("ReservedIP")) : undefined;
+            const lv: DhcpOptionItem["level"] = level === "network" ? "network" : level === "fixed" ? "fixed" : "server";
+            (snap.options ??= []).push({ level: lv, network, ip, target: network ?? ip ?? r.get("ServerName"), server: r.get("ServerName") || undefined, code, name: r.get("Name") || undefined,
+              value: r.get("Value"), vendorClass: r.get("VendorClass") || undefined, userClass: r.get("UserClass") || undefined, ref });
+            ledger.imported(kind);
+            break;
+          }
+          case "DhcpLeasesV4":
+            (snap.leases ??= []).push({ ip: canonicalIp(r.get("IPAddress")), mac: normalizeMac(r.get("ClientId")), clientId: r.get("ClientId") || undefined, hostname: r.get("HostName") || undefined,
+              state: LEASE_STATE[r.get("AddressState").toLowerCase()] ?? "unknown", ends: r.get("LeaseExpiryTime") || undefined, server: r.get("ServerName") || undefined, ref });
             ledger.imported(kind);
             break;
           case "DnsConditionalForwarders":

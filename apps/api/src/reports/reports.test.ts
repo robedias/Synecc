@@ -87,7 +87,7 @@ describe("reports API", () => {
   const get = async (url: string) => app.inject({ method: "GET", url, headers: { authorization: `Bearer ${await sign("kc-eng")}` } });
 
   it("lists the report library", async () => {
-    expect((await get("/api/v1/reports")).json().items.map((r: { id: string }) => r.id)).toEqual(["executive", "subnets", "findings", "devices", "dns-zones", "alerts", "capacity"]);
+    expect((await get("/api/v1/reports")).json().items.map((r: { id: string }) => r.id)).toEqual(["executive", "sites", "dhcp", "subnets", "findings", "devices", "dns-zones", "alerts", "capacity"]);
   });
 
   it("generates every format for a granted company", async () => {

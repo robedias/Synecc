@@ -32,11 +32,12 @@ export function registerInventory(app: FastifyInstance, db: Database): void {
     const a = await access(q, id);
     if (!a.ipam) throw new ApiError(403, "MODULE_NOT_GRANTED", "You have no IPAM access for this customer");
     const r = await q.query(`SELECT s.id, s.network::text AS network, s.kind, s.name, s.view, s.vlan, s.comment, s.source, s.attributes,
-        s.used_addresses AS used,
+        s.used_addresses AS used, s.location, s.site_id AS "siteId", st.name AS "siteName",
         CASE WHEN family(s.network) = 4 AND masklen(s.network) <= 30 THEN (2 ^ (32 - masklen(s.network)) - 2)::bigint
              WHEN family(s.network) = 4 THEN (2 ^ (32 - masklen(s.network)))::bigint END AS usable,
         f.codes, coalesce(f.n, 0)::int AS findings, f.worst
       FROM synecc.ipam_subnet s
+      LEFT JOIN synecc.site st ON st.id = s.site_id
       LEFT JOIN (SELECT object_id, count(*) AS n, array_agg(DISTINCT code) AS codes,
                         min(CASE severity WHEN 'critical' THEN 1 WHEN 'warning' THEN 2 ELSE 3 END) AS worst
                    FROM synecc.finding WHERE customer_id = $1 AND object_type = 'subnet' GROUP BY object_id) f ON f.object_id = s.id
@@ -93,10 +94,10 @@ export function registerInventory(app: FastifyInstance, db: Database): void {
     const { id } = customerParams.parse(req.params);
     const a = await access(q, id);
     if (!a.ipam) throw new ApiError(403, "MODULE_NOT_GRANTED", "You have no IPAM access for this customer");
-    const f = z.object({ q: z.string().trim().toLowerCase().max(100).optional(), kind: z.enum(["ipam", "fixed", "host", "reservation"]).optional(), limit: z.coerce.number().int().min(1).max(20000).default(5000) }).parse(req.query);
+    const f = z.object({ q: z.string().trim().toLowerCase().max(100).optional(), kind: z.string().regex(/^(ipam|fixed|host|reservation)(,(ipam|fixed|host|reservation)){0,3}$/).optional(), limit: z.coerce.number().int().min(1).max(20000).default(5000) }).parse(req.query);
     const text = f.q || null;
     const where = `customer_id = $1 AND ($2::text IS NULL OR host(ip) LIKE $2 || '%' OR lower(hostname) LIKE '%' || $2 || '%' OR mac LIKE '%' || $2 || '%')
-      AND ($3::text IS NULL OR kind = $3)`;
+      AND ($3::text IS NULL OR kind = ANY (string_to_array($3::text, ',')))`;
     const r = await q.query(`WITH a AS (
         SELECT ip, array_agg(DISTINCT kind) AS kinds, array_agg(DISTINCT source) AS sources, (array_agg(subnet_id))[1] AS subnet_id,
                array_remove(array_agg(DISTINCT mac), NULL) AS macs, array_remove(array_agg(DISTINCT lower(hostname)), NULL) AS hosts, array_agg(id) AS ids
@@ -105,7 +106,8 @@ export function registerInventory(app: FastifyInstance, db: Database): void {
                FROM synecc.dns_record d JOIN a ON a.ip = d.ip WHERE d.customer_id = $1 AND d.type IN ('A', 'AAAA', 'PTR') GROUP BY d.ip),
       dv AS (SELECT DISTINCT ON (v.mgmt_ip) v.mgmt_ip AS ip, v.hostname FROM synecc.device v JOIN a ON a.ip = v.mgmt_ip WHERE v.customer_id = $1),
       fx AS (SELECT a.ip, array_agg(DISTINCT x.code) AS codes FROM a JOIN synecc.finding x ON x.customer_id = $1 AND x.object_id = ANY (a.ids) GROUP BY a.ip)
-      SELECT host(a.ip) AS ip, a.kinds, a.sources, a.macs, a.hosts, dn.names, dn.ptr, dv.hostname AS device, s.network::text AS subnet, fx.codes      FROM a LEFT JOIN dn ON dn.ip = a.ip LEFT JOIN dv ON dv.ip = a.ip LEFT JOIN fx ON fx.ip = a.ip LEFT JOIN synecc.ipam_subnet s ON s.id = a.subnet_id
+      SELECT host(a.ip) AS ip, a.kinds, a.sources, a.macs, a.hosts, dn.names, dn.ptr, dv.hostname AS device, s.network::text AS subnet, st.name AS site, fx.codes
+      FROM a LEFT JOIN dn ON dn.ip = a.ip LEFT JOIN dv ON dv.ip = a.ip LEFT JOIN fx ON fx.ip = a.ip LEFT JOIN synecc.ipam_subnet s ON s.id = a.subnet_id LEFT JOIN synecc.site st ON st.id = s.site_id
       ORDER BY a.ip`, [id, text, f.kind ?? null, f.limit]);
     const total = (await q.query<{ n: number }>(`SELECT count(DISTINCT ip)::int AS n FROM synecc.ipam_address WHERE ${where}`, [id, text, f.kind ?? null])).rows[0]?.n ?? 0;
     return { items: r.rows, total, access: a };
@@ -119,12 +121,14 @@ export function registerInventory(app: FastifyInstance, db: Database): void {
     if (!granted) throw new ApiError(403, "MODULE_NOT_GRANTED", "You have no Devices access for this customer");
     const r = await q.query(`SELECT d.id, d.hostname, host(d.mgmt_ip) AS "mgmtIp", d.role, d.vendor, d.model, d.os, d.os_version AS "osVersion", d.serial, d.site, d.status,
         d.last_seen AS "lastSeen", d.end_of_life AS "endOfLife", d.licence_expiry AS "licenceExpiry", d.source,
+        d.location, d.attributes, d.site_id AS "siteId", st.name AS "siteName",
         (SELECT count(*) FROM synecc.device_interface i WHERE i.device_id = d.id)::int AS interfaces,
         f.codes, coalesce(f.n, 0)::int AS findings, f.worst
       FROM synecc.device d
+      LEFT JOIN synecc.site st ON st.id = d.site_id
       LEFT JOIN (SELECT object_id, count(*) AS n, array_agg(DISTINCT code) AS codes, min(CASE severity WHEN 'critical' THEN 1 WHEN 'warning' THEN 2 ELSE 3 END) AS worst
                    FROM synecc.finding WHERE customer_id = $1 AND object_type = 'device' GROUP BY object_id) f ON f.object_id = d.id
-      WHERE d.customer_id = $1 ORDER BY d.site, d.hostname`, [id]);
+      WHERE d.customer_id = $1 ORDER BY st.name NULLS LAST, d.hostname`, [id]);
     return { items: r.rows };
   }));
 

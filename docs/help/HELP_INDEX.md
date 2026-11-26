@@ -90,9 +90,9 @@ Generated from `docs/catalog/synecc-catalog.json`. Do not edit by hand.
 ## L
 
 - **L2/L3 topology map** (M10.1 Topology and network explorer): Topology > Map. Click a device to see its neighbours and interfaces.
-- **Lease and client insight** (M06.5 DHCP): Requires lease data from a live connector.
+- **Lease and client insight** (M06.5 DHCP): DHCP > Leases. Search on the server by address, host name or MAC, and filter by state.
 - **LLDP / CDP** (Glossary): Protocols where devices announce themselves to neighbours; discovery follows them.
-- **Locations and sites** (M09.2 Network asset inventory): Devices > Locations. Pick a site to see its networks and devices.
+- **Locations and sites** (M09.2 Network asset inventory): IPAM > Sites and locations. Open a region, country, state or city in the tree to compare its sites, or open a site to see its networks, VLANs, DHCP ranges and options, fixed addresses, leases, devices, interfaces and findings. Location comes from the platforms' attributes; administrators map attribute names under Administration > Integration > Location attributes.
 - **Log analytics, patterns and regex filters** (M16.5 Audit): Audit > Log analytics. Write a regular expression or pick a detected pattern; save it as a filter or a report.
 - **Login and MFA** (M02.1 Identity and access): Sign in with your SyNECC account. On first login you enrol an authenticator app; it is required for every role.
 
@@ -104,6 +104,7 @@ Generated from `docs/catalog/synecc-catalog.json`. Do not edit by hand.
 
 ## N
 
+- **Network attributes** (M05.8 IPAM): IPAM > Subnets: open a subnet and read Location and attributes. Levels missing on the network come from the closest container above it.
 - **Network explorer** (M10.2 Topology and network explorer): Explore the network as a tree or a map; pick two addresses to see the likely path.
 - **Network view** (Glossary): Infoblox space where the same addresses may exist again without conflict.
 - **Network-to-endpoint correlation** (M05.7 IPAM): Open a subnet and choose the Endpoints tab to see every address with its DNS names and CMDB item side by side. Mismatches are flagged in the Findings column.
@@ -111,7 +112,7 @@ Generated from `docs/catalog/synecc-catalog.json`. Do not edit by hand.
 
 ## O
 
-- **Options** (M06.3 DHCP): DHCP > Options compares scope options with the customer's standard set.
+- **Options** (M06.3 DHCP): DHCP > DHCP options. Filter by level, option code or site; the site detail shows the options of its scopes.
 - **OUI** (Glossary): First 24 bits of a MAC address, identifying the vendor.
 - **Overlaps and conflicts** (M05.4 IPAM): Open DDI Operations > IPAM > Overlaps and conflicts (or Overview > Issues and conflicts for every check). Each finding names the object, the problem and the platforms involved. The Subnets list shows each subnet's health and utilisation.
 
@@ -140,7 +141,7 @@ Generated from `docs/catalog/synecc-catalog.json`. Do not edit by hand.
 - **Record lifecycle** (M07.3 DNS): DNS > Cleanup lists records that point nowhere, worst first.
 - **Report library and exports** (M13.1 Reports and compliance): Overview > Reports. Choose the company in the top bar, then pick a report and a format (Excel, Word, CSV or HTML). On any table, the CSV and Excel buttons download the rows that match your filters; with rows selected, the bulk bar exports only those.
 - **Reservation / fixed address** (Glossary): An address always given to one MAC.
-- **Reservations** (M06.2 DHCP): DHCP > Reservations lists every reserved address; filter by MAC, name or scope.
+- **Reservations** (M06.2 DHCP): DHCP > Fixed addresses and reservations. Search on the server by address, host name or MAC.
 - **REST API** (M21.1 Public API and data feeds): Later.
 - **Retention and backup** (M19.2 Administration and settings): Later.
 - **Rogue and unknown devices** (M15.2 Security posture): Later.

@@ -14,6 +14,7 @@ Every IPv4 and IPv6 block, subnet and address per customer, with hierarchy, util
 - **Reclamation** (Built): Lists addresses with no sign of use for N days, as candidates to free.
 - **IPv6 and VLAN views** (Not started): IPv6 view groups prefixes by site and shows which subnets are dual-stack.
 - **Network-to-endpoint correlation** (Built): Open a subnet and choose the Endpoints tab to see every address with its DNS names and CMDB item side by side. Mismatches are flagged in the Findings column.
+- **Network attributes** (Built): IPAM > Subnets: open a subnet and read Location and attributes. Levels missing on the network come from the closest container above it.
 
 ## Where the data comes from
 
@@ -65,3 +66,7 @@ Imports run outside the web app with the operator commands (see the README):
 3. In **Subnets**, the **Health** column (OK, Info, Warning, Critical), **Utilisation** and **Findings** columns show which subnets need attention. Filter Health = Critical to start with IP conflicts.
 
 Checks run after every import: IP conflict (same address, different MACs), subnet defined in several platforms, network inside another network, MAC on several addresses, subnet 90% full, unused subnet, DHCP range crossing its subnet, overlapping DHCP ranges, fixed address inside a DHCP pool, A/AAAA without PTR, DNS record outside every subnet, CNAME to a missing name, empty zone, public zone without DNSSEC, IPv6 subnet without AAAA records.
+
+### Network attributes and location (M05.8)
+
+Open a subnet in **IPAM > Subnets**: the drawer shows **Location and attributes**, with the region, country, state, city, site, building and address of the network (own or inherited from the container above) and every attribute the platform sent (Infoblox extensible attributes, Universal DDI tags, Microsoft IPAM custom fields). The **Site** column of the list is the correlated site; the hidden columns **Location** and **Building** can be shown with Column filters or used in Advanced filters.

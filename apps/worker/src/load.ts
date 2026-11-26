@@ -20,7 +20,7 @@ export interface LoadOptions {
   skipDerived?: boolean;
 }
 
-export interface LoadSummary { runId: string; subnets: number; ranges: number; addresses: number; records: number; zones: number; devices: number }
+export interface LoadSummary { runId: string; subnets: number; ranges: number; addresses: number; records: number; zones: number; devices: number; options: number; leases: number }
 
 /** Inserts rows in chunks; $1 is the JSON array, $2 the customer, $3 the source, $4 the import run. */
 async function insertJson(db: Sql, sql: string, rows: readonly object[], chunk: number, keys: [string, string, string]): Promise<void> {
@@ -36,14 +36,15 @@ export async function loadSnapshot(db: Sql, opts: LoadOptions): Promise<LoadSumm
   const s = result.snapshot;
   const issueCounts: Record<string, number> = {};
   for (const i of result.issues) issueCounts[`${i.severity}:${i.code}`] = (issueCounts[`${i.severity}:${i.code}`] ?? 0) + (i.count ?? 1);
-  const totals = { subnets: s.subnets.length, ranges: s.ranges.length, addresses: s.addresses.length, records: s.records.length, zones: s.zones.length };
+  const totals = { subnets: s.subnets.length, ranges: s.ranges.length, addresses: s.addresses.length, records: s.records.length, zones: s.zones.length,
+    ...(s.devices?.length ? { devices: s.devices.length } : {}), ...(s.options?.length ? { options: s.options.length } : {}), ...(s.leases?.length ? { leases: s.leases.length } : {}) };
 
   const run = (await db.query<{ id: string }>(
     "INSERT INTO synecc.import_run (customer_id, source, platform, stats, issue_counts, totals) VALUES ($1, $2, $3, $4::jsonb, $5::jsonb, $6::jsonb) RETURNING id",
     [customerId, source, s.platform, JSON.stringify(result.stats), JSON.stringify(issueCounts), JSON.stringify(totals)])).rows[0]!.id;
 
   const keys: [string, string, string] = [customerId, source, run];
-  for (const t of ["ipam_subnet", "ddi_range", "ipam_address", "dns_record", "dns_zone", "device"]) {
+  for (const t of ["ipam_subnet", "ddi_range", "ipam_address", "dns_record", "dns_zone", "device", "dhcp_option", "dhcp_lease"]) {
     await db.query(`DELETE FROM synecc.${t} WHERE customer_id = $1 AND source = $2`, [customerId, source]);
   }
 
@@ -98,15 +99,29 @@ export async function loadSnapshot(db: Sql, opts: LoadOptions): Promise<LoadSumm
       FROM jsonb_to_recordset($1::jsonb) AS x(device_id uuid, name text, ip text, mac text, vlan text, status text, description text)
      WHERE $3::text IS NOT NULL AND $4::uuid IS NOT NULL`, interfaces, chunk, keys);
 
+  // DHCP options and leases (M06.3, M06.5).
+  const options = (s.options ?? []).map(o => ({ level: o.level, network: o.network ?? null, ip: o.ip ?? null, target: o.target ?? null, server: o.server ?? null,
+    vendor_class: o.vendorClass ?? null, user_class: o.userClass ?? null, code: o.code, name: o.name ?? null, value: o.value.slice(0, 4000) }));
+  await insertJson(db, `INSERT INTO synecc.dhcp_option (customer_id, source, import_run_id, level, network, ip, target, server, vendor_class, user_class, code, name, value)
+    SELECT $2::uuid, $3, $4::uuid, x.level, x.network::cidr, x.ip::inet, x.target, x.server, x.vendor_class, x.user_class, x.code, x.name, x.value
+      FROM jsonb_to_recordset($1::jsonb) AS x(level text, network text, ip text, target text, server text, vendor_class text, user_class text, code int, name text, value text)`, options, chunk, keys);
+  const leases = (s.leases ?? []).map(l => ({ ip: l.ip, mac: l.mac ?? null, client_id: l.clientId ?? null, hostname: l.hostname ?? null, state: l.state,
+    starts: l.starts ?? null, ends: l.ends ?? null, server: l.server ?? null }));
+  await insertJson(db, `INSERT INTO synecc.dhcp_lease (customer_id, source, import_run_id, ip, mac, client_id, hostname, state, starts, ends, server)
+    SELECT $2::uuid, $3, $4::uuid, x.ip::inet, x.mac, x.client_id, x.hostname, x.state, x.starts::timestamptz, x.ends::timestamptz, x.server
+      FROM jsonb_to_recordset($1::jsonb) AS x(ip text, mac text, client_id text, hostname text, state text, starts text, ends text, server text)`, leases, chunk, keys);
+
   // Subnet usage spans every source of the customer, so refresh it for the whole customer.
   if (!opts.skipDerived) {
     await db.query("SELECT synecc.refresh_subnet_usage($1)", [customerId]);
+    // Sites (M09.2): location from attributes, then every object tied to its site, VLANs rebuilt.
+    await db.query("SELECT synecc.refresh_sites($1)", [customerId]);
     // Hygiene checks (M05.4, M06.4, M07) run once per load and are stored for instant screens and dashboards.
     await db.query("SELECT synecc.refresh_findings($1)", [customerId]);
     // Alert rules (M14.1) run on the fresh findings and usage.
     await db.query("SELECT synecc.evaluate_alerts($1)", [customerId]);
   }
   await db.query("UPDATE synecc.import_run SET status = 'succeeded', finished_at = now() WHERE id = $1", [run]);
-  return { runId: run, subnets: subnets.length, ranges: s.ranges.length, addresses: s.addresses.length, records: s.records.length, zones: s.zones.length, devices: devices.length };
+  return { runId: run, subnets: subnets.length, ranges: s.ranges.length, addresses: s.addresses.length, records: s.records.length, zones: s.zones.length, devices: devices.length, options: options.length, leases: leases.length };
 }
 
