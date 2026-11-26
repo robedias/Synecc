@@ -20,7 +20,7 @@ Generated from `synecc-catalog.json` (version 0.8.0-p2, updated 2026-11-24). Do 
 | M10 | Topology and network explorer | Network | P4 | Later | 0% |
 | M11 | Network planning and architecture | Network | P2 | MVP | 20% |
 | M12 | Overview and analytics dashboards | Insight | P2 | MVP | 25% |
-| M13 | Reports and compliance | Insight | P3 | MVP | 7% |
+| M13 | Reports and compliance | Insight | P3 | MVP | 20% |
 | M14 | Alerts and notifications | Insight | P3 | MVP | 35% |
 | M15 | Security posture | Insight | P5 | Later | 5% |
 | M16 | Audit | Insight | P2 | MVP | 20% |
@@ -361,7 +361,7 @@ Report library, scheduled delivery and exports so every dashboard can become a d
 
 | Submodule | Stage | Functions | Objects | Stitch screens |
 | --- | --- | --- | --- | --- |
-| M13.1 Report library and exports | Specified | CSV/Excel export from every table; Report export to PDF, Word (.docx) and HTML; Plan export (M11) | Report template, Report run |  |
+| M13.1 Report library and exports | Built | CSV and Excel (.xlsx) export from every table (filtered rows, or the selected rows); Seven ready-made reports: executive summary, subnet inventory, issues and conflicts, devices and lifecycle, DNS zones, open alerts, managed data per company; Report export to Excel (summary sheet plus one sheet per table), Word (.docx), CSV and HTML; Reports and exports contain only the companies and modules the user is granted; CSV cells are protected against formula injection; PDF: print the HTML report from the browser (native PDF later); Plan export (M11) when plans are built | Report template, Report run |  |
 | M13.2 Scheduled reports | Not started | Daily, weekly, monthly schedules; Recipients from governance | Schedule |  |
 | M13.3 Compliance reports | Not started | Framework mapping; Evidence packs | Control, Evidence | dashboard_11_compliance_reporting, security_compliance_audit, dns_compliance_audit_monitor, inventory_compliance_audit |
 

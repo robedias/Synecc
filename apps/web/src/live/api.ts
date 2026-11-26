@@ -23,6 +23,21 @@ export class ApiClient {
     return data as T;
   }
 
+  /** Raw response (for file downloads); throws the API error message on failure. */
+  async raw(path: string, init: { method?: "POST"; body?: unknown } = {}): Promise<Response> {
+    const token = await this.token();
+    const res = await fetch(`/api/v1${path}`, {
+      method: init.method ?? "GET",
+      headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(init.body === undefined ? {} : { "content-type": "application/json" }) },
+      body: init.body === undefined ? undefined : JSON.stringify(init.body)
+    });
+    if (!res.ok) {
+      const data = (await res.json().catch(() => ({}))) as ApiErrorBody;
+      throw new Error(data.error?.message ?? `Request failed (${res.status})`);
+    }
+    return res;
+  }
+
   get = <T>(path: string) => this.request<T>("GET", path);
   post = <T>(path: string, body: unknown) => this.request<T>("POST", path, body);
   put = <T>(path: string, body: unknown) => this.request<T>("PUT", path, body);

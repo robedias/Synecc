@@ -10,6 +10,7 @@ export const CONTEXTS: readonly ModuleContext[] = [
     groups: [
       { id: "overview", label: "Overview", icon: "gauge", items: [
         { id: "dashboard", label: "Executive dashboard", catalog: "M12.1", keywords: ["kpi", "summary"] },
+        { id: "reports", label: "Reports", catalog: "M13.1", keywords: ["export", "excel", "word", "csv", "html", "xlsx", "docx"] },
         { id: "issues", label: "Issues and conflicts", catalog: "M05.4", keywords: ["findings", "problems", "hygiene", "conflict", "dhcp", "dns", "ptr"] }
       ] },
       { id: "ipam", label: "IPAM", icon: "network", items: [

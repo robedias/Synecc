@@ -1832,18 +1832,21 @@
         {
           "id": "M13.1",
           "name": "Report library and exports",
-          "stage": "Specified",
+          "stage": "Built",
           "functions": [
-            "CSV/Excel export from every table",
-            "Report export to PDF, Word (.docx) and HTML",
-            "Plan export (M11)"
+            "CSV and Excel (.xlsx) export from every table (filtered rows, or the selected rows)",
+            "Seven ready-made reports: executive summary, subnet inventory, issues and conflicts, devices and lifecycle, DNS zones, open alerts, managed data per company",
+            "Report export to Excel (summary sheet plus one sheet per table), Word (.docx), CSV and HTML",
+            "Reports and exports contain only the companies and modules the user is granted; CSV cells are protected against formula injection",
+            "PDF: print the HTML report from the browser (native PDF later)",
+            "Plan export (M11) when plans are built"
           ],
           "objects": [
             "Report template",
             "Report run"
           ],
           "screens": [],
-          "help": "Reports > Library. Run a report for a customer and period, or export any table."
+          "help": "Overview > Reports. Choose the company in the top bar, then pick a report and a format (Excel, Word, CSV or HTML). On any table, the CSV and Excel buttons download the rows that match your filters; with rows selected, the bulk bar exports only those."
         },
         {
           "id": "M13.2",

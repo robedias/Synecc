@@ -110,3 +110,9 @@ export const UNSAVED: ConfirmOptions = {
   confirmLabel: "Leave without saving",
   danger: true
 };
+
+/* ---------- Excel export (server-side, M13.1) ---------- */
+export type ExcelExporter = (title: string, columns: { key: string; label: string; type?: "text" | "number" | "percent" | "date" }[], rows: Record<string, string | number | null>[]) => Promise<void>;
+const ExportCtx = createContext<ExcelExporter | undefined>(undefined);
+export const ExportProvider = ExportCtx.Provider;
+export const useExcelExport = () => useContext(ExportCtx);

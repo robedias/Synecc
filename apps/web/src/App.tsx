@@ -16,7 +16,7 @@ import { Sidebar } from "./shell/Sidebar";
 import { TopBar, type Role } from "./shell/TopBar";
 import { CommandPalette } from "./shell/CommandPalette";
 import { HelpCentre, HelpDrawer } from "./shell/Help";
-import { ConfirmProvider, ToastProvider, UNSAVED, isBool, isString, isStringArray, useConfirm, useStored, useToast } from "./shell/common";
+import { ConfirmProvider, ExportProvider, ToastProvider, UNSAVED, type ExcelExporter, isBool, isString, isStringArray, useConfirm, useStored, useToast } from "./shell/common";
 import { ApiClient } from "./live/api";
 import { authConfigured, restoreSession, signIn, signOut, userManager } from "./live/auth";
 import { useGovernance, type Me } from "./live/governance";
@@ -24,6 +24,7 @@ import { liveSubnetEntity, liveZoneEntity, SubnetEndpoints, useInventory } from 
 import { Capacity } from "./live/Capacity";
 import { Connectors } from "./live/Connectors";
 import { AlertInbox, AlertRules } from "./live/Alerts";
+import { downloadFrom, Reports } from "./live/Reports";
 import { Addresses, Devices, ExecutiveDashboard, Issues, Ranges, Records } from "./live/screens";
 import type { User } from "oidc-client-ts";
 
@@ -209,7 +210,12 @@ function Shell({ live }: { live?: Live }) {
   const all = liveScreen ? liveScreen.rows : data[active] ?? [];
   const rows = def?.entity.customerScoped ? all.filter(r => r.customer === customer) : all;
 
+  const excel = useMemo<ExcelExporter | undefined>(() => live
+    ? (title, columns, rows) => downloadFrom(live.api, "/export", { method: "POST", body: { title: title.slice(0, 120), format: "xlsx", columns, rows } })
+    : undefined, [live]);
+
   return (
+    <ExportProvider value={excel}>
     <div className={`shell ${collapsed ? "is-collapsed" : ""}`}>
       <TopBar contexts={CONTEXTS} context={context} onSwitchContext={switchContext} trail={breadcrumbs(CONTEXTS, active, record)}
         onOpenPalette={() => setPaletteOpen(true)} customers={customerNames} customer={customer} setCustomer={c => void (async () => { if (!dirty || await confirm(UNSAVED)) { setCustomer(c); setDirty(false); } })()}
@@ -231,6 +237,7 @@ function Shell({ live }: { live?: Live }) {
         ) : live && active === "dashboard" ? <ExecutiveDashboard api={live.api} customerId={customerId} customerName={customer} onOpen={id => void navigate(id)} />
         : live && active === "issues" ? <Issues key={customer} api={live.api} customerId={customerId} title="Issues and conflicts" description="Every problem SyNECC's checks found in this customer's imported DDI data: IPAM overlaps and conflicts, DHCP range problems and DNS consistency." onRecordTitle={setRecord} onDirtyChange={setDirty} />
         : live && active === "overlaps" ? <Issues key={customer} api={live.api} customerId={customerId} scope="M05" title="Overlaps and conflicts" description="IPAM problems: subnets defined in several platforms, nested networks, IP conflicts, full and unused subnets, records outside every subnet." onRecordTitle={setRecord} onDirtyChange={setDirty} />
+        : live && active === "reports" ? <Reports api={live.api} customerId={customerId} customerName={customer} />
         : live && active === "alerts" ? <AlertInbox key={customer} api={live.api} customerId={customerId} onRecordTitle={setRecord} onDirtyChange={setDirty} onChanged={() => setAlertTick(t => t + 1)} />
         : live && active === "alert-rules" ? <AlertRules api={live.api} isAdmin={role === "platform-admin"} customers={gov.data.customers.map(c => ({ id: c.id, name: c.name }))} onRecordTitle={setRecord} onDirtyChange={setDirty} />
         : live && active === "connectors" ? <Connectors api={live.api} isAdmin={role === "platform-admin"} customers={gov.data.customers.map(c => ({ id: c.id, name: c.name }))} onRecordTitle={setRecord} onDirtyChange={setDirty} />
@@ -245,6 +252,7 @@ function Shell({ live }: { live?: Live }) {
       {helpOpen && <HelpDrawer contexts={CONTEXTS} screenId={active} onClose={() => setHelpOpen(false)} onOpenCentre={() => { setHelpOpen(false); void navigate("help"); }} />}
       {paletteOpen && <CommandPalette commands={commands} onRun={c => void run(c)} onClose={() => setPaletteOpen(false)} />}
     </div>
+    </ExportProvider>
   );
 }
 

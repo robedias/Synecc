@@ -9,6 +9,7 @@ import { ApiError, registerGovernance } from "./governance.js";
 import { registerInventory } from "./inventory.js";
 import { registerConnectors } from "./connectors.js";
 import { registerAlerts } from "./alerts.js";
+import { registerReports } from "./reports/routes.js";
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -74,7 +75,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
 
   app.get("/health", async () => ({ status: "ok", service: "synecc-api" }));
 
-  if (opts.db) { registerGovernance(app, opts.db); registerInventory(app, opts.db); registerConnectors(app, opts.db, opts.secretKey); registerAlerts(app, opts.db); }
+  if (opts.db) { registerGovernance(app, opts.db); registerInventory(app, opts.db); registerConnectors(app, opts.db, opts.secretKey); registerAlerts(app, opts.db); registerReports(app, opts.db); }
   else app.get("/api/v1/me", async req => ({ identity: req.identity }));
 
   app.get("/api/v1/palettes", async () => ({ default: DEFAULT_PALETTE_ID, palettes: PALETTES }));

@@ -14,7 +14,9 @@
     "@fastify/rate-limit": "^10.2.1",
     "@synecc/ddi-model": "workspace:*",
     "@synecc/ui": "workspace:*",
+    "docx": "^9.15.4",
     "fastify": "^5.1.0",
+    "fflate": "^0.8.3",
     "jose": "^5.9.6",
     "pg": "^8.23.1",
     "zod": "^4.6.7"

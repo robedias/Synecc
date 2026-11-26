@@ -138,7 +138,7 @@ Generated from `docs/catalog/synecc-catalog.json`. Do not edit by hand.
 - **Reclamation** (M05.5 IPAM): Lists addresses with no sign of use for N days, as candidates to free.
 - **Record explorer** (M07.2 DNS): DNS > Records. Filter by type; one name can hold several records.
 - **Record lifecycle** (M07.3 DNS): DNS > Cleanup lists records that point nowhere, worst first.
-- **Report library and exports** (M13.1 Reports and compliance): Reports > Library. Run a report for a customer and period, or export any table.
+- **Report library and exports** (M13.1 Reports and compliance): Overview > Reports. Choose the company in the top bar, then pick a report and a format (Excel, Word, CSV or HTML). On any table, the CSV and Excel buttons download the rows that match your filters; with rows selected, the bulk bar exports only those.
 - **Reservation / fixed address** (Glossary): An address always given to one MAC.
 - **Reservations** (M06.2 DHCP): DHCP > Reservations lists every reserved address; filter by MAC, name or scope.
 - **REST API** (M21.1 Public API and data feeds): Later.

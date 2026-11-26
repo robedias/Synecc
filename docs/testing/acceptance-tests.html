@@ -95,7 +95,7 @@ select, input[type="search"], textarea { font: inherit; color: var(--fg); backgr
 const AREAS = [
   ["sign", "Sign-in and profile"], ["shell", "Shell and navigation"], ["crud", "Lists and records"], ["gov", "Governance and access"],
   ["ipam", "IPAM"], ["dhcp", "DHCP"], ["dns", "DNS"], ["dev", "Devices"], ["dash", "Dashboard and issues"], ["cap", "Capacity"],
-  ["help", "Help"], ["conn", "Connectors"], ["alert", "Alerts"], ["plan", "Subnet planner"], ["panel", "Build panel"], ["sec", "Security"]
+  ["help", "Help"], ["conn", "Connectors"], ["alert", "Alerts"], ["report", "Reports and exports"], ["plan", "Subnet planner"], ["panel", "Build panel"], ["sec", "Security"]
 ];
 // [id, area, title, steps[], expected[]]
 const CASES = [
@@ -139,6 +139,11 @@ const CASES = [
   ["ALERT-01", "alert", "Alert inbox and bell", ["Pick Contoso Group. Look at the bell in the top bar, then open Security and Logs > Alerts > Alert inbox."], ["The bell shows the number of open alerts and the latest ones.", "The inbox lists alerts (devices down, IP conflicts, full subnets, expired licences) with severity, status and rule."]],
   ["ALERT-02", "alert", "Acknowledge and resolve", ["Open an alert, type a comment, click Acknowledge.", "Open another and click Resolve."], ["Status changes to Acknowledged with your name and comment; the resolved one leaves the default list (choose 'All, including resolved' to see it)."]],
   ["ALERT-03", "alert", "Alert rules", ["Security and Logs > Alerts > Alert rules: change 'Subnet 90% full' to 80%, save.", "Run: pnpm run worker -- --once and reopen the inbox."], ["More 'Subnet … at …%' alerts appear; rules changes appear in the Audit log."]],
+  ["REPORT-01", "report", "Report library", ["Pick Contoso Group. Open Overview > Reports (or Ctrl+K, type Reports)."], ["Seven reports are listed, each with Excel, Word, CSV and HTML buttons; six say 'Company: Contoso Group', Managed data per company says 'All companies you can see'."]],
+  ["REPORT-02", "report", "Excel and Word reports", ["Click Excel on Executive summary and open the file in Excel.", "Click Word on Subnet inventory and open it in Word."], ["Excel opens without a repair warning, with a Summary sheet and one sheet per table (frozen header, filters).", "Word shows the title, company, generation time and the subnet table."]],
+  ["REPORT-03", "report", "CSV and HTML reports", ["Click CSV on Issues and conflicts.", "Click HTML on Devices, lifecycle and licences and open it in the browser; try Print > Save as PDF."], ["The CSV opens in Excel with one row per finding.", "The HTML page shows the device table and prints cleanly to PDF."]],
+  ["REPORT-04", "report", "Export any table to CSV and Excel", ["Open IPAM > Subnets, filter Health = Critical, click Excel, then CSV.", "Tick three rows and use Excel in the bulk bar."], ["Both files hold only the filtered rows and the visible columns.", "The bulk export holds exactly the three ticked rows."]],
+  ["REPORT-05", "report", "Reports respect grants", ["Sign in as a user granted only one company (or remove a company from your grants) and download Managed data per company in Excel."], ["Only the companies you are granted appear in the file; a report for a company you cannot see is refused."]],
   ["PLAN-01", "plan", "Subnet planner (IPv4 and IPv6)", ["Planning > Subnet planner. Plan 10.40.0.0/21 with Users 400 hosts, Voice 200, Management 20.", "Try an IPv6 /48 split into /56."], ["Best-fit allocations without overlaps; divide/join works; IPv6 respects nibble boundaries."]],
   ["PANEL-01", "panel", "Build panel and Stitch review", ["Open the Build Panel, tab Stitch screens. Open a screen, Approve one, Reject one."], ["Full-size viewer with versions; your decisions are saved and counted."]],
   ["PANEL-02", "panel", "Capacity tab", ["Build Panel > Capacity."], ["Every table with module, object, records and size, plus records per company."]],

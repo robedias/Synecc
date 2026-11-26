@@ -3,11 +3,11 @@
  * The same page serves every record type; read-only entities (platform data in v1) only offer View and Export.
  */
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Download, Filter, Plus, Rows3, Rows4, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
+import { Download, FileSpreadsheet, Filter, Plus, Rows3, Rows4, Search, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { applyQuery, emptyQuery, toCsv, type GridQuery } from "../engine/grid";
 import type { Values } from "../engine/form";
 import type { EntityDef, Row } from "../engine/types";
-import { isString, useConfirm, useStored, useToast } from "../shell/common";
+import { isString, useConfirm, useExcelExport, useStored, useToast } from "../shell/common";
 import { newId } from "../demo/data";
 import { DataGrid, type Density } from "./DataGrid";
 import { FilterPanel, describeFilter } from "./FilterPanel";
@@ -61,6 +61,15 @@ export function CrudPage({ entity, rows, setRows, roleCanEdit, title, descriptio
   const [bulkStatus, setBulkStatus] = useState("");
   const confirm = useConfirm();
   const toast = useToast();
+  const excel = useExcelExport();
+  const exportExcel = async (list: readonly Row[], suffix: string) => {
+    if (!excel) return;
+    const cols = entity.fields.filter(f => f.type !== "password").map(f => ({ key: f.key, label: f.label, type: f.type === "number" ? (f.unit === "%" ? "percent" as const : "number" as const) : f.type === "date" ? "date" as const : "text" as const }));
+    try {
+      await excel(`${title} (${suffix})`, cols, list.map(r => Object.fromEntries(cols.map(c => [c.key, r[c.key] ?? null])) as Record<string, string | number | null>));
+      toast(`Exported ${list.length} ${list.length === 1 ? entity.singular : entity.plural} to Excel.`, "info");
+    } catch (e) { toast(e instanceof Error ? e.message : "Excel export failed", "crit"); }
+  };
 
   const result = useMemo(() => applyQuery(rows, entity.fields, query), [rows, entity.fields, query]);
   const current = drawer?.id ? rows.find(r => r.id === drawer.id) : undefined;
@@ -161,7 +170,8 @@ export function CrudPage({ entity, rows, setRows, roleCanEdit, title, descriptio
           <button className={density === "compact" ? "on" : ""} aria-pressed={density === "compact"} onClick={() => setDensity("compact")} title="Compact"><Rows4 size={15} /><span className="sr-only">Compact</span></button>
           <button className={density === "comfortable" ? "on" : ""} aria-pressed={density === "comfortable"} onClick={() => setDensity("comfortable")} title="Comfortable"><Rows3 size={15} /><span className="sr-only">Comfortable</span></button>
         </div>
-        <button className="btn neutral sm" onClick={() => exportRows(result.all, "filtered")}><Download size={15} /> Export</button>
+        <button className="btn neutral sm" onClick={() => exportRows(result.all, "filtered")} title="Download the filtered rows as CSV"><Download size={15} /> CSV</button>
+        {excel && <button className="btn neutral sm" onClick={() => void exportExcel(result.all, "filtered")} title="Download the filtered rows as an Excel workbook"><FileSpreadsheet size={15} /> Excel</button>}
       </div>
 
       {query.advanced.length > 0 && (
@@ -183,6 +193,7 @@ export function CrudPage({ entity, rows, setRows, roleCanEdit, title, descriptio
         <div className="bulkbar" role="region" aria-label="Bulk actions">
           <strong>{selected.size} selected</strong>
           <button className="btn neutral sm" onClick={() => exportRows(selectedRows, "selected")}><Download size={15} /> Export CSV</button>
+          {excel && <button className="btn neutral sm" onClick={() => void exportExcel(selectedRows, "selected")}><FileSpreadsheet size={15} /> Excel</button>}
           {canEdit && statusField?.options && (!ops || ops.setStatus) && (
             <label className="bulk-status">Change status
               <select value={bulkStatus} onChange={e => {
