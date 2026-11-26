@@ -7,7 +7,7 @@ Operating SyNECC itself: imports, retention, backup, system health, search index
 
 ## What you can do
 
-- **Imports and connector admin** (Specified): Admin > Imports.
+- **Imports and connector admin** (Built): DDI Operations > Overview > Data sources shows where the company's data comes from; add or change connectors under Administration > Integration > Connectors.
 - **Retention and backup** (Not started): Later.
 - **System health and defaults** (Not started): Later.
 - **Not applicable to SyNECC** (Not started): Kept only as design reference.
@@ -30,4 +30,6 @@ Data retention, Backup and restore, Health checks, Configuration as data.
 
 ## How-to
 
-_To be written when the module is built._
+### Data sources (M19.1)
+
+**DDI Operations > Overview > Data sources** is the place to check where a company's data comes from and whether it is fresh: connectors with status and messages, sources older than 48 hours, and the latest imports with their changes. Use **Imports and changes** for the full history.

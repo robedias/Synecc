@@ -131,6 +131,21 @@ export function registerInventory(app: FastifyInstance, db: Database): void {
     return { items };
   }));
 
+  /** M04.6: CMDB configuration items with their network, site and findings (IPAM or Devices grant). */
+  app.get("/api/v1/customers/:id/cmdb", req => run(req, async q => {
+    const { id } = customerParams.parse(req.params);
+    await access(q, id);
+    const ok = (await q.query<{ ok: boolean }>("SELECT synecc.can_read($1, 'ipam') OR synecc.can_read($1, 'devices') AS ok", [id])).rows[0]?.ok;
+    if (!ok) throw new ApiError(403, "MODULE_NOT_GRANTED", "You have no IPAM or Devices access for this customer");
+    const items = (await q.query(`SELECT c.id, c.ci_key AS "ciKey", c.name, c.ci_class AS "ciClass", host(c.ip) AS ip, c.mac, c.fqdn, c.site, c.owner, c.environment, c.os, c.status, c.source,
+        s.network::text AS subnet, st.name AS "networkSite",
+        (SELECT array_agg(DISTINCT d.name) FROM synecc.dns_record d WHERE d.customer_id = c.customer_id AND d.type IN ('A', 'AAAA') AND d.ip = c.ip) AS dns,
+        (SELECT array_agg(DISTINCT f.code) FROM synecc.finding f WHERE f.customer_id = c.customer_id AND f.object_id = c.id) AS codes
+      FROM synecc.cmdb_item c LEFT JOIN synecc.ipam_subnet s ON s.id = c.subnet_id LEFT JOIN synecc.site st ON st.id = s.site_id
+      WHERE c.customer_id = $1 ORDER BY c.name LIMIT 20000`, [id])).rows;
+    return { items };
+  }));
+
   /** M06.1: DHCP ranges with size and addresses in use inside them. */
   app.get("/api/v1/customers/:id/ranges", req => run(req, async q => {
     const { id } = customerParams.parse(req.params);
@@ -178,9 +193,10 @@ export function registerInventory(app: FastifyInstance, db: Database): void {
       dn AS (SELECT d.ip, array_agg(DISTINCT d.name) FILTER (WHERE d.type IN ('A', 'AAAA')) AS names, array_agg(DISTINCT d.value) FILTER (WHERE d.type = 'PTR') AS ptr
                FROM synecc.dns_record d JOIN a ON a.ip = d.ip WHERE d.customer_id = $1 AND d.type IN ('A', 'AAAA', 'PTR') GROUP BY d.ip),
       dv AS (SELECT DISTINCT ON (v.mgmt_ip) v.mgmt_ip AS ip, v.hostname FROM synecc.device v JOIN a ON a.ip = v.mgmt_ip WHERE v.customer_id = $1),
+      cm AS (SELECT c.ip, array_agg(DISTINCT c.name) AS names FROM synecc.cmdb_item c JOIN a ON a.ip = c.ip WHERE c.customer_id = $1 GROUP BY c.ip),
       fx AS (SELECT a.ip, array_agg(DISTINCT x.code) AS codes FROM a JOIN synecc.finding x ON x.customer_id = $1 AND x.object_id = ANY (a.ids) GROUP BY a.ip)
-      SELECT host(a.ip) AS ip, a.kinds, a.sources, a.macs, a.hosts, dn.names, dn.ptr, dv.hostname AS device, s.network::text AS subnet, st.name AS site, fx.codes
-      FROM a LEFT JOIN dn ON dn.ip = a.ip LEFT JOIN dv ON dv.ip = a.ip LEFT JOIN fx ON fx.ip = a.ip LEFT JOIN synecc.ipam_subnet s ON s.id = a.subnet_id LEFT JOIN synecc.site st ON st.id = s.site_id
+      SELECT host(a.ip) AS ip, a.kinds, a.sources, a.macs, a.hosts, dn.names, dn.ptr, dv.hostname AS device, cm.names AS cmdb, s.network::text AS subnet, st.name AS site, fx.codes
+      FROM a LEFT JOIN dn ON dn.ip = a.ip LEFT JOIN dv ON dv.ip = a.ip LEFT JOIN cm ON cm.ip = a.ip LEFT JOIN fx ON fx.ip = a.ip LEFT JOIN synecc.ipam_subnet s ON s.id = a.subnet_id LEFT JOIN synecc.site st ON st.id = s.site_id
       ORDER BY a.ip`, [id, text, f.kind ?? null, f.limit]);
     const total = (await q.query<{ n: number }>(`SELECT count(DISTINCT ip)::int AS n FROM synecc.ipam_address WHERE ${where}`, [id, text, f.kind ?? null])).rows[0]?.n ?? 0;
     return { items: r.rows, total, access: a };
@@ -292,7 +308,10 @@ export function registerInventory(app: FastifyInstance, db: Database): void {
     const forwardForPtr = ptrTargets.length ? (await q.query<{ name: string; type: "A" | "AAAA"; value: string; source: string }>(
       `SELECT name, type, value, source FROM synecc.dns_record WHERE customer_id = $1 AND type IN ('A', 'AAAA') AND name = ANY ($2::text[])`, [id, ptrTargets])).rows : [];
 
+    const cmdb = (await q.query<{ id: string; name: string; ip: string; ciClass: string | null; owner: string | null; status: string | null; source: string }>(
+      `SELECT id, name, host(ip) AS ip, ci_class AS "ciClass", owner, status, source FROM synecc.cmdb_item WHERE customer_id = $1 AND ip << $2::inet LIMIT ${MAX_ENDPOINTS}`, [id, subnet.network])).rows;
     const result = correlate({
+      cmdb: cmdb.map(c => ({ id: c.id, name: c.name, ip: c.ip, ciClass: c.ciClass ?? undefined, owner: c.owner ?? undefined, status: c.status ?? undefined, source: c.source })),
       subnets: [{ id: subnet.id, network: subnet.network }],
       addresses: addresses.map(x => ({ ip: x.ip, kind: x.kind === "reservation" ? "reservation" : "ipam", source: x.source, mac: x.mac ?? undefined, hostname: x.hostname ?? undefined, status: x.state ?? undefined })),
       dns: [...dnsInSubnet, ...forwardForPtr].map((d): DnsRecord => ({ name: d.name, type: d.type, value: d.value, source: d.source }))

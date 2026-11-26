@@ -41,7 +41,10 @@ export const FINDING_LABELS: Record<string, string> = {
   DHCP_RANGE_HIGH: "DHCP range above warning threshold",
   DNS_RECORD_STALE: "Stale DNS record",
   DHCP_OPTION_DRIFT: "DHCP option differs from the server",
-  DHCP_FAILOVER_DEGRADED: "DHCP failover degraded"
+  DHCP_FAILOVER_DEGRADED: "DHCP failover degraded",
+  CMDB_OUTSIDE_SUBNETS: "CMDB item outside every network",
+  CMDB_NAME_MISMATCH: "CMDB name differs from DNS",
+  CMDB_NOT_IN_IPAM: "CMDB address not in IPAM"
 };
 const SEVERITY = (s: string) => (s === "critical" ? "Critical" : s === "warning" ? "Warning" : "Info");
 const pct = (used: number | null | undefined, usable: number | null | undefined) => (used == null || !usable ? undefined : Math.min(100, Math.round((100 * used) / usable)));
@@ -77,7 +80,7 @@ const findingEntity: EntityDef = {
     { key: "check", label: "Check", type: "select", options: Object.values(FINDING_LABELS), filter: "select" },
     { key: "subject", label: "Object", type: "text", mono: true, filter: "text" },
     { key: "detail", label: "Detail", type: "text", filter: "text" },
-    { key: "objectType", label: "Type", type: "select", options: ["subnet", "address", "range", "record", "zone", "device", "site", "option", "lease", "server"], filter: "select" },
+    { key: "objectType", label: "Type", type: "select", options: ["subnet", "address", "range", "record", "zone", "device", "site", "option", "lease", "server", "cmdb"], filter: "select" },
     { key: "firstSeen", label: "First seen (UTC)", type: "text", filter: "text" },
     { key: "lastSeen", label: "Last seen (UTC)", type: "text", inGrid: false },
     { key: "note", label: "Comment", type: "text", filter: "text", inGrid: false },
@@ -230,7 +233,7 @@ export function Records({ api, customerId, onRecordTitle, onDirtyChange }: Commo
 }
 
 /* ---------- IP addresses (M05.3) ---------- */
-interface ApiAddress { ip: string; kinds: string[]; sources: string[]; macs: string[]; hosts: string[]; names: string[] | null; ptr: string[] | null; device: string | null; subnet: string | null; site: string | null; codes: string[] | null }
+interface ApiAddress { ip: string; kinds: string[]; sources: string[]; macs: string[]; hosts: string[]; names: string[] | null; ptr: string[] | null; device: string | null; cmdb: string[] | null; subnet: string | null; site: string | null; codes: string[] | null }
 const addressEntity: EntityDef = {
   id: "addresses", singular: "IP address", plural: "IP addresses", readOnly: true, readOnlyReason: "Joined from every platform of this customer. SyNECC v1 never writes back.",
   fields: [
@@ -243,6 +246,7 @@ const addressEntity: EntityDef = {
     { key: "macs", label: "MAC", type: "text", mono: true, filter: "text" },
     { key: "kinds", label: "Type", type: "text", filter: "text" },
     { key: "device", label: "Device", type: "text", filter: "text" },
+    { key: "cmdb", label: "CMDB item", type: "text", filter: "text" },
     { key: "health", label: "Health", type: "select", options: ["Warning", "Info", "OK"], filter: "select" },
     { key: "issues", label: "Findings", type: "text", filter: "text" },
     { key: "sources", label: "Platforms", type: "text", filter: "text" }
@@ -263,7 +267,7 @@ export function Addresses({ api, customerId, onRecordTitle, onDirtyChange, reser
     const codes = a.codes ?? [];
     return {
       id: a.ip, ip: a.ip, subnet: a.subnet ?? undefined, site: a.site ?? undefined, hosts: a.hosts.join(", ") || undefined, names: (a.names ?? []).join(", ") || undefined,
-      ptr: (a.ptr ?? []).join(", ") || undefined, macs: a.macs.join(", ") || undefined, kinds: a.kinds.join(", "), device: a.device ?? undefined,
+      ptr: (a.ptr ?? []).join(", ") || undefined, macs: a.macs.join(", ") || undefined, kinds: a.kinds.join(", "), device: a.device ?? undefined, cmdb: (a.cmdb ?? []).join(", ") || undefined,
       health: codes.includes("IP_CONFLICT") ? "Warning" : codes.length ? "Info" : "OK", issues: codes.map(c => FINDING_LABELS[c] ?? c).join("; ") || undefined,
       sources: a.sources.join(", ")
     };
@@ -419,5 +423,53 @@ export function ExecutiveDashboard({ api, customerId, customerName, onOpen }: { 
         </div>
       </div>
     </section>
+  );
+}
+
+/* ---------- CMDB items (M04.6) ---------- */
+interface ApiCi { id: string; ciKey: string; name: string; ciClass: string | null; ip: string | null; mac: string | null; fqdn: string | null; site: string | null; owner: string | null;
+  environment: string | null; os: string | null; status: string | null; source: string; subnet: string | null; networkSite: string | null; dns: string[] | null; codes: string[] | null }
+const ciEntity: EntityDef = {
+  id: "cmdb", singular: "CMDB item", plural: "CMDB items", readOnly: true, readOnlyReason: "Read from the customer's CMDB. SyNECC never writes to the CMDB.",
+  fields: [
+    { key: "name", label: "Name", type: "text", mono: true, filter: "text" },
+    { key: "ip", label: "Address", type: "text", mono: true, filter: "text" },
+    { key: "subnet", label: "Network", type: "text", mono: true, filter: "text" },
+    { key: "dns", label: "DNS name", type: "text", mono: true, filter: "text" },
+    { key: "ciClass", label: "Class", type: "text", filter: "text" },
+    { key: "site", label: "Site (CMDB)", type: "text", filter: "text" },
+    { key: "networkSite", label: "Site (network)", type: "text", filter: "text" },
+    { key: "environment", label: "Environment", type: "text", filter: "text" },
+    { key: "owner", label: "Owner", type: "text", filter: "text" },
+    { key: "health", label: "Health", type: "select", options: ["Warning", "Info", "OK"], filter: "select" },
+    { key: "issues", label: "Findings", type: "text", filter: "text" },
+    { key: "os", label: "OS", type: "text", filter: "text", inGrid: false },
+    { key: "status", label: "Status", type: "text", filter: "text", inGrid: false },
+    { key: "mac", label: "MAC", type: "text", mono: true, inGrid: false },
+    { key: "ciKey", label: "CMDB id", type: "text", mono: true, inGrid: false },
+    { key: "source", label: "Source", type: "text", filter: "text", inGrid: false }
+  ],
+  titleOf: r => String(r.name ?? ""),
+  blank: () => ({})
+};
+
+export function CmdbItems({ api, customerId, onRecordTitle, onDirtyChange }: Common) {
+  const { data, error, loading } = useLoad<{ items: ApiCi[] }>(api, customerId ? `/customers/${customerId}/cmdb` : undefined);
+  const rows = useMemo<Row[]>(() => (data?.items ?? []).map(c => {
+    const codes = c.codes ?? [];
+    return {
+      id: c.id, name: c.name, ip: c.ip ?? undefined, subnet: c.subnet ?? undefined, dns: (c.dns ?? []).join(", ") || undefined, ciClass: c.ciClass ?? undefined, site: c.site ?? undefined,
+      networkSite: c.networkSite ?? undefined, environment: c.environment ?? undefined, owner: c.owner ?? undefined,
+      health: codes.includes("CMDB_OUTSIDE_SUBNETS") ? "Warning" : codes.length ? "Info" : "OK", issues: codes.map(x => FINDING_LABELS[x] ?? x).join("; ") || undefined,
+      os: c.os ?? undefined, status: c.status ?? undefined, mac: c.mac ?? undefined, ciKey: c.ciKey, source: c.source
+    };
+  }), [data]);
+  return (
+    <>
+      {error && <p className="notice error-note">{error}</p>}
+      <CrudPage entity={ciEntity} rows={rows} setRows={() => undefined} roleCanEdit={false} title="CMDB items" loading={loading}
+        description="Configuration items read from the company's CMDB (CSV export or ServiceNow), matched with the network they sit in, the DNS name of their address and IPAM. Items outside every network, names that differ from DNS and addresses missing from IPAM are flagged."
+        onRecordTitle={onRecordTitle} onDirtyChange={onDirtyChange} />
+    </>
   );
 }

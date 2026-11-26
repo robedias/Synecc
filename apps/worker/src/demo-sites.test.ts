@@ -48,7 +48,7 @@ describe("demo sites and DHCP", () => {
     expect(await count("SELECT count(*)::int AS n FROM synecc.import_run WHERE customer_id = $1 AND (counts -> 'subnet' ->> 'created')::int > 0")).toBeGreaterThan(0);
   });
 
-  it.each(["SITE_ATTRIBUTE_CONFLICT", "NETWORK_WITHOUT_SITE", "DEVICE_SITE_MISMATCH", "DHCP_ROUTER_OUTSIDE_SUBNET", "DHCP_LEASE_CONFLICT", "DNS_RECORD_STALE", "DHCP_OPTION_DRIFT", "DHCP_FAILOVER_DEGRADED"])(
+  it.each(["SITE_ATTRIBUTE_CONFLICT", "NETWORK_WITHOUT_SITE", "DEVICE_SITE_MISMATCH", "DHCP_ROUTER_OUTSIDE_SUBNET", "DHCP_LEASE_CONFLICT", "DNS_RECORD_STALE", "DHCP_OPTION_DRIFT", "DHCP_FAILOVER_DEGRADED", "CMDB_NAME_MISMATCH", "CMDB_OUTSIDE_SUBNETS", "CMDB_NOT_IN_IPAM"])(
     "finds exactly the injected %s", async code => {
       expect(await db.query<{ n: number }>("SELECT count(*)::int AS n FROM synecc.finding WHERE customer_id = $1 AND code = $2", [cust, code]).then(r => r.rows[0]!.n)).toBe(injected[code] ?? 0);
     });

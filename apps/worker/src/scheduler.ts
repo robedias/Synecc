@@ -23,7 +23,7 @@ export interface SchedulerDeps {
 export const FULL_RECONCILE_DAYS = 7;
 
 const sourceLabel = (r: ConnectorRow) => {
-  const platform = r.kind === "infoblox-wapi" ? "infoblox-nios" : r.kind === "infoblox-uddi" ? "infoblox-uddi" : "microsoft-ipam";
+  const platform = r.kind === "infoblox-wapi" ? "infoblox-nios" : r.kind === "infoblox-uddi" ? "infoblox-uddi" : r.kind === "microsoft-collector" ? "microsoft-ipam" : "cmdb";
   return `${platform}:${r.name.toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || r.id.slice(0, 8)}`;
 };
 

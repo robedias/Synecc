@@ -27,8 +27,10 @@ import { AlertInbox, AlertRules } from "./live/Alerts";
 import { downloadFrom, Reports } from "./live/Reports";
 import { SubjectAccess } from "./live/Access";
 import { Imports, Servers } from "./live/Imports";
+import { DataSources } from "./live/DataSources";
+import { AccessReview, Profile } from "./live/Profile";
 import { DhcpOptions, Leases, LocationAttributes, LocationSection, Sites } from "./live/Sites";
-import { Addresses, Devices, ExecutiveDashboard, Issues, Ranges, Records } from "./live/screens";
+import { Addresses, CmdbItems, Devices, ExecutiveDashboard, Issues, Ranges, Records } from "./live/screens";
 import type { User } from "oidc-client-ts";
 
 const ENTITIES: Record<string, { entity: EntityDef; seed: Row[]; description: string }> = {
@@ -197,6 +199,16 @@ function Shell({ live }: { live?: Live }) {
   };
 
   const customerId = live ? gov.data.customers.find(c => c.name === customer)?.id : undefined;
+  // My profile (M02.2): the company and screen chosen for sign-in, applied once when the customers have loaded.
+  const [startApplied, setStartApplied] = useState(false);
+  useEffect(() => {
+    if (!live || startApplied || !gov.data.customers.length) return;
+    const pr = live.me.person as typeof live.me.person & { defaultCustomerId?: string | null; startScreen?: string | null };
+    const c = gov.data.customers.find(x => x.id === pr.defaultCustomerId);
+    if (c) setCustomer(c.name);
+    if (pr.startScreen && locate(CONTEXTS, pr.startScreen)) void navigate(pr.startScreen);
+    setStartApplied(true);
+  }, [live, startApplied, gov.data.customers, navigate]);
   const inv = useInventory(live?.api, customerId, active);
   // Notification bell (M14.2): open alerts of the selected company, refreshed every minute and after changes.
   useEffect(() => {
@@ -267,6 +279,11 @@ function Shell({ live }: { live?: Live }) {
         : live && active === "connectors" ? <Connectors api={live.api} isAdmin={role === "platform-admin"} customers={gov.data.customers.map(c => ({ id: c.id, name: c.name }))} onRecordTitle={setRecord} onDirtyChange={setDirty} />
         : live && active === "addresses" ? <Addresses key={customer} api={live.api} customerId={customerId} onRecordTitle={setRecord} onDirtyChange={setDirty} />
         : live && active === "devices" ? <Devices key={customer} api={live.api} customerId={customerId} onRecordTitle={setRecord} onDirtyChange={setDirty} />
+        : live && active === "profile" ? <Profile api={live.api} me={live.me} customers={gov.data.customers.map(c => ({ id: c.id, name: c.name }))} palette={palette} setPalette={setPalette}
+            onSaved={s => Object.assign(live.me.person, s)} />
+        : live && active === "access-review" ? (role === "platform-admin" ? <AccessReview api={live.api} onOpen={id => void navigate(id)} /> : <section className="page"><h1>Access review</h1><p className="lead">Access reviews are done by platform administrators.</p></section>)
+        : live && active === "cmdb" ? <CmdbItems key={customer} api={live.api} customerId={customerId} onRecordTitle={setRecord} onDirtyChange={setDirty} />
+        : live && active === "data-sources" ? <DataSources key={customer} api={live.api} customerId={customerId} customerName={customer} isAdmin={role === "platform-admin"} onOpen={id => void navigate(id)} />
         : live && active === "imports" ? <Imports key={customer} api={live.api} customerId={customerId} isAdmin={role === "platform-admin"} onRecordTitle={setRecord} onDirtyChange={setDirty} />
         : live && active === "dhcp-servers" ? <Servers key={customer} api={live.api} customerId={customerId} onRecordTitle={setRecord} onDirtyChange={setDirty} />
         : live && active === "sites" ? <Sites key={customer} api={live.api} customerId={customerId} customerName={customer} />

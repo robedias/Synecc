@@ -54,7 +54,10 @@ export const SCENARIOS = {
   DHCP_RANGE_FULL: "M06.1 DHCP pool filled by leases (at least this many; full subnets add more)",
   DNS_RECORD_STALE: "M07.2 dynamic record not refreshed within the zone aging intervals",
   DHCP_OPTION_DRIFT: "M06.3 scope option overriding the server value (DNS servers on guest scopes, old domain name)",
-  DHCP_FAILOVER_DEGRADED: "M06.4 DHCP failover relationship not in normal state"
+  DHCP_FAILOVER_DEGRADED: "M06.4 DHCP failover relationship not in normal state",
+  CMDB_NAME_MISMATCH: "M04.6 CMDB name different from the DNS name of the address",
+  CMDB_OUTSIDE_SUBNETS: "M04.6 CMDB item with an address in no known network",
+  CMDB_NOT_IN_IPAM: "M04.6 CMDB item whose address IPAM does not record"
 } as const;
 export type ScenarioCode = keyof typeof SCENARIOS;
 
@@ -119,6 +122,9 @@ export function demoCompanySnapshots(company: DemoCompany, opts: { seed?: number
   const now = Date.now();
   const iso = (ms: number) => new Date(ms).toISOString();
   const siteGeo: { geo: (typeof GEO)[number]; city: string; buildings: string[] }[] = [];
+  // CMDB: servers and DMZ hosts are configuration items (M04.6).
+  const cmdb = emptySnapshot("cmdb");
+  cmdb.cmdbItems = [];
   const msSite = (site: string) => site.toUpperCase().replace(" ", "-");
   for (const s of [ib, ms]) {
     const server = s === ib ? "ib-dhcp-01.example.net" : "dhcp01.example.net";
@@ -255,6 +261,14 @@ export function demoCompanySnapshots(company: DemoCompany, opts: { seed?: number
             if (conflict) hit("IP_CONFLICT_ACROSS_PLATFORMS");
           }
         }
+        if (role === "Servers" || role === "DMZ") {
+          const renamed = rl() < 0.02;
+          if (renamed) hit("CMDB_NAME_MISMATCH");
+          if (notInIpam) hit("CMDB_NOT_IN_IPAM");
+          cmdb.cmdbItems!.push({ ciKey: `CI${company.code}${String(cmdb.cmdbItems!.length + 1).padStart(6, "0")}`, name: renamed ? `old-${host}` : host, ciClass: role === "DMZ" ? "cmdb_ci_web_server" : "cmdb_ci_server",
+            ip, mac: addrMac, fqdn: renamed ? undefined : fqdn, site, owner: pickL(["Infrastructure", "Applications", "Security"]), environment: pickL(["Production", "Production", "Test", "Development"]),
+            os: pickL(["Windows Server 2022", "Windows Server 2019", "Red Hat Enterprise Linux 9", "Ubuntu 22.04"]), status: "Operational", ref });
+        }
         // DNS: most static roles have A + PTR; clients only sometimes.
         const hasA = notInIpam || !POOL_ROLES.has(role) || r() < 0.35;
         if (hasA) {
@@ -324,6 +338,11 @@ export function demoCompanySnapshots(company: DemoCompany, opts: { seed?: number
   }
   hit("NETWORK_WITHOUT_SITE", labs);
 
+  // CMDB items left behind for decommissioned networks.
+  const orphans = 3 + Math.floor(rl() * 8);
+  for (let i = 0; i < orphans; i++) cmdb.cmdbItems!.push({ ciKey: `CI${company.code}X${i + 1}`, name: `retired-app-${i + 1}`, ciClass: "cmdb_ci_server", ip: ip4(192, 168, 250, 10 + i), status: "Retired", ref });
+  hit("CMDB_OUTSIDE_SUBNETS", orphans);
+
   // Stale DNS pointing outside every subnet (decommissioned networks).
   const stale = 20 + Math.floor(r() * 200);
   for (let i = 0; i < stale; i++) ib.records.push({ name: `old-app-${i + 1}.${domain}`, type: "A", value: ip4(192, 168, 200 + (i % 50), 1 + (i % 250)), zone: domain, servers: [], ref });
@@ -389,6 +408,7 @@ export function demoCompanySnapshots(company: DemoCompany, opts: { seed?: number
   return [
     { source: `infoblox-nios:${company.code.toLowerCase()}-demo`, result: result(ib, true) },
     { source: `microsoft-ipam:${company.code.toLowerCase()}-demo`, result: result(ms, false) },
-    { source: `discovery:${company.code.toLowerCase()}-demo`, result: { snapshot: disc, stats: { "demo:devices": { read: disc.devices.length, imported: disc.devices.length, merged: 0, skipped: 0 } }, issues: [] } }
+    { source: `discovery:${company.code.toLowerCase()}-demo`, result: { snapshot: disc, stats: { "demo:devices": { read: disc.devices.length, imported: disc.devices.length, merged: 0, skipped: 0 } }, issues: [] } },
+    { source: `cmdb:${company.code.toLowerCase()}-demo`, result: { snapshot: cmdb, stats: { "demo:ci": { read: cmdb.cmdbItems!.length, imported: cmdb.cmdbItems!.length, merged: 0, skipped: 0 } }, issues: [] } }
   ];
 }

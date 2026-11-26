@@ -56,8 +56,10 @@ const grantBody = z.object({
 }).strict().refine(g => !!g.subjectPersonId !== !!g.subjectTeamId, { message: "Give exactly one of subjectPersonId or subjectTeamId" });
 
 const membersBody = z.object({ personIds: z.array(id).max(5000) }).strict();
-const preferencesBody = z.object({ timeZone: text(64).optional(), palette: z.string().regex(/^[a-z0-9-]{1,40}$/).optional() }).strict();
-const auditQuery = z.object({ entity: z.enum(["customer", "person", "team", "team_member", "access_grant", "session", "connector", "alert_rule", "finding_suppression"]).optional(), limit: z.coerce.number().int().min(1).max(500).default(100) });
+const preferencesBody = z.object({ timeZone: text(64).optional(), palette: z.string().regex(/^[a-z0-9-]{1,40}$/).optional(),
+  defaultCustomerId: id.nullable().optional(), startScreen: z.string().regex(/^[a-z0-9-]{2,40}$/).nullable().optional() }).strict();
+const reviewBody = z.object({ customerId: id, notes: text(2000).optional(), revoked: z.number().int().min(0).max(100000).default(0) }).strict();
+const auditQuery = z.object({ entity: z.enum(["customer", "person", "team", "team_member", "access_grant", "session", "connector", "alert_rule", "finding_suppression", "access_review"]).optional(), limit: z.coerce.number().int().min(1).max(500).default(100) });
 
 const CUSTOMER_SELECT = `
   SELECT c.id, c.code, c.name, c.status, c.platforms, c.owner_team_id AS "ownerTeamId", t.name AS "ownerTeamName",
@@ -71,7 +73,8 @@ const PERSON_SELECT = `
   SELECT p.id, p.email, p.display_name AS "displayName", p.home_customer_id AS "homeCustomerId", c.name AS "homeCustomerName",
          CASE WHEN p.home_customer_id IS NULL THEN 'systal' ELSE 'customer' END AS kind,
          p.is_platform_admin AS "isPlatformAdmin", p.time_zone AS "timeZone", p.palette, p.status,
-         p.idp_subject NOT LIKE 'pending:%' AS "signedInOnce", p.updated_at AS "updatedAt"
+         p.idp_subject NOT LIKE 'pending:%' AS "signedInOnce", p.updated_at AS "updatedAt",
+         p.default_customer_id AS "defaultCustomerId", p.start_screen AS "startScreen"
     FROM synecc.person p LEFT JOIN synecc.customer c ON c.id = p.home_customer_id`;
 const GRANT_SELECT = `
   SELECT g.id, g.customer_id AS "customerId", c.name AS "customerName",
@@ -130,6 +133,10 @@ export function registerGovernance(app: FastifyInstance, db: Database): void {
   app.patch("/api/v1/me/preferences", req => run(req, async (q, personId) => {
     const b = preferencesBody.parse(req.body);
     await q.query("SELECT synecc.set_my_preferences($1, $2)", [b.timeZone ?? null, b.palette ?? null]);
+    if (b.defaultCustomerId !== undefined || b.startScreen !== undefined) {
+      const cur = await one<{ defaultCustomerId: string | null; startScreen: string | null }>(q, `${PERSON_SELECT} WHERE p.id = $1`, [personId]);
+      await q.query("SELECT synecc.set_my_start($1, $2)", [b.defaultCustomerId === undefined ? cur.defaultCustomerId : b.defaultCustomerId, b.startScreen === undefined ? cur.startScreen : b.startScreen]);
+    }
     return one(q, `${PERSON_SELECT} WHERE p.id = $1`, [personId]);
   }));
 
@@ -246,6 +253,35 @@ export function registerGovernance(app: FastifyInstance, db: Database): void {
     await requireAdmin(q);
     await one(q, "DELETE FROM synecc.access_grant WHERE id = $1 RETURNING id", [params.parse(req.params).id]);
     return reply.status(204).send();
+  }));
+
+  /* ---------- Access review (M03.4, administrators) ---------- */
+  app.get("/api/v1/access-review", req => run(req, async q => {
+    await requireAdmin(q);
+    const grants = (await q.query(`WITH last AS (SELECT * FROM synecc.last_sign_ins())
+      SELECT g.id, g.customer_id AS "customerId", c.name AS "customerName", CASE WHEN g.subject_team_id IS NULL THEN 'person' ELSE 'team' END AS "subjectKind",
+             coalesce(p.display_name, t.name) AS "subjectName", p.email, g.role, g.modules::text[] AS modules, g.valid_from AS "validFrom", g.valid_to AS "validTo",
+             (g.valid_to IS NOT NULL AND g.valid_to <= now()) AS expired, (g.valid_from > now()) AS future,
+             (g.valid_to > now() AND g.valid_to <= now() + interval '30 days') AS "endingSoon",
+             (p.id IS NOT NULL AND p.idp_subject LIKE 'pending:%') AS "neverSignedIn", (p.status = 'disabled' OR t.status = 'inactive') AS disabled,
+             l.last_sign_in AS "lastSignIn", (p.id IS NOT NULL AND p.idp_subject NOT LIKE 'pending:%' AND (l.last_sign_in IS NULL OR l.last_sign_in < now() - interval '90 days')) AS inactive,
+             (t.id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM synecc.team_member m WHERE m.team_id = t.id)) AS "emptyTeam"
+        FROM synecc.access_grant g JOIN synecc.customer c ON c.id = g.customer_id
+        LEFT JOIN synecc.person p ON p.id = g.subject_person_id LEFT JOIN synecc.team t ON t.id = g.subject_team_id LEFT JOIN last l ON l.person_id = p.id
+       ORDER BY c.name, 5`)).rows;
+    const reviews = (await q.query(`SELECT DISTINCT ON (r.customer_id) r.customer_id AS "customerId", r.reviewed_at AS "reviewedAt", p.display_name AS "reviewedBy", r.notes, r.grants, r.revoked
+      FROM synecc.access_review r LEFT JOIN synecc.person p ON p.id = r.reviewed_by ORDER BY r.customer_id, r.reviewed_at DESC`)).rows;
+    return { grants, reviews, intervalDays: 90 };
+  }));
+  app.post("/api/v1/access-reviews", (req, reply) => run(req, async (q, personId) => {
+    await requireAdmin(q);
+    const b = reviewBody.parse(req.body);
+    const n = (await q.query<{ n: number }>("SELECT count(*)::int AS n FROM synecc.access_grant WHERE customer_id = $1", [b.customerId])).rows[0]?.n ?? 0;
+    await one(q, "SELECT id FROM synecc.customer WHERE id = $1", [b.customerId]);
+    const r = await one(q, `INSERT INTO synecc.access_review (customer_id, reviewed_by, grants, revoked, notes) VALUES ($1, $2, $3, $4, $5)
+      RETURNING id, customer_id AS "customerId", reviewed_at AS "reviewedAt"`, [b.customerId, personId, n, b.revoked, b.notes || null]);
+    reply.status(201);
+    return r;
   }));
 
   /* ---------- Audit (administrators; RLS returns nothing to others) ---------- */

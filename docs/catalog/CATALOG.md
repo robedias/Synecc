@@ -9,9 +9,9 @@ Generated from `synecc-catalog.json` (version 0.8.0-p2, updated 2026-11-24). Do 
 | ID | Module | Group | Phase | Priority | Progress |
 | --- | --- | --- | --- | --- | --- |
 | M01 | Platform shell and experience | Platform | P2 | MVP | 55% |
-| M02 | Identity and access | Platform | P1 | MVP | 32% |
-| M03 | Governance | Platform | P1 | MVP | 45% |
-| M04 | Data integration and connectors | Data | P1 | MVP | 54% |
+| M02 | Identity and access | Platform | P1 | MVP | 40% |
+| M03 | Governance | Platform | P1 | MVP | 60% |
+| M04 | Data integration and connectors | Data | P1 | MVP | 60% |
 | M05 | IPAM | Core DDI | P2 | MVP | 52% |
 | M06 | DHCP | Core DDI | P2 | MVP | 60% |
 | M07 | DNS | Core DDI | P2 | MVP | 36% |
@@ -26,7 +26,7 @@ Generated from `synecc-catalog.json` (version 0.8.0-p2, updated 2026-11-24). Do 
 | M16 | Audit | Insight | P2 | MVP | 27% |
 | M17 | Performance and service monitoring | Insight | P5 | Later | 5% |
 | M18 | Network tools | Network | P5 | Gated | 5% |
-| M19 | Administration and settings | Platform | P1 | MVP | 12% |
+| M19 | Administration and settings | Platform | P1 | MVP | 20% |
 | M20 | Documentation and help | Platform | P0 | MVP | 50% |
 | M21 | Public API and data feeds | Data | P3 | Later | 0% |
 | M22 | Write-back and automation (v2) | Data | P6 | v2 | 0% |
@@ -78,7 +78,7 @@ Platform-independent login for Systal staff and customer staff, with MFA, sessio
 | Submodule | Stage | Functions | Objects | Stitch screens |
 | --- | --- | --- | --- | --- |
 | M02.1 Login and MFA | Built | Login page with SyNECC branding; MFA enrolment and enforcement by role; Lockout after 5 failed attempts; Password reset | Person, Credential (in Keycloak), Session | mfa_authentication_hub |
-| M02.2 Profile | Specified | Name, language, time zone; Palette preference; Active sessions and sign-out everywhere | Person, User preference | user_profile_settings |
+| M02.2 Profile | Built | Time zone and palette; Company selected and screen shown at sign-in; List of my active grants | Person, User preference | user_profile_settings |
 | M02.3 Platform hardening | Not started | Session timeout policy; IP allow-list for admin access; Password policy | Security policy | platform_hardening_cockpit |
 | M02.4 Keycloak security evaluation and hardening | Specified | Review Keycloak security advisories and CVE history before adoption; Hardening checklist (admin console not public, TLS only, brute-force detection, MFA required, short token lifetimes, audit events on); Patch policy: follow supported releases; Annual penetration test of the login flow | Security review, Hardening control | platform_hardening_cockpit |
 | M02.5 User settings and world clocks | Built | Default time zone (GMT offset) per user; all dates shown in it; Date and number format, language; World clocks: add several time zones as live clocks in the top bar; Time zone converter: pick a time, see it in every added zone (maintenance windows across customers) | User preference, World clock, Time zone | user_profile_settings |
@@ -105,7 +105,7 @@ Decides who sees what: customers, teams, people and access grants per customer a
 | M03.1 Customers and onboarding | Built | Create customer; Brands, regions and sites under a customer; Onboarding checklist (connectors, users, first import) | Customer, Brand, Region, Site | tenant_onboarding_hub, dashboard_9_multi_tenancy, dashboard_9_multi_tenancy_management |
 | M03.2 Teams and people | Built | Create teams; Add Systal or customer people to teams; Customer admins manage their own people | Team, Person, Team membership | user_management_dashboard |
 | M03.3 Access matrix | Built | Grant a team or person a role on a customer; Limit a grant to modules (DNS, DHCP, IPAM, Devices, Audit); Validity dates; Effective-access preview; Access section in every team and person: see their grants, grant access with module checkboxes, change or revoke | Access grant, Role, Module scope | rbac_configuration |
-| M03.4 Access review | Not started | Periodic review of grants; Report of grants per customer; RBAC change history | Access review | rbac_change_audit |
+| M03.4 Access review | Built | Grants per company with attention flags: expired, ending within 30 days, not started, never signed in, no sign-in for 90 days, disabled person or inactive team, team without members; Review sign-off per company every 90 days, recorded and audited; Report of grants per customer (Access review screen) | Access review | rbac_change_audit |
 
 ## M04 Data integration and connectors
 
@@ -139,7 +139,7 @@ Brings data from every DDI and network platform into one normalized, versioned m
 | M04.3 Microsoft importer | Built | Parse the 16 IPAM export CSVs; Per-server scopes and zones; Exclusions and reservations | Subnet, Scope, Reservation, Exclusion, Zone, Record, Server |  |
 | M04.4 Snapshots and change detection | Built | Snapshot per import run; Diff between runs (added, changed, removed); Feeds audit and trends; Upsert on natural keys: objects keep their id across imports, with first and last seen, content hash, platform key and timestamps; Objects missing from the source are removed only after a complete full run with under 2% failed rows; otherwise the run is partial; Incremental runs for Universal DDI from a watermark (5 minutes overlap), full reconcile at least weekly; Per-run counts (new, changed, unchanged, removed, failed), import errors with raw payload (administrators), change log per object | Snapshot, Change | api_sync_audit |
 | M04.5 Credentials | Built | Store connector credentials in the vault; Test connection; Rotation reminder | Credential reference | integration_credential_vault |
-| M04.6 CMDB connector (read-only) | Specified | Read configuration items (servers, endpoints, network devices) with IP, hostname, owner, location and status; Sources: ServiceNow CMDB REST API or a CSV export; more by plugin; Items join to subnets, IP addresses and DNS records on (customer, IP) for M05.7; Read-only in v1: never writes to the CMDB | CMDB configuration item, CMDB source | cmdb_ipam_global_sync_hub, cmdb_ipam_synchronization_hub |
+| M04.6 CMDB connector (read-only) | Built | CMDB CSV export read from a drop folder (ServiceNow column names recognised; other columns kept as attributes); ServiceNow Table API (cmdb_ci, CIs with an IP address) with a read-only user, paged, GET only; Each CI tied to its most specific network; shown in subnet endpoints, IP addresses and the CMDB items list; Checks: CI address in no known network, CI name different from DNS, CI address missing from IPAM | CMDB configuration item, CMDB source | cmdb_ipam_global_sync_hub, cmdb_ipam_synchronization_hub |
 | M04.7 Infoblox Universal DDI (CSP) connector | Built | Read IPAM, DNS and DHCP objects from the Infoblox Cloud Services Portal using the Universal DDI REST API; API key per customer from the vault, read-only role; Paging and incremental sync; Same normalized model as NIOS | Platform instance (UDDI), IP space, Address block, Subnet, Range, Fixed address, Auth zone, Record | dashboard_10_integration_status |
 
 ## M05 IPAM
@@ -511,7 +511,7 @@ Operating SyNECC itself: imports, retention, backup, system health, search index
 
 | Submodule | Stage | Functions | Objects | Stitch screens |
 | --- | --- | --- | --- | --- |
-| M19.1 Imports and connector admin | Specified | Upload exports; Run history | Import run |  |
+| M19.1 Imports and connector admin | Built | Data sources hub per company: connectors with status, last and next run, Test and Run now, freshness of every source, latest imports; Imports and changes screen with per-run counts and import errors (administrators); Manual upload of exports from the browser (later, needs the Staging decision) | Import run |  |
 | M19.2 Retention and backup | Not started | Retention per data type; Backup schedule and restore test | Retention policy, Backup | data_retention_lifecycle, backup_recovery_control, dashboard_22_backup_recovery_status |
 | M19.3 System health and defaults | Not started | Service health; IPAM defaults (thresholds, naming); Security settings | Setting | system_health_diagnostics, ipam_global_defaults, global_security_settings, search_index_configuration |
 | M19.4 Not applicable to SyNECC | Not started | DNS and DHCP engine parameters belong to the platforms, not SyNECC |  | dns_global_parameters, dhcp_engine_settings |

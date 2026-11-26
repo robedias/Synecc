@@ -376,3 +376,20 @@ h1 { font-size: 22px; } h2 { font-size: 17px; }
 .trend { display: grid; gap: 2px; margin-top: 6px; }
 .trend svg { max-width: 100%; height: auto; }
 
+
+/* ---------- Data sources hub (M19.1) ---------- */
+.row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 16px; }
+.source-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-bottom: 18px; max-width: 1500px; }
+.card.source header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.card.source p { margin: 4px 0; }
+.card.source.failed { border-left: 4px solid var(--crit); }
+.empty-state { display: grid; justify-items: start; gap: 6px; max-width: 760px; margin-bottom: 18px; }
+.empty-state svg { color: var(--accent); }
+
+/* ---------- Profile and access review ---------- */
+.profile-form { display: grid; gap: 12px; max-width: 640px; }
+.profile-form label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+.review-layout { display: grid; grid-template-columns: minmax(220px, 280px) minmax(0, 1fr); gap: 16px; align-items: start; max-width: 1500px; }
+.review-layout aside { display: grid; gap: 6px; padding: 10px; }
+.review-layout .tree-all { text-align: left; font-weight: 500; }
+@media (max-width: 900px) { .review-layout { grid-template-columns: 1fr; } }

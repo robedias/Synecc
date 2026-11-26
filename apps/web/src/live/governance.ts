@@ -10,7 +10,7 @@ import type { ApiClient } from "./api";
 
 export interface ApiCustomer { id: string; code: string | null; name: string; status: string; platforms: string; ownerTeamId: string | null; ownerTeamName: string | null; createdAt: string; utilWarn: number; utilCrit: number }
 export interface ApiTeam { id: string; name: string; description: string; status: string; members: number }
-export interface ApiPerson { id: string; email: string; displayName: string; homeCustomerId: string | null; homeCustomerName: string | null; kind: "systal" | "customer"; isPlatformAdmin: boolean; timeZone: string; palette: string; status: string; signedInOnce: boolean }
+export interface ApiPerson { id: string; email: string; displayName: string; homeCustomerId: string | null; homeCustomerName: string | null; kind: "systal" | "customer"; isPlatformAdmin: boolean; timeZone: string; palette: string; status: string; signedInOnce: boolean; defaultCustomerId?: string | null; startScreen?: string | null }
 export interface ApiGrant { id: string; customerId: string; customerName: string | null; subjectPersonId: string | null; subjectTeamId: string | null; subjectName: string | null; subjectKind: "person" | "team"; role: string; modules: string[]; validFrom: string; validTo: string | null; active: boolean }
 export interface ApiAudit { id: string; at: string; action: string; entity: string; entityId: string; actorName: string | null; before: Record<string, unknown> | null; after: Record<string, unknown> | null }
 export interface Me { person: ApiPerson; grants: ApiGrant[] }

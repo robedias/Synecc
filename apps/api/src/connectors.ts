@@ -9,7 +9,7 @@ import { decryptSecret, encryptSecret, testConnector, type ConnectorKind } from 
 import type { Database, Queryable } from "./db.js";
 import { ApiError, mapDbError } from "./governance.js";
 
-const KINDS = ["infoblox-wapi", "infoblox-uddi", "microsoft-collector"] as const;
+const KINDS = ["infoblox-wapi", "infoblox-uddi", "microsoft-collector", "cmdb-csv", "servicenow-cmdb"] as const;
 const params = z.object({ id: z.uuid() });
 const body = z.object({
   customerId: z.uuid(),

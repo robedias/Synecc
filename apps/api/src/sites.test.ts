@@ -49,7 +49,7 @@ beforeAll(async () => {
 
 afterAll(async () => { await app.close(); await pg.close(); });
 
-const call = async (sub: string, method: "GET" | "POST" | "PUT" | "DELETE", url: string, payload?: unknown, sid?: string) =>
+const call = async (sub: string, method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", url: string, payload?: unknown, sid?: string) =>
   app.inject({ method, url, headers: { authorization: `Bearer ${await sign(sub, sid)}` }, ...(payload === undefined ? {} : { payload: payload as object }) });
 
 describe("sites API", () => {
@@ -167,5 +167,43 @@ describe("findings lifecycle, imports, changes and servers API", () => {
     const body = { name: c.name, status: c.status, platforms: c.platforms, utilWarn: 90, utilCrit: 85 };
     expect((await call("kc-admin", "PUT", `/api/v1/customers/${ids.acme}`, body)).statusCode).toBe(400);
     expect((await call("kc-admin", "PUT", `/api/v1/customers/${ids.acme}`, { ...body, utilWarn: 70, utilCrit: 90 })).json()).toMatchObject({ utilWarn: 70, utilCrit: 90 });
+  });
+});
+describe("CMDB API", () => {
+  it("lists CMDB items with network, DNS names and findings, and joins them into subnet endpoints and addresses", async () => {
+    const items = (await call("kc-all", "GET", `/api/v1/customers/${ids.acme}/cmdb`)).json().items as { name: string; subnet: string | null; codes: string[] | null; dns: string[] | null }[];
+    expect(items.length).toBeGreaterThan(20);
+    expect(items.some(c => c.subnet === null && (c.codes ?? []).includes("CMDB_OUTSIDE_SUBNETS"))).toBe(true);
+    const server = items.find(c => c.subnet && c.dns)!;
+    const subnet = (await pg.query<{ id: string }>("SELECT id FROM synecc.ipam_subnet WHERE customer_id = $1 AND network = $2::cidr LIMIT 1", [ids.acme, server.subnet])).rows[0]!.id;
+    const ep = (await call("kc-all", "GET", `/api/v1/customers/${ids.acme}/subnets/${subnet}/endpoints`)).json().endpoints as { cmdb: { name: string }[] }[];
+    expect(ep.some(e => e.cmdb.some(c => c.name === server.name))).toBe(true);
+    const addr = (await call("kc-all", "GET", `/api/v1/customers/${ids.acme}/addresses?kind=fixed&limit=5000`)).json().items as { cmdb: string[] | null }[];
+    expect(addr.some(a => (a.cmdb ?? []).length > 0)).toBe(true);
+  });
+
+  it("another customer's CMDB stays invisible", async () => {
+    expect((await call("kc-all", "GET", `/api/v1/customers/${ids.other}/cmdb`)).statusCode).toBe(404);
+  });
+});
+describe("profile and access review", () => {
+  it("saves the default company and start screen; a company the person cannot see is refused", async () => {
+    const r = await call("kc-all", "PATCH", "/api/v1/me/preferences", { defaultCustomerId: ids.acme, startScreen: "sites" });
+    expect(r.json()).toMatchObject({ defaultCustomerId: ids.acme, startScreen: "sites" });
+    expect((await call("kc-all", "PATCH", "/api/v1/me/preferences", { defaultCustomerId: ids.other })).statusCode).toBe(403);
+    expect((await call("kc-all", "PATCH", "/api/v1/me/preferences", { startScreen: "../etc" })).statusCode).toBe(400);
+    expect((await call("kc-all", "GET", "/api/v1/me")).json().person).toMatchObject({ defaultCustomerId: ids.acme, startScreen: "sites" });
+  });
+
+  it("lists grants with review flags for administrators and records a review", async () => {
+    expect((await call("kc-all", "GET", "/api/v1/access-review")).statusCode).toBe(403);
+    await pg.query("INSERT INTO synecc.person (idp_subject, email, display_name) VALUES ('pending:new@x.example', 'new@x.example', 'Newcomer')");
+    await pg.query("INSERT INTO synecc.access_grant (customer_id, subject_person_id, role, modules, valid_to) SELECT $1, id, 'viewer', '{dns}', now() + interval '10 days' FROM synecc.person WHERE email = 'new@x.example'", [ids.acme]);
+    const body = (await call("kc-admin", "GET", "/api/v1/access-review")).json();
+    expect(body.grants.find((g: { email: string }) => g.email === "new@x.example")).toMatchObject({ neverSignedIn: true, endingSoon: true, expired: false });
+    const made = await call("kc-admin", "POST", "/api/v1/access-reviews", { customerId: ids.acme, notes: "Quarterly review", revoked: 0 });
+    expect(made.statusCode).toBe(201);
+    expect((await call("kc-admin", "GET", "/api/v1/access-review")).json().reviews[0]).toMatchObject({ customerId: ids.acme, reviewedBy: "Admin", notes: "Quarterly review" });
+    expect((await call("kc-all", "POST", "/api/v1/access-reviews", { customerId: ids.acme })).statusCode).toBe(403);
   });
 });

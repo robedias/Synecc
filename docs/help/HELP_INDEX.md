@@ -8,7 +8,7 @@ Generated from `docs/catalog/synecc-catalog.json`. Do not edit by hand.
 - **Access audit** (M16.2 Audit): Audit > Access.
 - **Access grant** (Glossary): Role plus module scope given to a team or person on one customer.
 - **Access matrix** (M03.3 Governance): Governance > Access matrix. Pick a team or person, a customer, a role and the modules. Use Preview to see exactly what that person will see.
-- **Access review** (M03.4 Governance): Run an access review each quarter; owners confirm or remove each grant.
+- **Access review** (M03.4 Governance): Governance > Access > Access review (platform administrators): pick a company, revoke what is not needed, then record the review.
 - **Address inventory** (M05.3 IPAM): Open DDI Operations > IPAM > IP addresses. One row per address across every platform: IPAM or DHCP record, MAC, DNS names both ways, owning device, subnet and findings. The search box above the grid searches all addresses on the server (address prefix, host name or MAC).
 - **Alert feed** (M14.2 Alerts and notifications): The bell in the top bar shows open alerts of the selected company. Security and Logs > Alerts > Alert inbox lists them; open one to acknowledge, resolve or comment. Alerts resolve automatically when the condition disappears.
 - **Alert intake from mailboxes and Serval** (M14.4 Alerts and notifications): Alerts > Sources. Add a mailbox or the Serval connector; parsing rules turn messages into alerts on the right customer.
@@ -29,7 +29,7 @@ Generated from `docs/catalog/synecc-catalog.json`. Do not edit by hand.
 - **Change set** (Glossary): Vendor-neutral list of changes produced by a plan; applied by write-back in version 2.
 - **Channels** (M14.3 Alerts and notifications): Admin > Notifications.
 - **CIDR** (Glossary): Classless addressing: a block written as address/prefix, for example 10.20.0.0/16.
-- **CMDB connector (read-only)** (M04.6 Data integration and connectors): Add a CMDB source in Administration > Connectors. Its items appear in the Endpoints tab of every subnet.
+- **CMDB connector (read-only)** (M04.6 Data integration and connectors): Network Assets > Inventory > CMDB items. Connect the CMDB under Administration > Integration > Connectors (CMDB CSV drop folder or ServiceNow).
 - **Collector** (Glossary): Small SyNECC agent inside a customer network that runs discovery and probes.
 - **Compliance reports** (M13.3 Reports and compliance): Later.
 - **Connector framework** (M04.1 Data integration and connectors): Open Administration > Integration > Connectors. Add one connector per platform of a company (Infoblox NIOS WAPI, Infoblox Universal DDI API key, or a Microsoft collector drop folder), then Test connection and Run now. The worker reads each one on its schedule; nothing is ever written to the platforms.
@@ -75,7 +75,7 @@ Generated from `docs/catalog/synecc-catalog.json`. Do not edit by hand.
 
 ## I
 
-- **Imports and connector admin** (M19.1 Administration and settings): Admin > Imports.
+- **Imports and connector admin** (M19.1 Administration and settings): DDI Operations > Overview > Data sources shows where the company's data comes from; add or change connectors under Administration > Integration > Connectors.
 - **Indexed help** (M20.2 Documentation and help): Press F1 or the ? button on any screen to see its help and search all topics. Administration > Help > Help centre lists every topic by module and says whether it is available yet.
 - **Infoblox importer** (M04.2 Data integration and connectors): Upload an Infoblox CSV export in Admin > Imports, or schedule the WAPI connector.
 - **Infoblox Universal DDI (CSP) connector** (M04.7 Data integration and connectors): Admin > Connectors > Infoblox Universal DDI. Paste a read-only API key from the CSP portal; SyNECC reads IP spaces, subnets, ranges, zones and records.
@@ -125,7 +125,7 @@ Generated from `docs/catalog/synecc-catalog.json`. Do not edit by hand.
 - **Platform hardening** (M02.3 Identity and access): Platform admins set session and password policies here.
 - **Platform resources and forecasts** (M17.3 Performance and service monitoring): Later.
 - **Presentation mode** (M20.4 Documentation and help): Open the Presentation tab in the build panel. Use the arrow keys to move between slides.
-- **Profile** (M02.2 Identity and access): Open your initials (top right) to change your profile, palette, time zone and to sign out other sessions.
+- **Profile** (M02.2 Identity and access): Administration > My settings > My profile.
 - **Propagation and DNSSEC** (M07.4 DNS): Needs live queries to authoritative servers (P5).
 - **PRTG integration** (M17.4 Performance and service monitoring): Admin > Connectors > PRTG. Add the PRTG server URL and a read-only API token.
 - **PTR** (Glossary): Reverse DNS record mapping an address to a name.

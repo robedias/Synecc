@@ -24,6 +24,11 @@ export interface DnsRecordItem extends SourceMeta {
   /** MX preference / SRV priority, weight and port. */
   priority?: number; weight?: number; port?: number;
 }
+/** Configuration item of a CMDB with an IP address (M04.6). ciKey: ServiceNow sys_id or the id of a CSV export. */
+export interface CmdbItem extends SourceMeta {
+  ciKey: string; name: string; ciClass?: string; ip?: string; mac?: string; fqdn?: string; site?: string; owner?: string; environment?: string; os?: string; status?: string;
+  attributes?: Record<string, string>; ref: SourceRef;
+}
 /** DHCP or DNS server of a platform, with its DHCP failover relationship when it has one. */
 export interface ServerItem {
   name: string; address?: string; roles: ("dhcp" | "dns" | "ipam")[]; version?: string;
@@ -70,6 +75,8 @@ export interface Snapshot {
   leases?: DhcpLeaseItem[];
   /** DHCP and DNS servers with failover state. */
   servers?: ServerItem[];
+  /** CMDB configuration items (CMDB sources). */
+  cmdbItems?: CmdbItem[];
 }
 
 export interface ImportIssue {

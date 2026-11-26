@@ -56,9 +56,12 @@ const SPECS: Record<string, Spec> = {
       ["dynamic", "boolean"], ["aging_timestamp", "timestamptz"], ["last_queried_at", "timestamptz"], ["priority", "integer"], ["weight", "integer"], ["port", "integer"], ...META] },
   device: { table: "device", objectType: "device", module: "devices", conflict: "customer_id, source, hostname", naturalKey: "t.hostname",
     cols: [["hostname", "text"], ["mgmt_ip", "inet"], ["role", "text"], ["vendor", "text"], ["model", "text"], ["os", "text"], ["os_version", "text"], ["serial", "text"], ["site", "text"],
-      ["status", "text"], ["last_seen", "timestamptz"], ["end_of_life", "date"], ["licence_expiry", "date"], ["attributes", "jsonb"], ["source_key", "text"]] }
+      ["status", "text"], ["last_seen", "timestamptz"], ["end_of_life", "date"], ["licence_expiry", "date"], ["attributes", "jsonb"], ["source_key", "text"]] },
+  cmdb: { table: "cmdb_item", objectType: "cmdb", module: "ipam", conflict: "customer_id, source, ci_key", naturalKey: "t.name || ' ' || coalesce(host(t.ip), '')",
+    cols: [["ci_key", "text"], ["name", "text"], ["ci_class", "text"], ["ip", "inet"], ["mac", "text"], ["fqdn", "text"], ["site", "text"], ["owner", "text"], ["environment", "text"],
+      ["os", "text"], ["status", "text"], ["attributes", "jsonb"], ...META] }
 };
-const KEY_COLS: Record<string, number> = { subnet: 2, range: 4, address: 3, zone: 3, record: 4, device: 1 };
+const KEY_COLS: Record<string, number> = { subnet: 2, range: 4, address: 3, zone: 3, record: 4, device: 1, cmdb: 1 };
 
 /** Upserts rows of one object type in chunks and returns the outcome counts (and the ids by natural key for devices). */
 async function upsert(db: Sql, spec: Spec, rows: Record<string, unknown>[], chunk: number, p: { customerId: string; source: string; run: string; connectorId: string | null; logCreated: boolean }) {
@@ -191,9 +194,14 @@ export async function loadSnapshot(db: Sql, opts: LoadOptions): Promise<LoadSumm
     }
   }
 
+  // CMDB configuration items (M04.6).
+  const cmdb = unique(s.cmdbItems ?? [], c => c.ciKey).map(c => ({ ci_key: c.ciKey, name: c.name, ci_class: c.ciClass ?? null, ip: c.ip ?? null, mac: c.mac ?? null, fqdn: c.fqdn ?? null,
+    site: c.site ?? null, owner: c.owner ?? null, environment: c.environment ?? null, os: c.os ?? null, status: c.status ?? null, attributes: c.attributes ?? {}, ...meta(c) }));
+  counts.cmdb = (await upsert(db, SPECS.cmdb!, cmdb, chunk, p)).outcome;
+
   // Removal of what the source no longer has: only after a complete full run with few errors.
   if (removeMissing) {
-    for (const k of ["subnet", "range", "address", "zone", "record", "device"]) counts[k]!.deleted = await removeUnseen(db, SPECS[k]!, p);
+    for (const k of ["subnet", "range", "address", "zone", "record", "device", "cmdb"]) counts[k]!.deleted = await removeUnseen(db, SPECS[k]!, p);
   }
 
   // DHCP options, leases and servers: volatile, replaced per source (full runs only).
@@ -248,6 +256,7 @@ export async function refreshDerived(db: Sql, customerId: string): Promise<void>
   // Sites (M09.2): location from attributes, then every object tied to its site, VLANs rebuilt.
   await db.query("SELECT synecc.refresh_sites($1)", [customerId]);
   await db.query("SELECT synecc.refresh_links($1)", [customerId]);
+  await db.query("SELECT synecc.refresh_cmdb_links($1)", [customerId]);
   // Checks run once per load and are stored with their lifecycle (open, acknowledged, accepted risk).
   await db.query("SELECT synecc.refresh_findings($1)", [customerId]);
   // Alert rules (M14.1) run on the fresh findings and usage.

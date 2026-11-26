@@ -12,7 +12,8 @@ interface ApiConnector { id: string; customerId: string; customerName: string; n
   options: { dropFolder?: string; networkView?: string; dnsView?: string; pageSize?: number }; intervalMinutes: number; enabled: boolean;
   nextRunAt: string; lastRunAt: string | null; lastStatus: string; lastMessage: string | null }
 
-const KIND_LABEL: Record<string, string> = { "infoblox-wapi": "Infoblox NIOS (WAPI)", "infoblox-uddi": "Infoblox Universal DDI (API key)", "microsoft-collector": "Microsoft DHCP/DNS/IPAM (collector)" };
+const KIND_LABEL: Record<string, string> = { "infoblox-wapi": "Infoblox NIOS (WAPI)", "infoblox-uddi": "Infoblox Universal DDI (API key)", "microsoft-collector": "Microsoft DHCP/DNS/IPAM (collector)",
+  "cmdb-csv": "CMDB (CSV export in a drop folder)", "servicenow-cmdb": "ServiceNow CMDB (Table API)" };
 const STATUS_LABEL: Record<string, string> = { never: "Never run", running: "Running", succeeded: "Active", failed: "Failed" };
 const when = (iso: string | null) => (iso ? iso.replace("T", " ").slice(0, 16) : undefined);
 const s = (v: unknown) => (v === undefined || v === null ? "" : String(v).trim());
@@ -66,10 +67,10 @@ export function Connectors({ api, isAdmin, customers, onRecordTitle, onDirtyChan
       { key: "status", label: "Status", type: "select", options: Object.values(STATUS_LABEL), filter: "select", readOnly: true },
       { key: "lastRun", label: "Last run (UTC)", type: "text", filter: "text", readOnly: true },
       { key: "message", label: "Last result", type: "text", filter: "text", readOnly: true },
-      { key: "baseUrl", label: "URL", type: "text", mono: true, inGrid: false, help: "Infoblox NIOS: https://<grid master>. Universal DDI: https://csp.infoblox.com (or your regional portal)." },
-      { key: "username", label: "User name", type: "text", inGrid: false, help: "Infoblox NIOS: a read-only API user." },
+      { key: "baseUrl", label: "URL", type: "text", mono: true, inGrid: false, help: "Infoblox NIOS: https://<grid master>. Universal DDI: https://csp.infoblox.com (or your regional portal). ServiceNow: https://<instance>.service-now.com." },
+      { key: "username", label: "User name", type: "text", inGrid: false, help: "Infoblox NIOS: a read-only API user. ServiceNow: a user with the snc_read_only (or itil) role." },
       { key: "secret", label: "Password or API key", type: "password", inGrid: false, help: "Write-only. Leave empty to keep the stored secret. Stored encrypted; never shown again." },
-      { key: "dropFolder", label: "Drop folder (Microsoft)", type: "text", inGrid: false, help: "Folder where scripts/collectors/microsoft-ddi-collector.ps1 writes its IPAM_Export_<time> folders." },
+      { key: "dropFolder", label: "Drop folder (Microsoft, CMDB CSV)", type: "text", inGrid: false, help: "Microsoft: where scripts/collectors/microsoft-ddi-collector.ps1 writes IPAM_Export_<time> folders. CMDB CSV: the folder where the newest .csv export is read." },
       { key: "networkView", label: "Network view filter (NIOS)", type: "text", inGrid: false },
       { key: "interval", label: "Every (minutes)", type: "number", required: true, filter: "range", help: "15 to 10080 (one week). Default 1440 (daily)." },
       { key: "enabled", label: "Enabled", type: "select", options: ["Yes", "No"], required: true, filter: "select" },

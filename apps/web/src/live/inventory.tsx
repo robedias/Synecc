@@ -12,7 +12,7 @@ interface ApiSubnet { id: string; network: string; kind: string; name: string | 
   used: number | null; usable: number | string | null; findings: number; codes: string[] | null; worst: number | null }
 interface ApiZone { id: string; fqdn: string; kind: string; view: string; signed: boolean | null; source: string; records: number }
 interface Finding { code: string; severity: "info" | "warning"; message: string }
-interface Endpoint { ip: string; names: string[]; macs: string[]; sources: string[]; findings: Finding[] }
+interface Endpoint { ip: string; names: string[]; macs: string[]; sources: string[]; findings: Finding[]; cmdb: { name: string; ciClass?: string }[] }
 interface EndpointsResponse { subnet: { id: string; network: string }; access: { ipam: boolean; dns: boolean }; endpoints: Endpoint[]; truncated: boolean }
 
 const READ_ONLY = "Imported from the customer's platforms. SyNECC v1 never writes back.";
@@ -128,18 +128,19 @@ export function SubnetEndpoints({ api, customerId, subnetId }: { api: ApiClient;
       {data.truncated && <p className="notice">Showing the first 20 000 addresses only.</p>}
       <div className="ep-scroll">
         <table className="dgrid ep">
-          <thead><tr><th>Address</th><th>Names</th><th>MAC</th><th>Sources</th><th>Findings</th></tr></thead>
+          <thead><tr><th>Address</th><th>Names</th><th>MAC</th><th>CMDB</th><th>Sources</th><th>Findings</th></tr></thead>
           <tbody>
             {list.map(e => (
               <tr key={e.ip}>
                 <td className="mono">{e.ip}</td>
                 <td>{e.names.join(", ")}</td>
                 <td className="mono">{e.macs.join(", ")}</td>
+                <td>{(e.cmdb ?? []).map(c => c.name).join(", ")}</td>
                 <td className="small muted">{e.sources.map(s => s.split(":")[0]).filter((v, i, a) => a.indexOf(v) === i).join(", ")}</td>
                 <td>{e.findings.map(f => <span key={f.code} className={`pill ${f.severity === "warning" ? "warn" : "info"}`} title={f.message}>{FINDING_LABEL[f.code] ?? f.code}</span>)}</td>
               </tr>
             ))}
-            {!list.length && <tr><td colSpan={5} className="empty">No endpoints{onlyIssues ? " with findings" : ""} in this subnet.</td></tr>}
+            {!list.length && <tr><td colSpan={6} className="empty">No endpoints{onlyIssues ? " with findings" : ""} in this subnet.</td></tr>}
           </tbody>
         </table>
       </div>

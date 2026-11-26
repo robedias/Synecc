@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { fetchWapi, testWapi } from "./infoblox-wapi.js";
 import { fetchUddi } from "./infoblox-uddi.js";
+import { fetchServiceNow, importCmdbCsv } from "../cmdb.js";
 import { ConnectorHttpError, ReadOnlyHttp } from "./http.js";
 
 type Handler = (url: URL, init: RequestInit) => { status?: number; body?: unknown; headers?: Record<string, string> };
@@ -148,5 +149,26 @@ describe("Microsoft collector script", () => {
     for (const kind of ["DhcpScopes_Enhanced", "DhcpExclusionRanges_Optimized", "DhcpReservationsV4_Optimized", "DnsForwardZones", "DnsReverseZones", "DnsResourceRecords", "Subnets", "IPBlocks", "IPAddresses"]) {
       expect(script).toContain(`"${kind}"`);
     }
+  });
+});
+
+describe("CMDB connector", () => {
+  it("reads a CSV export with ServiceNow column names, keeping unknown columns as attributes", () => {
+    const r = importCmdbCsv("sys_id,name,ip_address,mac_address,sys_class_name,location,cost_center\nabc1,srv-01,10.1.6.10,00-11-22-33-44-55,cmdb_ci_server,London HQ,CC42\nabc2,,10.1.6.11,,,,\nabc3,printer,not-an-ip,,,,\n");
+    expect(r.snapshot.cmdbItems?.[0]).toMatchObject({ ciKey: "abc1", name: "srv-01", ip: "10.1.6.10", mac: "00:11:22:33:44:55", ciClass: "cmdb_ci_server", site: "London HQ", attributes: { cost_center: "CC42" } });
+    expect(r.stats.ci).toEqual({ read: 3, imported: 1, merged: 0, skipped: 2 });
+    expect(r.issues.map(i => i.code).sort()).toEqual(["INVALID_VALUE", "MISSING_NAME"]);
+  });
+
+  it("pages the ServiceNow Table API with GET only, for CIs that have an IP address", async () => {
+    const all = Array.from({ length: 3 }, (_, i) => ({ sys_id: `s${i}`, name: `srv-${i}`, ip_address: `10.2.0.${i + 1}`, sys_class_name: "Server", location: "Porto", sys_updated_on: "2026-11-25 10:00:00" }));
+    const calls: { method: string; url: URL; auth?: string }[] = [];
+    const fetchImpl = mockFetch(url => { const o = Number(url.searchParams.get("sysparm_offset")), l = Number(url.searchParams.get("sysparm_limit")); return { body: { result: all.slice(o, o + l) } }; }, calls);
+    const r = await fetchServiceNow({ instance: "https://acme.service-now.com", username: "synecc-ro", password: "pw", pageSize: 2, http: { fetchImpl, ...noSleep } });
+    expect(r.snapshot.cmdbItems?.map(c => `${c.ciKey}:${c.ip}:${c.site}`)).toEqual(["s0:10.2.0.1:Porto", "s1:10.2.0.2:Porto", "s2:10.2.0.3:Porto"]);
+    expect(r.snapshot.cmdbItems?.[0]?.sourceUpdatedAt).toBe("2026-11-25T10:00:00Z");
+    expect(calls.map(c => c.url.searchParams.get("sysparm_offset"))).toEqual(["0", "2"]);
+    expect(calls[0]!.url.searchParams.get("sysparm_query")).toContain("ip_addressISNOTEMPTY");
+    expect(new Set(calls.map(c => c.method))).toEqual(new Set(["GET"]));
   });
 });

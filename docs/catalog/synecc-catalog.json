@@ -293,11 +293,11 @@
         {
           "id": "M02.2",
           "name": "Profile",
-          "stage": "Specified",
+          "stage": "Built",
           "functions": [
-            "Name, language, time zone",
-            "Palette preference",
-            "Active sessions and sign-out everywhere"
+            "Time zone and palette",
+            "Company selected and screen shown at sign-in",
+            "List of my active grants"
           ],
           "objects": [
             "Person",
@@ -306,7 +306,7 @@
           "screens": [
             "user_profile_settings"
           ],
-          "help": "Open your initials (top right) to change your profile, palette, time zone and to sign out other sessions."
+          "help": "Administration > My settings > My profile."
         },
         {
           "id": "M02.3",
@@ -475,11 +475,11 @@
         {
           "id": "M03.4",
           "name": "Access review",
-          "stage": "Not started",
+          "stage": "Built",
           "functions": [
-            "Periodic review of grants",
-            "Report of grants per customer",
-            "RBAC change history"
+            "Grants per company with attention flags: expired, ending within 30 days, not started, never signed in, no sign-in for 90 days, disabled person or inactive team, team without members",
+            "Review sign-off per company every 90 days, recorded and audited",
+            "Report of grants per customer (Access review screen)"
           ],
           "objects": [
             "Access review"
@@ -487,7 +487,7 @@
           "screens": [
             "rbac_change_audit"
           ],
-          "help": "Run an access review each quarter; owners confirm or remove each grant."
+          "help": "Governance > Access > Access review (platform administrators): pick a company, revoke what is not needed, then record the review."
         }
       ]
     },
@@ -679,12 +679,12 @@
         {
           "id": "M04.6",
           "name": "CMDB connector (read-only)",
-          "stage": "Specified",
+          "stage": "Built",
           "functions": [
-            "Read configuration items (servers, endpoints, network devices) with IP, hostname, owner, location and status",
-            "Sources: ServiceNow CMDB REST API or a CSV export; more by plugin",
-            "Items join to subnets, IP addresses and DNS records on (customer, IP) for M05.7",
-            "Read-only in v1: never writes to the CMDB"
+            "CMDB CSV export read from a drop folder (ServiceNow column names recognised; other columns kept as attributes)",
+            "ServiceNow Table API (cmdb_ci, CIs with an IP address) with a read-only user, paged, GET only",
+            "Each CI tied to its most specific network; shown in subnet endpoints, IP addresses and the CMDB items list",
+            "Checks: CI address in no known network, CI name different from DNS, CI address missing from IPAM"
           ],
           "objects": [
             "CMDB configuration item",
@@ -694,7 +694,7 @@
             "cmdb_ipam_global_sync_hub",
             "cmdb_ipam_synchronization_hub"
           ],
-          "help": "Add a CMDB source in Administration > Connectors. Its items appear in the Endpoints tab of every subnet."
+          "help": "Network Assets > Inventory > CMDB items. Connect the CMDB under Administration > Integration > Connectors (CMDB CSV drop folder or ServiceNow)."
         },
         {
           "id": "M04.7",
@@ -2654,16 +2654,17 @@
         {
           "id": "M19.1",
           "name": "Imports and connector admin",
-          "stage": "Specified",
+          "stage": "Built",
           "functions": [
-            "Upload exports",
-            "Run history"
+            "Data sources hub per company: connectors with status, last and next run, Test and Run now, freshness of every source, latest imports",
+            "Imports and changes screen with per-run counts and import errors (administrators)",
+            "Manual upload of exports from the browser (later, needs the Staging decision)"
           ],
           "objects": [
             "Import run"
           ],
           "screens": [],
-          "help": "Admin > Imports."
+          "help": "DDI Operations > Overview > Data sources shows where the company's data comes from; add or change connectors under Administration > Integration > Connectors."
         },
         {
           "id": "M19.2",
@@ -4760,6 +4761,18 @@
       "module": "M05",
       "object": "Accepted risk",
       "description": "Accepted risk for a check and object, with reason, author and expiry (at most one year)."
+    },
+    {
+      "table": "cmdb_item",
+      "module": "M04",
+      "object": "CMDB item",
+      "description": "Configuration items with an IP address from a CMDB CSV export or the ServiceNow Table API, with class, site, owner, environment and their network."
+    },
+    {
+      "table": "access_review",
+      "module": "M03",
+      "object": "Access review",
+      "description": "Sign-off by a platform administrator that the access to one company was reviewed, with the number of grants and notes."
     }
   ]
 }

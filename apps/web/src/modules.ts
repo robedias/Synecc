@@ -11,6 +11,7 @@ export const CONTEXTS: readonly ModuleContext[] = [
       { id: "overview", label: "Overview", icon: "gauge", items: [
         { id: "dashboard", label: "Executive dashboard", catalog: "M12.1", keywords: ["kpi", "summary"] },
         { id: "reports", label: "Reports", catalog: "M13.1", keywords: ["export", "excel", "word", "csv", "html", "xlsx", "docx"] },
+        { id: "data-sources", label: "Data sources", catalog: "M19.1", keywords: ["connector", "connectors", "data connector", "import", "infoblox", "microsoft", "uddi", "cmdb", "freshness", "integration"] },
         { id: "issues", label: "Issues and conflicts", catalog: "M05.4", keywords: ["findings", "problems", "hygiene", "conflict", "dhcp", "dns", "ptr"] }
       ] },
       { id: "ipam", label: "IPAM", icon: "network", items: [
@@ -38,6 +39,7 @@ export const CONTEXTS: readonly ModuleContext[] = [
     groups: [
       { id: "inventory", label: "Inventory", icon: "server", items: [
         { id: "devices", label: "Devices", catalog: "M09.1", keywords: ["switch", "router", "firewall"] },
+        { id: "cmdb", label: "CMDB items", catalog: "M04.6", keywords: ["cmdb", "servicenow", "configuration item", "ci", "server", "endpoint"] },
         { id: "discovery", label: "Discovery runs", catalog: "M08.1", keywords: ["snmp", "lldp", "cdp"] }
       ] },
       { id: "lifecycle", label: "Lifecycle", icon: "calendar", items: [
@@ -76,6 +78,7 @@ export const CONTEXTS: readonly ModuleContext[] = [
       ] },
       { id: "access", label: "Access", icon: "key", items: [
         { id: "grants", label: "Access grants", catalog: "M03.3", keywords: ["permission", "rights", "role"] },
+        { id: "access-review", label: "Access review", catalog: "M03.4", keywords: ["review", "recertification", "expired", "inactive", "grants"] },
         { id: "audit", label: "Audit log", catalog: "M16.2", keywords: ["history", "who"] }
       ] }
     ]
@@ -95,6 +98,7 @@ export const CONTEXTS: readonly ModuleContext[] = [
         { id: "help", label: "Help centre", catalog: "M20.2", keywords: ["guide", "manual", "how", "documentation", "f1"] }
       ] },
       { id: "me", label: "My settings", icon: "user", items: [
+        { id: "profile", label: "My profile", catalog: "M02.2", keywords: ["profile", "preferences", "start", "default company", "palette"] },
         { id: "settings", label: "Time zones and clocks", catalog: "M02.5", keywords: ["gmt", "clock", "timezone"] }
       ] }
     ]

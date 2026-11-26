@@ -12,7 +12,7 @@ Brings data from every DDI and network platform into one normalized, versioned m
 - **Microsoft importer** (Built): Upload the Microsoft IPAM export folder (zip) in Admin > Imports.
 - **Snapshots and change detection** (Built): Administration > Integration > Imports and changes. Open a run to see what changed and, for administrators, the rows that could not be read.
 - **Credentials** (Built): Credentials are stored in the vault; SyNECC shows only who set them and when.
-- **CMDB connector (read-only)** (Specified): Add a CMDB source in Administration > Connectors. Its items appear in the Endpoints tab of every subnet.
+- **CMDB connector (read-only)** (Built): Network Assets > Inventory > CMDB items. Connect the CMDB under Administration > Integration > Connectors (CMDB CSV drop folder or ServiceNow).
 - **Infoblox Universal DDI (CSP) connector** (Built): Admin > Connectors > Infoblox Universal DDI. Paste a read-only API key from the CSP portal; SyNECC reads IP spaces, subnets, ranges, zones and records.
 
 ## Where the data comes from
@@ -69,3 +69,16 @@ How imports work now:
 - Every object keeps its identity from run to run (matched on its natural key, for example IP space and CIDR for a subnet, zone, name, type and data for a DNS record). Its first-seen date, last-seen date and the platform's own key and timestamps are kept.
 - An object that disappears from the platform is removed only after a complete full run with fewer than 2% failed rows, and the removal is logged.
 - Universal DDI runs incrementally from the last watermark (with 5 minutes of overlap) and does a full reconcile at least once a week.
+
+### Where to find the connectors
+
+- **DDI Operations > Overview > Data sources** shows, for the company chosen in the top bar, every connector with its status, last and next run, the freshness of each source and the latest imports. Administrators can **Test connection** and **Run now** from there.
+- **Administration > Integration > Connectors** is where platform administrators add, change, enable or disable connectors for any company (grid icon at the top left > Administration). Ctrl+K and `connectors` jumps there too.
+- These screens need sign-in; the demo mode without sign-in shows placeholders.
+
+### Connect a CMDB (M04.6)
+
+1. Administration > Integration > Connectors > **Add connector**, Platform **CMDB (CSV export in a drop folder)** or **ServiceNow CMDB (Table API)**.
+2. CSV: give the drop folder; SyNECC reads the newest .csv there. Column names such as `sys_id`, `name`, `ip_address`, `mac_address`, `sys_class_name`, `location`, `owned_by` are recognised; other columns are kept as attributes.
+3. ServiceNow: the instance URL (https://<instance>.service-now.com), a user with the read-only role `snc_read_only` (or `itil`) and its password. SyNECC only reads configuration items that have an IP address.
+4. **Network Assets > Inventory > CMDB items** lists the items with their network, DNS name and findings; subnet endpoints and IP addresses show the CMDB name too.
