@@ -1,0 +1,19 @@
+/* SyNECC: animated background behind the Keycloak sign-in card, dimmed so the form stays readable. */
+.login-pf body {
+  background: #05070d url("../img/background.gif") no-repeat center center fixed;
+  background-size: cover;
+}
+.login-pf body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 8, 15, 0.35);
+  pointer-events: none;
+  z-index: 0;
+}
+.login-pf-page { position: relative; z-index: 1; }
+.card-pf { box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45); }
+/* People who ask their system for reduced motion get the plain dark background. */
+@media (prefers-reduced-motion: reduce) {
+  .login-pf body { background-image: none; }
+}

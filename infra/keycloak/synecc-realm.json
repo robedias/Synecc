@@ -1,6 +1,7 @@
 {
   "realm": "synecc",
   "displayName": "SyNECC",
+  "loginTheme": "synecc",
   "enabled": true,
   "sslRequired": "external",
   "registrationAllowed": false,

@@ -30,6 +30,9 @@ services:
       - "127.0.0.1:8080:8080"
     volumes:
       - ./keycloak/synecc-realm.json:/opt/keycloak/data/import/synecc-realm.json:ro
+      # SyNECC sign-in theme; its background is the web app's animated background (one file in the repository).
+      - ./keycloak/themes/synecc:/opt/keycloak/themes/synecc:ro
+      - ../apps/web/public/media:/opt/keycloak/themes/synecc/login/resources/img:ro
 
 volumes:
   pgdata:
