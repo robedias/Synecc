@@ -121,3 +121,29 @@ const RecordCloseCtx = createContext(0);
 export const RecordCloseProvider = RecordCloseCtx.Provider;
 /** A number that changes every time the shell asks the open record drawer to close. */
 export const useRecordClose = () => useContext(RecordCloseCtx);
+/* ---------- Animated background (sign-in and, optionally, the interface) ---------- */
+export const BACKGROUND_URL: string = (import.meta.env.VITE_BACKGROUND_URL as string | undefined) || "/media/background.gif";
+
+function useReducedMotion(): boolean {
+  const q = typeof window !== "undefined" && window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : undefined;
+  const [reduced, setReduced] = useState(!!q?.matches);
+  useEffect(() => {
+    if (!q) return;
+    const on = () => setReduced(q.matches);
+    q.addEventListener("change", on);
+    return () => q.removeEventListener("change", on);
+  }, [q]);
+  return reduced;
+}
+
+/** Decorative animated layer behind the content; hidden when the file is missing or the person prefers reduced motion. */
+export function AnimatedBackground({ variant, strength = "subtle" }: { variant: "signin" | "app"; strength?: "subtle" | "medium" }) {
+  const [failed, setFailed] = useState(false);
+  const reduced = useReducedMotion();
+  if (failed || reduced) return null;
+  return (
+    <div className={`anim-bg on-${variant} ${strength}`} aria-hidden="true">
+      <img src={BACKGROUND_URL} alt="" onError={() => setFailed(true)} draggable={false} />
+    </div>
+  );
+}

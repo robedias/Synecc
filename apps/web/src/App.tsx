@@ -16,7 +16,7 @@ import { Sidebar } from "./shell/Sidebar";
 import { TopBar, type Role } from "./shell/TopBar";
 import { CommandPalette } from "./shell/CommandPalette";
 import { HelpCentre, HelpDrawer } from "./shell/Help";
-import { ConfirmProvider, ExportProvider, RecordCloseProvider, ToastProvider, UNSAVED, type ExcelExporter, isBool, isString, isStringArray, useConfirm, useStored, useToast } from "./shell/common";
+import { AnimatedBackground, ConfirmProvider, ExportProvider, RecordCloseProvider, ToastProvider, UNSAVED, type ExcelExporter, isBool, isString, isStringArray, useConfirm, useStored, useToast } from "./shell/common";
 import { ApiClient } from "./live/api";
 import { authConfigured, restoreSession, signIn, signOut, userManager } from "./live/auth";
 import { useGovernance, type Me } from "./live/governance";
@@ -78,6 +78,7 @@ function Shell({ live }: { live?: Live }) {
   const [favorites, setFavorites] = useStored<string[]>("synecc.favorites", ["subnets", "planner"], isStringArray);
   const [recents, setRecents] = useStored<string[]>("synecc.recents", [], isStringArray);
   const [demoRole, setRole] = useStored<Role>("synecc.demo.role", "platform-admin", isRole);
+  const [background, setBackground] = useStored<string>("synecc.background", "off", (v): v is string => v === "off" || v === "subtle" || v === "medium");
   const role: Role = live ? (live.me.person.isPlatformAdmin ? "platform-admin" : "analyst") : demoRole;
   const gov = useGovernance(live?.api, role === "platform-admin");
   const customerNames = live ? gov.data.customers.map(c => c.name) : [...CUSTOMERS];
@@ -248,11 +249,12 @@ function Shell({ live }: { live?: Live }) {
   return (
     <ExportProvider value={excel}>
     <RecordCloseProvider value={closeSignal}>
-    <div className={`shell ${collapsed ? "is-collapsed" : ""}`}>
+    {background !== "off" && <AnimatedBackground variant="app" strength={background === "medium" ? "medium" : "subtle"} />}
+    <div className={`shell ${collapsed ? "is-collapsed" : ""} ${background !== "off" ? "has-anim-bg" : ""}`}>
       <TopBar contexts={CONTEXTS} context={context} onSwitchContext={switchContext} active={active} record={record}
         onNavigate={id => void navigate(id)} onCloseRecord={() => void closeRecord()} back={back}
         onOpenPalette={() => setPaletteOpen(true)} customers={customerNames} customer={customer} setCustomer={c => void (async () => { if (!dirty || await confirm(UNSAVED)) { setCustomer(c); setDirty(false); } })()}
-        palette={palette} setPalette={setPalette} role={role} setRole={setRole}
+        palette={palette} setPalette={setPalette} role={role} setRole={setRole} background={background} setBackground={setBackground}
         user={live ? { name: live.me.person.displayName, email: live.me.person.email, grants: live.me.grants.length } : undefined} onSignOut={live?.signOut} onHelp={() => setHelpOpen(true)}
         alerts={bell} onOpenAlerts={() => void navigate("alerts")} />
       <Sidebar contexts={CONTEXTS} context={context} active={active} collapsed={collapsed} setCollapsed={setCollapsed}
@@ -328,6 +330,7 @@ function AuthGate() {
   if (state.phase === "demo") return <Shell />;
   return (
     <div className="signin">
+      <AnimatedBackground variant="signin" />
       <div className="signin-card">
         <div className="brand">Sy<b>NECC</b></div>
         <p className="muted">Systal Network Command Center</p>

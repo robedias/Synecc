@@ -122,6 +122,9 @@ interface Props {
   setPalette(p: string): void;
   role: Role;
   setRole(r: Role): void;
+  /** Animated background behind the interface: off, subtle or medium (per browser). */
+  background: string;
+  setBackground(b: string): void;
   /** Signed-in person; undefined in demo mode. */
   user?: { name: string; email: string; grants: number };
   onSignOut?(): void;
@@ -131,7 +134,7 @@ interface Props {
   onOpenAlerts?(): void;
 }
 
-export function TopBar({ contexts, context, onSwitchContext, active, record, onNavigate, onCloseRecord, back, onOpenPalette, customers, customer, setCustomer, palette, setPalette, role, setRole, user, onSignOut, onHelp, alerts, onOpenAlerts }: Props) {
+export function TopBar({ contexts, context, onSwitchContext, active, record, onNavigate, onCloseRecord, back, onOpenPalette, customers, customer, setCustomer, palette, setPalette, role, setRole, background, setBackground, user, onSignOut, onHelp, alerts, onOpenAlerts }: Props) {
   const notes = alerts ? alerts.slice(0, 6).map((a, i) => ({ id: `a${i}`, tone: a.severity === "critical" ? "crit" : a.severity === "warning" ? "warn" : "info", text: a.title, when: a.when })) : NOTIFICATIONS;
   const count = alerts ? alerts.length : NOTIFICATIONS.length;
   const mode = PALETTES.find(p => p.id === palette)?.mode ?? "dark";
@@ -214,6 +217,13 @@ export function TopBar({ contexts, context, onSwitchContext, active, record, onN
             <label>Palette
               <select value={palette} onChange={e => setPalette(e.target.value)}>
                 {PALETTES.map(p => <option key={p.id} value={p.id}>{p.name}{p.id === DEFAULT_PALETTE_ID ? " (default)" : ""}</option>)}
+              </select>
+            </label>
+            <label className="bg-choice">Animated background
+              <select value={background} onChange={e => setBackground(e.target.value)}>
+                <option value="off">Off</option>
+                <option value="subtle">Subtle</option>
+                <option value="medium">Medium</option>
               </select>
             </label>
             {user ? (

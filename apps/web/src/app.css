@@ -393,3 +393,17 @@ h1 { font-size: 22px; } h2 { font-size: 17px; }
 .review-layout aside { display: grid; gap: 6px; padding: 10px; }
 .review-layout .tree-all { text-align: left; font-weight: 500; }
 @media (max-width: 900px) { .review-layout { grid-template-columns: 1fr; } }
+
+/* ---------- Animated background ---------- */
+.anim-bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; background: var(--bg); }
+.anim-bg img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.anim-bg::after { content: ""; position: absolute; inset: 0; background: var(--bg); }
+.anim-bg.on-signin::after { opacity: 0.35; }
+.anim-bg.on-app.subtle::after { opacity: 0.9; }
+.anim-bg.on-app.medium::after { opacity: 0.75; }
+.signin { position: relative; }
+.signin-card { position: relative; z-index: 1; box-shadow: 0 18px 48px rgb(0 0 0 / 0.45); }
+.shell { position: relative; z-index: 1; }
+.shell.has-anim-bg, .shell.has-anim-bg .main { background: transparent; }
+body:has(.anim-bg.on-app) { background: var(--bg); }
+.profile .bg-choice { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
