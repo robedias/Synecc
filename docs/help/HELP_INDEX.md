@@ -23,8 +23,8 @@ Generated from `docs/catalog/synecc-catalog.json`. Do not edit by hand.
 
 ## C
 
-- **Capacity forecasting** (M11.3 Network planning and architecture): Forecasts need 30+ days of snapshots.
-- **Capacity summary** (M12.3 Overview and analytics dashboards): Overview > Capacity lists the 10 resources closest to full.
+- **Capacity forecasting** (M11.3 Network planning and architecture): Planning > Addressing > Capacity forecast.
+- **Capacity summary** (M12.3 Overview and analytics dashboards): Executive dashboard (trend) and Planning > Addressing > Capacity forecast.
 - **Change log** (M16.1 Audit): Audit > Changes. Open an event to see exactly what changed.
 - **Change set** (Glossary): Vendor-neutral list of changes produced by a plan; applied by write-back in version 2.
 - **Channels** (M14.3 Alerts and notifications): Admin > Notifications.
@@ -35,7 +35,7 @@ Generated from `docs/catalog/synecc-catalog.json`. Do not edit by hand.
 - **Connector framework** (M04.1 Data integration and connectors): Open Administration > Integration > Connectors. Add one connector per platform of a company (Infoblox NIOS WAPI, Infoblox Universal DDI API key, or a Microsoft collector drop folder), then Test connection and Run now. The worker reads each one on its schedule; nothing is ever written to the platforms.
 - **Correlation with DDI** (M08.3 Network discovery): Shows which discovered devices have no DNS name or reservation, and the reverse.
 - **Credentials** (M04.5 Data integration and connectors): Credentials are stored in the vault; SyNECC shows only who set them and when.
-- **Cross-company insights** (M12.2 Overview and analytics dashboards): Visible only when you are granted more than one customer.
+- **Cross-company insights** (M12.2 Overview and analytics dashboards): DDI Operations > Overview > Company comparison.
 - **Custom and mobile dashboards** (M12.4 Overview and analytics dashboards): Later.
 - **Customers and onboarding** (M03.1 Governance): Governance > Customers > New customer. The onboarding checklist shows what is still missing before data appears.
 
@@ -66,7 +66,7 @@ Generated from `docs/catalog/synecc-catalog.json`. Do not edit by hand.
 ## G
 
 - **Geographic view** (M10.3 Topology and network explorer): Sites need coordinates (from governance or CMDB).
-- **Global search** (M01.3 Platform shell and experience): Press Ctrl+K anywhere and type a few words, for example 'subnets', 'add team' or a customer name. Use the arrow keys and Enter.
+- **Global search** (M01.3 Platform shell and experience): Press Ctrl+K anywhere and type an address (10.1.2.3), a prefix (10.1.0.0/16), a MAC (aa:bb:cc:dd:ee:ff), or part of a name; pick a result to open it.
 - **Growth, thresholds and licence counting** (M24.3 Capacity and data volume): Planned: trends and thresholds for managed data per company.
 
 ## H
@@ -81,7 +81,7 @@ Generated from `docs/catalog/synecc-catalog.json`. Do not edit by hand.
 - **Infoblox Universal DDI (CSP) connector** (M04.7 Data integration and connectors): Admin > Connectors > Infoblox Universal DDI. Paste a read-only API key from the CSP portal; SyNECC reads IP spaces, subnets, ranges, zones and records.
 - **IP and network request portal** (M22.1 Write-back and automation (v2)): v2.
 - **IPAM dashboard** (M05.1 IPAM): IPAM > Dashboard shows the customer's whole address space and where it is running out.
-- **IPv6 and VLAN views** (M05.6 IPAM): IPv6 view groups prefixes by site and shows which subnets are dual-stack.
+- **IPv6 and VLAN views** (M05.6 IPAM): IPAM > VLANs and IPAM > IPv6 prefixes.
 
 ## K
 

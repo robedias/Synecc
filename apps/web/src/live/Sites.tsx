@@ -10,7 +10,7 @@ import { ChevronDown, ChevronRight, FileSpreadsheet, MapPin, Search } from "luci
 import { CrudPage, type CrudOps } from "../crud/CrudPage";
 import type { Values } from "../engine/form";
 import type { EntityDef, Row } from "../engine/types";
-import { useExcelExport, useToast } from "../shell/common";
+import { useExcelExport, useOpenRequest, useToast } from "../shell/common";
 import type { ApiClient } from "./api";
 import { FINDING_LABELS } from "./screens";
 
@@ -221,12 +221,14 @@ function SiteDetailView({ api, customerId, siteId }: { api: ApiClient; customerI
 
 export function Sites({ api, customerId, customerName }: { api: ApiClient; customerId: string | undefined; customerName: string }) {
   const { data, error, loading } = useLoad<SitesResponse>(api, customerId ? `/customers/${customerId}/sites` : undefined);
-  const [pick, setPick] = useState<Pick | undefined>();
+  const found = useOpenRequest();
+  const [pick, setPick] = useState<Pick | undefined>(found?.entity === "sites" ? { kind: "site", id: found.id } : undefined);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [filter, setFilter] = useState("");
   const tree = useMemo(() => buildTree(data?.items ?? []), [data]);
   const toggle = useCallback((k: string) => setOpen(o => { const n = new Set(o); if (n.has(k)) n.delete(k); else n.add(k); return n; }), []);
-  useEffect(() => { setPick(undefined); setOpen(new Set()); }, [customerId]);
+  const [firstCustomer] = useState(customerId);
+  useEffect(() => { if (customerId !== firstCustomer) { setPick(undefined); setOpen(new Set()); } }, [customerId, firstCustomer]);
   const sites = data?.items ?? [];
   const under = pick?.kind === "node" ? sites.filter(s => pick.path.every((v, i) => (s[LEVELS[i]!] ?? NOT_SET) === v)) : sites;
   const total = (k: keyof ApiSite) => sites.reduce((n, s) => n + Number(s[k] ?? 0), 0);
@@ -306,9 +308,10 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 interface Common { api: ApiClient; customerId: string | undefined; onRecordTitle(t: string | undefined): void; onDirtyChange(d: boolean): void }
 
 export function Leases({ api, customerId, onRecordTitle, onDirtyChange }: Common) {
-  const [q, setQ] = useState("");
+  const found = useOpenRequest();
+  const [q, setQ] = useState(found?.entity === "leases" ? found.label : "");
   const [state, setState] = useState("");
-  const [applied, setApplied] = useState({ q: "", state: "" });
+  const [applied, setApplied] = useState({ q, state: "" });
   useEffect(() => { const t = setTimeout(() => setApplied({ q, state }), 400); return () => clearTimeout(t); }, [q, state]);
   const params = new URLSearchParams({ limit: "5000", ...(applied.q ? { q: applied.q } : {}), ...(applied.state ? { state: applied.state } : {}) });
   const { data, error, loading } = useLoad<{ items: ApiLease[]; total: number }>(api, customerId ? `/customers/${customerId}/dhcp/leases?${params.toString()}` : undefined);

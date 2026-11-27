@@ -10,6 +10,7 @@ export const CONTEXTS: readonly ModuleContext[] = [
     groups: [
       { id: "overview", label: "Overview", icon: "gauge", items: [
         { id: "dashboard", label: "Executive dashboard", catalog: "M12.1", keywords: ["kpi", "summary"] },
+        { id: "insights", label: "Company comparison", catalog: "M12.2", keywords: ["compare", "companies", "customers", "cross-company", "insights"] },
         { id: "reports", label: "Reports", catalog: "M13.1", keywords: ["export", "excel", "word", "csv", "html", "xlsx", "docx"] },
         { id: "data-sources", label: "Data sources", catalog: "M19.1", keywords: ["connector", "connectors", "data connector", "import", "infoblox", "microsoft", "uddi", "cmdb", "freshness", "integration"] },
         { id: "issues", label: "Issues and conflicts", catalog: "M05.4", keywords: ["findings", "problems", "hygiene", "conflict", "dhcp", "dns", "ptr"] }
@@ -18,6 +19,8 @@ export const CONTEXTS: readonly ModuleContext[] = [
         { id: "sites", label: "Sites and locations", catalog: "M09.2", keywords: ["location", "branch", "region", "country", "state", "city", "building", "address", "tree", "extensible attributes", "tags"] },
         { id: "subnets", label: "Subnets", catalog: "M05.2", keywords: ["networks", "cidr", "prefix", "vlan", "attributes"] },
         { id: "addresses", label: "IP addresses", catalog: "M05.3", keywords: ["ip", "host", "mac"] },
+        { id: "vlans", label: "VLANs", catalog: "M05.6", keywords: ["vlan", "dual stack", "ports", "interfaces"] },
+        { id: "ipv6", label: "IPv6 prefixes", catalog: "M05.6", keywords: ["ipv6", "prefix", "dual stack", "aaaa"] },
         { id: "overlaps", label: "Overlaps and conflicts", catalog: "M05.4", keywords: ["overlap", "duplicate", "conflict", "mac", "full", "unused"] }
       ] },
       { id: "dns", label: "DNS", icon: "globe", items: [
@@ -51,7 +54,8 @@ export const CONTEXTS: readonly ModuleContext[] = [
     id: "planning", label: "Planning", icon: "ruler", description: "Addressing, sites and capacity decisions",
     groups: [
       { id: "addressing", label: "Addressing", icon: "calculator", items: [
-        { id: "planner", label: "Subnet planner", catalog: "M11.1", keywords: ["vlsm", "calculator", "ipv6", "divide", "join"] }
+        { id: "planner", label: "Subnet planner", catalog: "M11.1", keywords: ["vlsm", "calculator", "ipv6", "divide", "join"] },
+        { id: "forecast", label: "Capacity forecast", catalog: "M11.3", keywords: ["forecast", "trend", "growth", "full", "exhaustion", "capacity"] }
       ] }
     ]
   },

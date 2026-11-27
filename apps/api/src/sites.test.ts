@@ -239,3 +239,71 @@ describe("administration: health, settings, hardening", () => {
     expect(limited).toBeGreaterThan(0);
   });
 });
+describe("global search", () => {
+  it("classifies IP addresses, prefixes, MAC addresses and text", async () => {
+    const { classify } = await import("./search.js");
+    expect(classify("10.1.2.3")).toEqual({ kind: "ip", value: "10.1.2.3" });
+    expect(classify("2001:db8::1")).toEqual({ kind: "ip", value: "2001:db8::1" });
+    expect(classify("10.1.0.0/16")).toEqual({ kind: "cidr", value: "10.1.0.0/16" });
+    expect(classify("AA-BB-CC-DD-EE-FF")).toEqual({ kind: "mac", value: "aa:bb:cc:dd:ee:ff" });
+    expect(classify("aabb.ccdd.eeff")).toEqual({ kind: "mac", value: "aa:bb:cc:dd:ee:ff" });
+    expect(classify("Lab 1")).toEqual({ kind: "text", value: "lab 1" });
+    expect(classify("10.1.2.300").kind).toBe("text");
+  });
+
+  it("finds an address across subnet, DNS, IPAM and CMDB, only where granted", async () => {
+    const ip = (await pg.query<{ ip: string }>("SELECT host(c.ip) AS ip FROM synecc.cmdb_item c WHERE c.customer_id = $1 AND c.subnet_id IS NOT NULL LIMIT 1", [ids.acme])).rows[0]!.ip;
+    const all = (await call("kc-all", "GET", `/api/v1/search?q=${ip}`)).json();
+    expect(all.kind).toBe("ip");
+    const types = new Set((all.items as { type: string; customer: string }[]).map(h => h.type));
+    for (const t of ["Subnet", "IP address", "DNS record", "CMDB item"]) expect(types, t).toContain(t);
+    expect((all.items as { customer: string }[]).every(h => h.customer === "Tailspin")).toBe(true);
+    const ipamOnly = (await call("kc-ipam", "GET", `/api/v1/search?q=${ip}`)).json().items as { type: string }[];
+    expect(ipamOnly.some(h => h.type === "DNS record")).toBe(false);
+    expect(ipamOnly.some(h => h.type === "Subnet")).toBe(true);
+  });
+
+  it("text and prefix searches; nothing from another company; tiny queries are refused", async () => {
+    const lab = (await call("kc-all", "GET", "/api/v1/search?q=Lab 1")).json().items as { type: string; label: string }[];
+    expect(lab.some(h => h.type === "Subnet")).toBe(true);
+    const cidr = (await call("kc-all", "GET", "/api/v1/search?q=10.0.0.0/8")).json().items as { customer: string }[];
+    expect(cidr.length).toBeGreaterThan(0);
+    expect(cidr.every(h => h.customer === "Tailspin")).toBe(true);
+    expect((await call("kc-all", "GET", "/api/v1/search?q=a")).statusCode).toBe(400);
+  });
+});
+describe("VLAN and IPv6 views", () => {
+  it("lists VLANs per site with their subnets and interfaces, and IPv6 prefixes with their IPv4 pair", async () => {
+    const vl = (await call("kc-all", "GET", `/api/v1/customers/${ids.acme}/vlans`)).json().items as { id: string; vlanId: string; site: string; v4: number; interfaces: number }[];
+    expect(vl.length).toBeGreaterThan(10);
+    const one = vl.find(v => v.v4 > 0 && v.interfaces > 0)!;
+    const d = (await call("kc-all", "GET", `/api/v1/customers/${ids.acme}/vlans/${one.id}`)).json();
+    expect(d.subnets.length).toBeGreaterThan(0);
+    expect(d.interfaces.length).toBeGreaterThan(0);
+    const v6 = (await call("kc-all", "GET", `/api/v1/customers/${ids.acme}/ipv6`)).json().items as { network: string; ipv4Pair: string | null }[];
+    expect(v6.every(p => p.network.includes(":"))).toBe(true);
+    expect((await call("kc-all", "GET", `/api/v1/customers/${ids.acme}/vlans/${ids.otherSite}`)).statusCode).toBe(404);
+  });
+});
+describe("insights and forecast", () => {
+  it("compares the companies a person can see, with numbers only for granted modules", async () => {
+    const all = (await call("kc-all", "GET", "/api/v1/insights")).json().items as { name: string; subnets: number; leases: number; ipam: boolean }[];
+    expect(all.map(c => c.name)).toEqual(["Tailspin"]);
+    expect(all[0]).toMatchObject({ ipam: true });
+    expect(all[0]!.subnets).toBeGreaterThan(0);
+    const ipam = (await call("kc-ipam", "GET", "/api/v1/insights")).json().items as { leases: number }[];
+    expect(ipam[0]!.leases).toBe(0);
+  });
+
+  it("forecasts days until full from the utilisation history", async () => {
+    const { backfillUtilisation } = await import("@synecc/worker");
+    await backfillUtilisation({ query: (sql: string, p?: unknown[]) => pg.query(sql, p) as never }, [ids.acme!]);
+    const f = (await call("kc-all", "GET", `/api/v1/customers/${ids.acme}/forecast`)).json();
+    expect(f.customer).toMatchObject({ points: expect.any(Number) });
+    expect(f.customer.growthPerDay).toBeGreaterThan(0);
+    expect(f.customer.daysToFull).toBeGreaterThan(0);
+    expect(f.subnets.length).toBeGreaterThan(0);
+    expect(f.subnets[0].daysToFull ?? 0).toBeLessThanOrEqual(f.subnets.at(-1).daysToFull ?? 1e9);
+    expect((await call("kc-all", "GET", `/api/v1/customers/${ids.other}/forecast`)).statusCode).toBe(404);
+  });
+});

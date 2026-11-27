@@ -112,5 +112,30 @@ export async function seedDemo(db: Sql, opts: { scale?: number; seed?: number; l
       log(`${c.code} ${s.source}: ${n.toLocaleString("en-GB")} rows`);
     }
   }
+  // Utilisation history (synthetic, Dev only): 13 weekly points of steady growth per subnet, so trends and the
+  // capacity forecast (M11.3, M12.3) have something to work on from the first day.
+  await backfillUtilisation(db, customers.map(c => c.id));
+  log("Utilisation history: 13 weeks back-filled");
   return { customers: customers.length, teams: teams.length, people: persons.length, grants: grants.length, rows, seconds: Math.round((performance.now() - started) / 1000) };
+}
+
+/** Synthetic weekly utilisation history: each subnet grew linearly by 0 to 34% of today's use over 13 weeks. */
+export async function backfillUtilisation(db: Sql, customerIds: readonly string[]): Promise<void> {
+  await db.query(`INSERT INTO synecc.utilisation_snapshot (customer_id, day, object_type, object_id, label, used, size)
+    SELECT s.customer_id, current_date - w * 7, 'subnet', s.id, s.network::text,
+           greatest(0, round(s.used_addresses * (1 - ((abs(hashtext(s.id::text)) % 35) / 100.0) * w / 13.0)))::bigint, (2 ^ (32 - masklen(s.network)) - 2)::bigint
+      FROM synecc.ipam_subnet s CROSS JOIN generate_series(1, 13) AS w
+     WHERE s.customer_id = ANY ($1::uuid[]) AND s.kind = 'network' AND family(s.network) = 4 AND masklen(s.network) BETWEEN 8 AND 30 AND s.used_addresses IS NOT NULL
+    ON CONFLICT DO NOTHING`, [customerIds]);
+  await db.query(`INSERT INTO synecc.utilisation_snapshot (customer_id, day, object_type, object_id, label, used, size)
+    SELECT u.customer_id, u.day, 'site', t.id, t.name, sum(u.used)::bigint, sum(u.size)::bigint
+      FROM synecc.utilisation_snapshot u JOIN synecc.ipam_subnet s ON s.id = u.object_id JOIN synecc.site t ON t.id = s.site_id
+     WHERE u.customer_id = ANY ($1::uuid[]) AND u.object_type = 'subnet' AND u.day < current_date
+     GROUP BY u.customer_id, u.day, t.id, t.name
+    ON CONFLICT DO NOTHING`, [customerIds]);
+  await db.query(`INSERT INTO synecc.utilisation_snapshot (customer_id, day, object_type, object_id, label, used, size)
+    SELECT u.customer_id, u.day, 'customer', u.customer_id, NULL, sum(u.used)::bigint, sum(u.size)::bigint
+      FROM synecc.utilisation_snapshot u WHERE u.customer_id = ANY ($1::uuid[]) AND u.object_type = 'subnet' AND u.day < current_date
+     GROUP BY u.customer_id, u.day
+    ON CONFLICT DO NOTHING`, [customerIds]);
 }

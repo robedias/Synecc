@@ -8,18 +8,18 @@ Generated from `synecc-catalog.json` (version 0.8.0-p2, updated 2026-11-24). Do 
 
 | ID | Module | Group | Phase | Priority | Progress |
 | --- | --- | --- | --- | --- | --- |
-| M01 | Platform shell and experience | Platform | P2 | MVP | 55% |
+| M01 | Platform shell and experience | Platform | P2 | MVP | 60% |
 | M02 | Identity and access | Platform | P1 | MVP | 52% |
 | M03 | Governance | Platform | P1 | MVP | 60% |
 | M04 | Data integration and connectors | Data | P1 | MVP | 60% |
-| M05 | IPAM | Core DDI | P2 | MVP | 52% |
+| M05 | IPAM | Core DDI | P2 | MVP | 60% |
 | M06 | DHCP | Core DDI | P2 | MVP | 60% |
 | M07 | DNS | Core DDI | P2 | MVP | 36% |
 | M08 | Network discovery | Network | P4 | Later | 0% |
 | M09 | Network asset inventory | Network | P2 | MVP | 40% |
 | M10 | Topology and network explorer | Network | P4 | Later | 0% |
-| M11 | Network planning and architecture | Network | P2 | MVP | 20% |
-| M12 | Overview and analytics dashboards | Insight | P2 | MVP | 25% |
+| M11 | Network planning and architecture | Network | P2 | MVP | 35% |
+| M12 | Overview and analytics dashboards | Insight | P2 | MVP | 45% |
 | M13 | Reports and compliance | Insight | P3 | MVP | 20% |
 | M14 | Alerts and notifications | Insight | P3 | MVP | 35% |
 | M15 | Security posture | Insight | P5 | Later | 5% |
@@ -54,7 +54,7 @@ The persistent frame every screen lives in: app switcher, top bar with breadcrum
 | --- | --- | --- | --- | --- |
 | M01.1 App shell and navigation | Built | App switcher (3x3 grid, top left) swaps the sidebar between module contexts without reloading; Top bar: breadcrumbs, global search (Ctrl+K), customer switcher, world clocks, notifications, light/dark toggle, profile; Collapsible sidebar: icons only when collapsed, floating submenu on hover; Accordion groups with indented submenus; Favorites (up to 5 pinned screens) and recent screens on top of the sidebar; Breadcrumbs are links: the module opens a map of every module and screen, the group lists its screens, the screen closes the open record; Back button and Alt+Left return to the previous screen | Module context, Navigation group, Navigation item, Favorite, Recent screen, User preference | dashboard_1_executive_overview |
 | M01.2 Palettes and appearance | Built | Five palettes, one default; Dropdown switcher in the top-right corner; Choice saved to the user profile | Palette, Design token | appearance_interface_settings |
-| M01.3 Global search | Designed | Command palette (Ctrl+K): jump to any screen, record or action by keywords; Search by IP, CIDR, MAC, hostname, zone, device (server-side index in P2); Results limited to customers and modules the user is granted | Search index entry | search_index_configuration |
+| M01.3 Global search | Built | Command palette (Ctrl+K): screens, records and actions by keywords; Server-side search by IP, prefix, MAC, host and DNS names, zones, sites, devices and CMDB items, in every company and module the person is granted; A result switches to its company, opens its screen and its record | Search index entry | search_index_configuration |
 | M01.4 Standard CRUD engine (data grid + drawer) | Built | Data grid: instant search, column filters, advanced filter panel, sorting, 10/25/50/100 rows, compact or comfortable density; Bulk actions on selected rows: export CSV, change status, delete (with confirmation); Row actions: edit (pencil) or view (eye) when the role cannot edit; delete (bin) always asks first; Record drawer with Previous / Next across the filtered list; Fixed action bar: Save (Ctrl+S), Save and new, Cancel (Esc) with unsaved-changes warning, Delete on the opposite side; Add with Alt+N; toasts confirm every save; Platform data (DNS, DHCP, IPAM) opens in view mode only: v1 never writes back | Entity definition, Grid query, Saved view, Bulk action, Record form |  |
 
 ## M02 Identity and access
@@ -170,7 +170,7 @@ Every IPv4 and IPv6 block, subnet and address per customer, with hierarchy, util
 | M05.3 Address inventory | Built | Search and filter every address; Export CSV | IP address | ip_asset_inventory |
 | M05.4 Overlaps and conflicts | Built | Overlapping subnets across views and platforms; Same IP on two MACs; Reservations outside scope; Finding lifecycle: open, acknowledged, accepted risk (reason and expiry, at most a year); first and last seen kept across imports; resolved findings kept in the history | Conflict | ipam_security_conflict_monitor |
 | M05.5 Reclamation | Built | Stale addresses (not seen, no lease, no DNS); Reclaim candidates report | Reclaim candidate | ip_lifecycle_reclamation |
-| M05.6 IPv6 and VLAN views | Not started | IPv6 prefix hierarchy; Dual-stack mapping; VLAN to subnet distribution | IPv6 prefix, VLAN | dashboard_14_ipv6_management, ipv6_global_transition, ipv4_ipv6_subnet_mapper, vlan_logical_distribution, asset_aware_subnet_intelligence |
+| M05.6 IPv6 and VLAN views | Built | VLANs per site with their networks, IP versions (IPv4 only, IPv6 only, dual stack) and the ports that carry them; IPv6 prefix hierarchy with parent prefix, addresses, AAAA records and the IPv4 network of the same VLAN; Check: IPv6 subnet with addresses but no AAAA record | IPv6 prefix, VLAN | dashboard_14_ipv6_management, ipv6_global_transition, ipv4_ipv6_subnet_mapper, vlan_logical_distribution, asset_aware_subnet_intelligence |
 | M05.7 Network-to-endpoint correlation | Built | Open a subnet and see every endpoint in it: IPAM addresses, DHCP leases and reservations, DNS records and CMDB items; Join on (customer, IP address): IP <-> DNS A/AAAA and PTR records <-> CMDB configuration item <-> device interface; Findings: A record with no matching PTR, PTR with no A record, A record pointing outside every known subnet, CMDB item with an IP in no subnet, IP in use but not in IPAM; Same view from any side: open a DNS record, an IP or a CMDB item and see its subnet, names and owner | Endpoint, Correlation link, Correlation finding, CMDB configuration item |  |
 | M05.8 Network attributes | Built | Every attribute the platform sends on a network or container (extensible attributes, tags, custom fields) shown in the subnet detail; Location of each network (region, country, state, city, site, building, address), own or inherited from the container above; Check: network without any site attribute on it or above it | Subnet attribute |  |
 
@@ -317,7 +317,7 @@ Tools for architects to plan new sites and networks from free space: calculator,
 | --- | --- | --- | --- | --- |
 | M11.1 Subnet calculator and VLSM planner | Built | IPv4 and IPv6 in one tool (IPv6 nibble-aligned prefixes /48, /52, /56, /60, /64); Divide/join tree like the Visual Subnet Calculator; Best-fit allocation: smallest free aligned block for each request, largest first (VLSM), minimizing fragmentation; Prefix tree of the customer's real free space across all views and platforms; Summarization check: plan stays aggregatable per site and region; Hosts per subnet, mask, wildcard, first/last host, broadcast (IPv4); interface-ID space (IPv6) | Plan, Planned subnet | dashboard_20_subnet_calculator_planner, subnet_planner_calculator_with_tooltips |
 | M11.2 Site and network builder | Not started | Templates (user, voice, Wi-Fi, servers, management) per site size; Allocate a site block from the customer supernet; Export the plan for approval | Site template, Site plan |  |
-| M11.3 Capacity forecasting | Not started | Exhaustion date per subnet and pool; Growth from snapshots; Recommended expansions | Forecast | dashboard_4_ipam_capacity_planning, ipam_capacity_forecasting, dns_resource_planning_forecasting |
+| M11.3 Capacity forecasting | Built | Straight-line trend of addresses in use over the last 90 days per subnet, site and company; Days until the company's warning and critical thresholds; Sites and subnets that fill first | Forecast | dashboard_4_ipam_capacity_planning, ipam_capacity_forecasting, dns_resource_planning_forecasting |
 | M11.4 Plan-to-change interface (prepares M22) | Specified | Every saved plan produces a vendor-neutral change set (create subnet, range, reservation, zone); Change set exported in v1; consumed by M22 adapters in v2; Validation against the platform's rules before export | Change set, Change item |  |
 
 ## M12 Overview and analytics dashboards
@@ -339,8 +339,8 @@ Executive, architect and operations views that give the best possible picture of
 | Submodule | Stage | Functions | Objects | Stitch screens |
 | --- | --- | --- | --- | --- |
 | M12.1 Executive overview | Built | KPI cards per customer; Capacity watchlist; Recent changes; Data freshness per platform on every card; Top risks: exhaustion, conflicts, stale records, unreachable connectors; Trend arrows from snapshots (7 and 30 days) | KPI | dashboard_1_executive_overview |
-| M12.2 Cross-company insights | Specified | Compare customers you are granted; Capacity and hygiene leaderboard | Customer KPI | dashboard_3_cross_company_comparison |
-| M12.3 Capacity summary | Specified | Top pools and subnets near exhaustion across modules | Capacity item | dashboard_10_capacity_summary |
+| M12.2 Cross-company insights | Built | Companies side by side: sites, subnets, IPv4 in use, full subnets, time until full, findings, alerts, devices down, leases, last import; Numbers only for the modules the person is granted per company | Customer KPI | dashboard_3_cross_company_comparison |
+| M12.3 Capacity summary | Built | Daily utilisation history per subnet, DHCP range, site and company; Trend on the executive dashboard; Capacity forecast (M11.3) | Capacity item | dashboard_10_capacity_summary |
 | M12.4 Custom and mobile dashboards | Not started | Personal widget board; Mobile on-call view | Widget | dashboard_25_custom_metrics_dashboard, dashboard_24_mobile_operations_dashboard, dashboard_24_mobile_operations_desktop_view, dashboard_4_resource_distribution |
 
 ## M13 Reports and compliance

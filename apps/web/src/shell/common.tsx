@@ -134,3 +134,9 @@ export function AnimatedBackground({ variant, strength = "subtle" }: { variant: 
     </div>
   );
 }
+/* ---------- Open a record found by the global search ---------- */
+export interface OpenRequest { entity: string; id: string; label: string; nonce: number }
+const OpenRequestCtx = createContext<OpenRequest | undefined>(undefined);
+export const OpenRequestProvider = OpenRequestCtx.Provider;
+/** The record the global search asked to open (screens with server search also use its label as their query). */
+export const useOpenRequest = () => useContext(OpenRequestCtx);

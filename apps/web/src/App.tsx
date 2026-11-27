@@ -16,7 +16,7 @@ import { Sidebar } from "./shell/Sidebar";
 import { TopBar, type Role } from "./shell/TopBar";
 import { CommandPalette } from "./shell/CommandPalette";
 import { HelpCentre, HelpDrawer } from "./shell/Help";
-import { AnimatedBackground, ConfirmProvider, ExportProvider, RecordCloseProvider, ToastProvider, UNSAVED, type ExcelExporter, isBool, isString, isStringArray, useConfirm, useStored, useToast } from "./shell/common";
+import { AnimatedBackground, ConfirmProvider, ExportProvider, OpenRequestProvider, RecordCloseProvider, type OpenRequest, ToastProvider, UNSAVED, type ExcelExporter, isBool, isString, isStringArray, useConfirm, useStored, useToast } from "./shell/common";
 import { ApiClient } from "./live/api";
 import { authConfigured, restoreSession, signIn, signOut, userManager } from "./live/auth";
 import { useGovernance, type Me } from "./live/governance";
@@ -30,6 +30,8 @@ import { Imports, Servers } from "./live/Imports";
 import { DataSources } from "./live/DataSources";
 import { AccessReview, Profile } from "./live/Profile";
 import { Licences, SystemHealth } from "./live/SystemHealth";
+import { Ipv6, Vlans } from "./live/Vlans";
+import { Forecast, Insights } from "./live/Insights";
 import { DhcpOptions, Leases, LocationAttributes, LocationSection, Sites } from "./live/Sites";
 import { Addresses, CmdbItems, Devices, ExecutiveDashboard, Issues, Ranges, Records } from "./live/screens";
 import type { User } from "oidc-client-ts";
@@ -93,6 +95,7 @@ function Shell({ live }: { live?: Live }) {
   const [record, setRecord] = useState<string | undefined>();
   const [dirty, setDirty] = useState(false);
   const [closeSignal, setCloseSignal] = useState(0);
+  const [openRequest, setOpenRequest] = useState<OpenRequest | undefined>();
   const [request, setRequest] = useState<{ screen: string; r: { kind: "open"; id: string; nonce: number } | { kind: "new"; nonce: number } } | undefined>();
   const [data, setData] = useState<Record<string, Row[]>>(() => Object.fromEntries(Object.entries(ENTITIES).map(([k, v]) => [k, v.seed])));
   const confirm = useConfirm();
@@ -118,6 +121,7 @@ function Shell({ live }: { live?: Live }) {
     const at = locate(CONTEXTS, id);
     if (!at) return false;
     setActive(id);
+    setOpenRequest(r => (r && r.entity === id ? r : undefined));
     setContextId(at.context.id);
     setRecents(r => pushRecent(r, id));
     setRecord(undefined);
@@ -191,6 +195,17 @@ function Shell({ live }: { live?: Live }) {
 
   const run = async (c: Command) => {
     setPaletteOpen(false);
+    // A data hit from the global search: switch to its company, open its screen, then its record.
+    if (c.id.startsWith("hit:")) {
+      const [, screen, cid, ...rest] = c.id.split(":");
+      const id = rest.join(":");
+      const cust = gov.data.customers.find(x => x.id === cid);
+      if (cust) setCustomer(cust.name);
+      if (!screen) return;
+      setOpenRequest({ entity: screen, id, label: c.label, nonce: Date.now() });
+      await navigate(screen);
+      return;
+    }
     if (c.kind === "screen") { await navigate(c.id); return; }
     if (c.id === "theme") { setPalette(PALETTES.find(p => p.id === palette)?.mode === "dark" ? "systal-light" : DEFAULT_PALETTE_ID); return; }
     if (c.id === "sidebar") { setCollapsed(!collapsed); return; }
@@ -201,6 +216,10 @@ function Shell({ live }: { live?: Live }) {
   };
 
   const customerId = live ? gov.data.customers.find(c => c.name === customer)?.id : undefined;
+  const searchData = useMemo(() => live ? async (q: string): Promise<Command[]> => {
+    const r = await live.api.get<{ items: { type: string; customerId: string; customer: string; id: string; label: string; detail: string | null; screen: string }[] }>(`/search?q=${encodeURIComponent(q)}`);
+    return r.items.map(h => ({ id: `hit:${h.screen}:${h.customerId}:${h.id}`, label: h.label, hint: [h.type, h.customer, h.detail].filter(Boolean).join(" · "), kind: "record" as const }));
+  } : undefined, [live]);
   // My profile (M02.2): the company and screen chosen for sign-in, applied once when the customers have loaded.
   const [startApplied, setStartApplied] = useState(false);
   useEffect(() => {
@@ -250,6 +269,7 @@ function Shell({ live }: { live?: Live }) {
   return (
     <ExportProvider value={excel}>
     <RecordCloseProvider value={closeSignal}>
+    <OpenRequestProvider value={openRequest}>
     {background !== "off" && <AnimatedBackground variant="app" strength={background === "medium" ? "medium" : "subtle"} />}
     <div className={`shell ${collapsed ? "is-collapsed" : ""} ${background !== "off" ? "has-anim-bg" : ""}`}>
       <TopBar contexts={CONTEXTS} context={context} onSwitchContext={switchContext} active={active} record={record}
@@ -282,6 +302,10 @@ function Shell({ live }: { live?: Live }) {
         : live && active === "connectors" ? <Connectors api={live.api} isAdmin={role === "platform-admin"} customers={gov.data.customers.map(c => ({ id: c.id, name: c.name }))} onRecordTitle={setRecord} onDirtyChange={setDirty} />
         : live && active === "addresses" ? <Addresses key={customer} api={live.api} customerId={customerId} onRecordTitle={setRecord} onDirtyChange={setDirty} />
         : live && active === "devices" ? <Devices key={customer} api={live.api} customerId={customerId} onRecordTitle={setRecord} onDirtyChange={setDirty} />
+        : live && active === "insights" ? <Insights api={live.api} onRecordTitle={setRecord} onDirtyChange={setDirty} />
+        : live && active === "forecast" ? <Forecast key={customer} api={live.api} customerId={customerId} customerName={customer} onRecordTitle={setRecord} onDirtyChange={setDirty} />
+        : live && active === "vlans" ? <Vlans key={customer} api={live.api} customerId={customerId} onRecordTitle={setRecord} onDirtyChange={setDirty} />
+        : live && active === "ipv6" ? <Ipv6 key={customer} api={live.api} customerId={customerId} onRecordTitle={setRecord} onDirtyChange={setDirty} />
         : live && active === "system-health" ? <SystemHealth api={live.api} isAdmin={role === "platform-admin"} />
         : live && active === "licences" ? <Licences key={customer} api={live.api} customerId={customerId} customerName={customer} />
         : live && active === "profile" ? <Profile api={live.api} me={live.me} customers={gov.data.customers.map(c => ({ id: c.id, name: c.name }))} palette={palette} setPalette={setPalette}
@@ -303,8 +327,9 @@ function Shell({ live }: { live?: Live }) {
         : active === "planner" ? <SubnetPlanner /> : active === "settings" ? <Settings /> : <Placeholder id={active} />}
       </main>
       {helpOpen && <HelpDrawer contexts={CONTEXTS} screenId={active} onClose={() => setHelpOpen(false)} onOpenCentre={() => { setHelpOpen(false); void navigate("help"); }} />}
-      {paletteOpen && <CommandPalette commands={commands} onRun={c => void run(c)} onClose={() => setPaletteOpen(false)} />}
+      {paletteOpen && <CommandPalette commands={commands} onRun={c => void run(c)} onClose={() => setPaletteOpen(false)} remote={searchData} />}
     </div>
+    </OpenRequestProvider>
     </RecordCloseProvider>
     </ExportProvider>
   );

@@ -118,6 +118,49 @@ export function registerSites(app: FastifyInstance, db: Database): void {
     return { access: g, site, networks, vlans, ranges, options, reserved, leases, devices, interfaces, findings, limit: LIST_LIMIT };
   }));
 
+  /** M05.6: VLANs per site with their subnets (IPv4 and IPv6, dual stack) and interfaces. */
+  app.get("/api/v1/customers/:id/vlans", req => run(req, async q => {
+    const { id } = customerParams.parse(req.params);
+    const g = await grantsFor(q, id);
+    if (!g.ipam && !g.devices) throw new ApiError(403, "MODULE_NOT_GRANTED", "You have no IPAM or Devices access for this customer");
+    const items = (await q.query(`SELECT v.id, v.vlan_id AS "vlanId", v.name, v.subnets, v.interfaces, v.devices, t.name AS site, t.id AS "siteId",
+        (SELECT count(*)::int FROM synecc.ipam_subnet s WHERE s.customer_id = v.customer_id AND s.site_id IS NOT DISTINCT FROM v.site_id AND btrim(s.vlan) = v.vlan_id AND family(s.network) = 4) AS v4,
+        (SELECT count(*)::int FROM synecc.ipam_subnet s WHERE s.customer_id = v.customer_id AND s.site_id IS NOT DISTINCT FROM v.site_id AND btrim(s.vlan) = v.vlan_id AND family(s.network) = 6) AS v6,
+        (SELECT string_agg(s.network::text, ', ' ORDER BY s.network) FROM synecc.ipam_subnet s WHERE s.customer_id = v.customer_id AND s.site_id IS NOT DISTINCT FROM v.site_id AND btrim(s.vlan) = v.vlan_id) AS networks
+      FROM synecc.vlan v LEFT JOIN synecc.site t ON t.id = v.site_id
+      WHERE v.customer_id = $1 ORDER BY t.name NULLS LAST, CASE WHEN v.vlan_id ~ '^[0-9]+$' THEN v.vlan_id::int END, v.vlan_id LIMIT 20000`, [id])).rows;
+    return { items };
+  }));
+
+  app.get("/api/v1/customers/:id/vlans/:vlanId", req => run(req, async q => {
+    const { id, vlanId } = z.object({ id: z.uuid(), vlanId: z.uuid() }).parse(req.params);
+    await grantsFor(q, id);
+    const v = (await q.query<{ site_id: string | null; vlan_id: string }>("SELECT site_id, vlan_id FROM synecc.vlan WHERE id = $1 AND customer_id = $2", [vlanId, id])).rows[0];
+    if (!v) throw new ApiError(404, "NOT_FOUND", "VLAN not found");
+    const subnets = (await q.query(`SELECT s.id, s.network::text AS network, s.name, s.used_addresses AS used, s.source FROM synecc.ipam_subnet s
+      WHERE s.customer_id = $1 AND s.site_id IS NOT DISTINCT FROM $2::uuid AND btrim(s.vlan) = $3 ORDER BY family(s.network), s.network`, [id, v.site_id, v.vlan_id])).rows;
+    const interfaces = (await q.query(`SELECT i.id, d.hostname AS device, i.name, i.status, host(i.ip) AS ip, i.description FROM synecc.device_interface i JOIN synecc.device d ON d.id = i.device_id
+      WHERE d.customer_id = $1 AND d.site_id IS NOT DISTINCT FROM $2::uuid AND btrim(i.vlan) = $3 ORDER BY d.hostname, i.name LIMIT 2000`, [id, v.site_id, v.vlan_id])).rows;
+    return { subnets, interfaces };
+  }));
+
+  /** M05.6: IPv6 prefixes as a hierarchy (parent prefix, depth), with addresses, AAAA records and the IPv4 networks of the same VLAN. */
+  app.get("/api/v1/customers/:id/ipv6", req => run(req, async q => {
+    const { id } = customerParams.parse(req.params);
+    const g = await grantsFor(q, id);
+    if (!g.ipam) throw new ApiError(403, "MODULE_NOT_GRANTED", "You have no IPAM access for this customer");
+    const items = (await q.query(`SELECT s.id, s.network::text AS network, masklen(s.network) AS length, s.kind, s.name, s.vlan, t.name AS site, s.source,
+        (SELECT p.network::text FROM synecc.ipam_subnet p WHERE p.customer_id = s.customer_id AND p.id <> s.id AND p.network >> s.network ORDER BY masklen(p.network) DESC LIMIT 1) AS parent,
+        (SELECT count(*)::int FROM synecc.ipam_subnet p WHERE p.customer_id = s.customer_id AND p.id <> s.id AND p.network >> s.network AND family(p.network) = 6) AS depth,
+        (SELECT count(*)::int FROM synecc.ipam_address a WHERE a.customer_id = s.customer_id AND a.ip << s.network) AS addresses,
+        (SELECT count(*)::int FROM synecc.dns_record d WHERE d.customer_id = s.customer_id AND d.type = 'AAAA' AND d.ip << s.network) AS aaaa,
+        (SELECT string_agg(x.network::text, ', ') FROM synecc.ipam_subnet x WHERE x.customer_id = s.customer_id AND family(x.network) = 4 AND x.kind = 'network'
+           AND s.vlan IS NOT NULL AND btrim(x.vlan) = btrim(s.vlan) AND x.site_id IS NOT DISTINCT FROM s.site_id) AS "ipv4Pair"
+      FROM synecc.ipam_subnet s LEFT JOIN synecc.site t ON t.id = s.site_id
+      WHERE s.customer_id = $1 AND family(s.network) = 6 ORDER BY s.network LIMIT 20000`, [id])).rows;
+    return { items };
+  }));
+
   /** M06.5: DHCP leases, searched on the server. */
   app.get("/api/v1/customers/:id/dhcp/leases", req => run(req, async q => {
     const { id } = customerParams.parse(req.params);

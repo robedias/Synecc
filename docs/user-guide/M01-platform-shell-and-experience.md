@@ -9,7 +9,7 @@ The persistent frame every screen lives in: app switcher, top bar with breadcrum
 
 - **App shell and navigation** (Built): Open the grid icon at the top left to switch module. Pin a screen with the star next to it in the sidebar. Collapse the sidebar with the button at its bottom; hover an icon to see its submenu.
 - **Palettes and appearance** (Built): Open the palette dropdown in the top-right corner and pick a palette. It applies at once and is remembered on every device.
-- **Global search** (Designed): Press Ctrl+K anywhere and type a few words, for example 'subnets', 'add team' or a customer name. Use the arrow keys and Enter.
+- **Global search** (Built): Press Ctrl+K anywhere and type an address (10.1.2.3), a prefix (10.1.0.0/16), a MAC (aa:bb:cc:dd:ee:ff), or part of a name; pick a result to open it.
 - **Standard CRUD engine (data grid + drawer)** (Built): Use the search box above any list, or Column filters and Advanced for precise filters. Tick rows to act on several at once. Double-click a row to open it; use Previous and Next in the drawer to review records one after another. Ctrl+S saves, Esc cancels.
 
 ## Where the data comes from
@@ -71,3 +71,14 @@ Information architecture, Persistent app shell, Collapsible hierarchical navigat
 - The sign-in screen shows the animated background from `apps/web/public/media/background.gif` behind the sign-in card.
 - In the profile menu (person icon, top right) choose **Animated background: Off, Subtle or Medium** to show it behind the interface too; the choice is kept in this browser.
 - When the file is missing, or when the computer asks for reduced motion (Windows: Settings > Accessibility > Visual effects > Animation effects off), the normal background is shown.
+
+### Search the data (M01.3)
+
+Press **Ctrl+K** and type what you are looking for. Besides screens and actions, SyNECC searches the data of every company you can see:
+
+- an IP address (`10.1.2.3`, `2001:db8::1`): its subnet, IPAM records, DNS records, device, DHCP lease and CMDB item;
+- a prefix (`10.1.0.0/16`): the same subnet, the ones it is inside and the ones inside it;
+- a MAC address (`aa:bb:cc:dd:ee:ff`, `aa-bb-…`, `aabb.ccdd.eeff`): addresses, leases, device interfaces, CMDB items;
+- any other text: sites, subnet names, devices, zones, DNS names, IPAM host names, CMDB items.
+
+Pick a result: SyNECC switches to its company, opens its screen and opens the record.

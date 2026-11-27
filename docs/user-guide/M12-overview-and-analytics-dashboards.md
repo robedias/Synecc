@@ -8,8 +8,8 @@ Executive, architect and operations views that give the best possible picture of
 ## What you can do
 
 - **Executive overview** (Built): Home. Each card opens its module filtered to the problem.
-- **Cross-company insights** (Specified): Visible only when you are granted more than one customer.
-- **Capacity summary** (Specified): Overview > Capacity lists the 10 resources closest to full.
+- **Cross-company insights** (Built): DDI Operations > Overview > Company comparison.
+- **Capacity summary** (Built): Executive dashboard (trend) and Planning > Addressing > Capacity forecast.
 - **Custom and mobile dashboards** (Not started): Later.
 
 ## Where the data comes from
@@ -27,4 +27,6 @@ KPI design, Drill-down, Data freshness labels, Comparisons across customers.
 
 ## How-to
 
-_To be written when the module is built._
+### Compare companies (M12.2)
+
+**DDI Operations > Overview > Company comparison** puts every company you can see side by side: sites, subnets, IPv4 in use, full subnets, when it will be full at the current pace, critical findings, warnings, open alerts, devices down, active leases and the last import. Empty cells are modules you are not granted for that company.

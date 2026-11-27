@@ -8,6 +8,7 @@ import type { EntityDef, Row } from "../engine/types";
 import type { ApiClient } from "./api";
 import { LocationSection } from "./Sites";
 import { UtilisationTrend } from "./Imports";
+import { useOpenRequest } from "../shell/common";
 
 export const FINDING_LABELS: Record<string, string> = {
   IP_CONFLICT: "IP conflict (different MACs)",
@@ -210,9 +211,10 @@ const recordEntity: EntityDef = {
 };
 
 export function Records({ api, customerId, onRecordTitle, onDirtyChange }: Common) {
-  const [q, setQ] = useState("");
+  const found = useOpenRequest();
+  const [q, setQ] = useState(found?.entity === "records" ? found.label : "");
   const [type, setType] = useState("");
-  const [applied, setApplied] = useState({ q: "", type: "" });
+  const [applied, setApplied] = useState({ q, type: "" });
   useEffect(() => { const t = setTimeout(() => setApplied({ q, type }), 400); return () => clearTimeout(t); }, [q, type]);
   const params = new URLSearchParams({ limit: "5000", ...(applied.q ? { q: applied.q } : {}), ...(applied.type ? { type: applied.type } : {}) });
   const { data, error, loading } = useLoad<{ items: ApiRecord[]; total: number }>(api, customerId ? `/customers/${customerId}/records?${params.toString()}` : undefined);
@@ -257,9 +259,10 @@ const addressEntity: EntityDef = {
 
 /** Address inventory (M05.3); with `reserved` it is the DHCP screen of fixed addresses and reservations (M06.2). */
 export function Addresses({ api, customerId, onRecordTitle, onDirtyChange, reserved }: Common & { reserved?: boolean }) {
-  const [q, setQ] = useState("");
+  const found = useOpenRequest();
+  const [q, setQ] = useState(found?.entity === "addresses" && !reserved ? found.label : "");
   const [kind, setKind] = useState(reserved ? "fixed,host,reservation" : "");
-  const [applied, setApplied] = useState({ q: "", kind: "" });
+  const [applied, setApplied] = useState({ q, kind: reserved ? "fixed,host,reservation" : "" });
   useEffect(() => { const t = setTimeout(() => setApplied({ q, kind }), 400); return () => clearTimeout(t); }, [q, kind]);
   const params = new URLSearchParams({ limit: "5000", ...(applied.q ? { q: applied.q } : {}), ...(applied.kind ? { kind: applied.kind } : {}) });
   const { data, error, loading } = useLoad<{ items: ApiAddress[]; total: number; access: { dns: boolean } }>(api, customerId ? `/customers/${customerId}/addresses?${params.toString()}` : undefined);

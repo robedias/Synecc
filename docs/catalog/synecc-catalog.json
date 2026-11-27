@@ -174,11 +174,11 @@
         {
           "id": "M01.3",
           "name": "Global search",
-          "stage": "Designed",
+          "stage": "Built",
           "functions": [
-            "Command palette (Ctrl+K): jump to any screen, record or action by keywords",
-            "Search by IP, CIDR, MAC, hostname, zone, device (server-side index in P2)",
-            "Results limited to customers and modules the user is granted"
+            "Command palette (Ctrl+K): screens, records and actions by keywords",
+            "Server-side search by IP, prefix, MAC, host and DNS names, zones, sites, devices and CMDB items, in every company and module the person is granted",
+            "A result switches to its company, opens its screen and its record"
           ],
           "objects": [
             "Search index entry"
@@ -186,7 +186,7 @@
           "screens": [
             "search_index_configuration"
           ],
-          "help": "Press Ctrl+K anywhere and type a few words, for example 'subnets', 'add team' or a customer name. Use the arrow keys and Enter."
+          "help": "Press Ctrl+K anywhere and type an address (10.1.2.3), a prefix (10.1.0.0/16), a MAC (aa:bb:cc:dd:ee:ff), or part of a name; pick a result to open it."
         },
         {
           "id": "M01.4",
@@ -884,11 +884,11 @@
         {
           "id": "M05.6",
           "name": "IPv6 and VLAN views",
-          "stage": "Not started",
+          "stage": "Built",
           "functions": [
-            "IPv6 prefix hierarchy",
-            "Dual-stack mapping",
-            "VLAN to subnet distribution"
+            "VLANs per site with their networks, IP versions (IPv4 only, IPv6 only, dual stack) and the ports that carry them",
+            "IPv6 prefix hierarchy with parent prefix, addresses, AAAA records and the IPv4 network of the same VLAN",
+            "Check: IPv6 subnet with addresses but no AAAA record"
           ],
           "objects": [
             "IPv6 prefix",
@@ -901,7 +901,7 @@
             "vlan_logical_distribution",
             "asset_aware_subnet_intelligence"
           ],
-          "help": "IPv6 view groups prefixes by site and shows which subnets are dual-stack."
+          "help": "IPAM > VLANs and IPAM > IPv6 prefixes."
         },
         {
           "id": "M05.7",
@@ -1680,11 +1680,11 @@
         {
           "id": "M11.3",
           "name": "Capacity forecasting",
-          "stage": "Not started",
+          "stage": "Built",
           "functions": [
-            "Exhaustion date per subnet and pool",
-            "Growth from snapshots",
-            "Recommended expansions"
+            "Straight-line trend of addresses in use over the last 90 days per subnet, site and company",
+            "Days until the company's warning and critical thresholds",
+            "Sites and subnets that fill first"
           ],
           "objects": [
             "Forecast"
@@ -1694,7 +1694,7 @@
             "ipam_capacity_forecasting",
             "dns_resource_planning_forecasting"
           ],
-          "help": "Forecasts need 30+ days of snapshots."
+          "help": "Planning > Addressing > Capacity forecast."
         },
         {
           "id": "M11.4",
@@ -1776,10 +1776,10 @@
         {
           "id": "M12.2",
           "name": "Cross-company insights",
-          "stage": "Specified",
+          "stage": "Built",
           "functions": [
-            "Compare customers you are granted",
-            "Capacity and hygiene leaderboard"
+            "Companies side by side: sites, subnets, IPv4 in use, full subnets, time until full, findings, alerts, devices down, leases, last import",
+            "Numbers only for the modules the person is granted per company"
           ],
           "objects": [
             "Customer KPI"
@@ -1787,14 +1787,16 @@
           "screens": [
             "dashboard_3_cross_company_comparison"
           ],
-          "help": "Visible only when you are granted more than one customer."
+          "help": "DDI Operations > Overview > Company comparison."
         },
         {
           "id": "M12.3",
           "name": "Capacity summary",
-          "stage": "Specified",
+          "stage": "Built",
           "functions": [
-            "Top pools and subnets near exhaustion across modules"
+            "Daily utilisation history per subnet, DHCP range, site and company",
+            "Trend on the executive dashboard",
+            "Capacity forecast (M11.3)"
           ],
           "objects": [
             "Capacity item"
@@ -1802,7 +1804,7 @@
           "screens": [
             "dashboard_10_capacity_summary"
           ],
-          "help": "Overview > Capacity lists the 10 resources closest to full."
+          "help": "Executive dashboard (trend) and Planning > Addressing > Capacity forecast."
         },
         {
           "id": "M12.4",

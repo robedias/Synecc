@@ -12,7 +12,7 @@ Every IPv4 and IPv6 block, subnet and address per customer, with hierarchy, util
 - **Address inventory** (Built): Open DDI Operations > IPAM > IP addresses. One row per address across every platform: IPAM or DHCP record, MAC, DNS names both ways, owning device, subnet and findings. The search box above the grid searches all addresses on the server (address prefix, host name or MAC).
 - **Overlaps and conflicts** (Built): Open DDI Operations > IPAM > Overlaps and conflicts (or Overview > Issues and conflicts for every check). Each finding names the object, the problem and the platforms involved. The Subnets list shows each subnet's health and utilisation.
 - **Reclamation** (Built): Lists addresses with no sign of use for N days, as candidates to free.
-- **IPv6 and VLAN views** (Not started): IPv6 view groups prefixes by site and shows which subnets are dual-stack.
+- **IPv6 and VLAN views** (Built): IPAM > VLANs and IPAM > IPv6 prefixes.
 - **Network-to-endpoint correlation** (Built): Open a subnet and choose the Endpoints tab to see every address with its DNS names and CMDB item side by side. Mismatches are flagged in the Findings column.
 - **Network attributes** (Built): IPAM > Subnets: open a subnet and read Location and attributes. Levels missing on the network come from the closest container above it.
 
@@ -81,3 +81,8 @@ Open a subnet in **IPAM > Subnets**: the drawer shows **Location and attributes*
 ### Utilisation thresholds (M05.1)
 
 Each company has a warning and a critical threshold (default 80% and 95%), set by administrators in **Governance > Customers**. Subnets and DHCP ranges at or above the warning are **above warning threshold**; at or above the critical one they are **full** (critical). The executive dashboard shows the daily trend of IPv4 space in use.
+
+### VLANs and IPv6 (M05.6)
+
+- **IPAM > VLANs** lists every VLAN per site with its networks, whether it is IPv4 only, IPv6 only or dual stack, and how many interfaces and devices carry it. Open one to see its subnets and ports.
+- **IPAM > IPv6 prefixes** shows the IPv6 plan as a hierarchy, with the prefix each one sits in, its addresses and AAAA records, and the IPv4 network of the same VLAN and site.
