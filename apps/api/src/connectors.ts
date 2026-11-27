@@ -80,14 +80,14 @@ export function registerConnectors(app: FastifyInstance, db: Database, key: Buff
     return reply.status(204).send();
   }));
 
-  app.post("/api/v1/connectors/:id/run", req => run(req, async q => {
+  app.post("/api/v1/connectors/:id/run", { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, req => run(req, async q => {
     await requireAdmin(q);
     const r = await q.query("UPDATE synecc.connector SET next_run_at = now(), updated_at = now() WHERE id = $1 AND enabled RETURNING id", [params.parse(req.params).id]);
     if (!r.rows.length) throw new ApiError(404, "NOT_FOUND", "Connector not found or disabled");
     return { scheduled: true, message: "Queued: the worker runs it within a minute." };
   }));
 
-  app.post("/api/v1/connectors/:id/test", req => run(req, async q => {
+  app.post("/api/v1/connectors/:id/test", { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, req => run(req, async q => {
     await requireAdmin(q);
     const { id } = params.parse(req.params);
     const c = (await q.query<{ kind: ConnectorKind; baseUrl: string | null; username: string | null; options: Record<string, unknown> }>(`${SELECT} WHERE c.id = $1`, [id])).rows[0];

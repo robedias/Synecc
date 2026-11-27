@@ -10,7 +10,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import pg from "pg";
 import { importInfobloxCsv, importMicrosoftIpam, secretKey, summarise, syntheticSnapshot, type ImportResult } from "@synecc/connectors";
-import { evaluateAllAlerts, runDueConnectors } from "./scheduler.js";
+import { evaluateAllAlerts, heartbeat, retentionIfDue, runDueConnectors } from "./scheduler.js";
 import { loadSnapshot } from "./load.js";
 import { seedDemo } from "./demo-seed.js";
 
@@ -62,6 +62,9 @@ async function workerCommand(args: string[]): Promise<void> {
       try { const open = await evaluateAllAlerts({ transaction }); lastAlerts = Date.now(); console.info(new Date().toISOString(), `Alert rules evaluated: ${open} open alerts`); }
       catch (e) { console.error(`Alert evaluation error: ${e instanceof Error ? e.message : String(e)}`); }
     }
+    try { const removed = await retentionIfDue({ transaction }); if (removed) console.info(new Date().toISOString(), `Retention applied: ${JSON.stringify(removed)}`); }
+    catch (e) { console.error(`Retention error: ${e instanceof Error ? e.message : String(e)}`); }
+    try { await heartbeat({ transaction }, { pid: process.pid, once }); } catch (e) { console.error(`Heartbeat error: ${e instanceof Error ? e.message : String(e)}`); }
     if (once) break;
     await new Promise(r => setTimeout(r, 60000));
   }

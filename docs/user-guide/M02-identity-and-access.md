@@ -9,7 +9,7 @@ Platform-independent login for Systal staff and customer staff, with MFA, sessio
 
 - **Login and MFA** (Built): Sign in with your SyNECC account. On first login you enrol an authenticator app; it is required for every role.
 - **Profile** (Built): Administration > My settings > My profile.
-- **Platform hardening** (Not started): Platform admins set session and password policies here.
+- **Platform hardening** (Built): Platform admins set session and password policies here.
 - **Keycloak security evaluation and hardening** (Specified): Shows the result of the identity security review and the hardening controls in force.
 - **User settings and world clocks** (Built): Profile > Settings sets your default time zone. Click the clock in the top bar to add clocks for other zones or convert a time between zones.
 

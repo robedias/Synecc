@@ -65,3 +65,9 @@ Information architecture, Persistent app shell, Collapsible hierarchical navigat
 
 - Every part of the breadcrumb in the top bar is a link. Click the **module** (first part) to open a map of every module, group and screen of SyNECC and jump to any of them. Click the **group** to list its screens and the other groups of the module. When a record is open, click the **screen** to close the record and return to its list.
 - The **Back** arrow before the breadcrumb (or **Alt+Left**) returns to the previous screen.
+
+### Animated background
+
+- The sign-in screen shows the animated background from `apps/web/public/media/background.gif` behind the sign-in card.
+- In the profile menu (person icon, top right) choose **Animated background: Off, Subtle or Medium** to show it behind the interface too; the choice is kept in this browser.
+- When the file is missing, or when the computer asks for reduced motion (Windows: Settings > Accessibility > Visual effects > Animation effects off), the normal background is shown.

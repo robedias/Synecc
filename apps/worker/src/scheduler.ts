@@ -78,3 +78,17 @@ export async function evaluateAllAlerts(deps: Pick<SchedulerDeps, "transaction">
     return r.rows[0]?.n ?? 0;
   });
 }
+/** Records that the worker is alive (shown in System health, M19.3). */
+export async function heartbeat(deps: Pick<SchedulerDeps, "transaction">, info: Record<string, unknown> = {}): Promise<void> {
+  await deps.transaction(q => q.query(`INSERT INTO synecc.platform_setting (key, value) VALUES ('state.worker_heartbeat', jsonb_build_object('at', now()) || $1::jsonb)
+    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`, [JSON.stringify(info)]));
+}
+
+/** Applies the retention rules (M19.2) when the last run is older than a day. Returns the rows removed, or undefined when not due. */
+export async function retentionIfDue(deps: Pick<SchedulerDeps, "transaction">): Promise<Record<string, number> | undefined> {
+  return deps.transaction(async q => {
+    const due = (await q.query<{ due: boolean }>(`SELECT coalesce((SELECT (value ->> 'at')::timestamptz < now() - interval '1 day' FROM synecc.platform_setting WHERE key = 'state.last_retention'), true) AS due`)).rows[0]?.due;
+    if (!due) return undefined;
+    return (await q.query<{ r: Record<string, number> }>("SELECT synecc.apply_retention() AS r")).rows[0]?.r;
+  });
+}

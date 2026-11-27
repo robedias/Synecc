@@ -311,11 +311,11 @@
         {
           "id": "M02.3",
           "name": "Platform hardening",
-          "stage": "Not started",
+          "stage": "Built",
           "functions": [
-            "Session timeout policy",
-            "IP allow-list for admin access",
-            "Password policy"
+            "Security headers on every API answer (nosniff, no framing, no referrer, CSP for the API, HSTS over https), no caching of API answers",
+            "Lower rate limits on heavy routes (reports 30/min, Excel export 20/min, connector test and run 10/min)",
+            "Web content security policy and HTTPS termination at deployment, once hosting is decided"
           ],
           "objects": [
             "Security policy"
@@ -2669,10 +2669,11 @@
         {
           "id": "M19.2",
           "name": "Retention and backup",
-          "stage": "Not started",
+          "stage": "Built",
           "functions": [
-            "Retention per data type",
-            "Backup schedule and restore test"
+            "Retention days per history table (change log, resolved findings, import errors, utilisation history, import runs, resolved alerts), applied daily by the worker; the audit trail is never purged",
+            "Backup script (pg_dump, keeps the newest N) and restore check into a temporary database",
+            "Production backups by the hosting platform once hosting is decided"
           ],
           "objects": [
             "Retention policy",
@@ -2683,16 +2684,16 @@
             "backup_recovery_control",
             "dashboard_22_backup_recovery_status"
           ],
-          "help": "Later."
+          "help": "Administration > Operations > System health and defaults (retention); scripts/backup.ps1 and scripts/restore-check.ps1 for backups."
         },
         {
           "id": "M19.3",
           "name": "System health and defaults",
-          "stage": "Not started",
+          "stage": "Built",
           "functions": [
-            "Service health",
-            "IPAM defaults (thresholds, naming)",
-            "Security settings"
+            "Worker heartbeat, connectors failed and overdue, imports in 24 hours (failed, partial), last import",
+            "Database size and version, schema migrations, API uptime and database round trip",
+            "Platform defaults: utilisation thresholds for new companies, interval of new connectors"
           ],
           "objects": [
             "Setting"
@@ -2703,7 +2704,7 @@
             "global_security_settings",
             "search_index_configuration"
           ],
-          "help": "Later."
+          "help": "Administration > Operations > System health and defaults (health for platform administrators; defaults readable by everyone)."
         },
         {
           "id": "M19.4",
@@ -2722,12 +2723,11 @@
         {
           "id": "M19.5",
           "name": "Device licence and software lifecycle",
-          "stage": "Designed",
+          "stage": "Built",
           "functions": [
-            "Licence inventory per device and platform with expiry agenda and reminders",
-            "OS and firmware versions per device; compliance with the target version",
-            "Update control: planned, done, pending",
-            "Vulnerability news per managed system from NVD, CISA KEV and vendor advisories"
+            "Models with end of support and software versions in use",
+            "Licences and support contracts expired or expiring within 60 days",
+            "Vulnerability news per version with the security feeds (M15, later)"
           ],
           "objects": [
             "Licence",
@@ -2739,7 +2739,7 @@
             "license_tracking_center",
             "hardware_lifecycle_tracker"
           ],
-          "help": "Admin > Licences and versions. See what expires soon, which devices run old versions and which advisories affect them."
+          "help": "Network Assets > Lifecycle > Licences and software."
         }
       ]
     },
@@ -4773,6 +4773,12 @@
       "module": "M03",
       "object": "Access review",
       "description": "Sign-off by a platform administrator that the access to one company was reviewed, with the number of grants and notes."
+    },
+    {
+      "table": "platform_setting",
+      "module": "M19",
+      "object": "Platform setting",
+      "description": "Defaults for new companies and connectors, retention days, and worker state (heartbeat, last retention)."
     }
   ]
 }

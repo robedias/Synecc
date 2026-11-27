@@ -29,6 +29,7 @@ import { SubjectAccess } from "./live/Access";
 import { Imports, Servers } from "./live/Imports";
 import { DataSources } from "./live/DataSources";
 import { AccessReview, Profile } from "./live/Profile";
+import { Licences, SystemHealth } from "./live/SystemHealth";
 import { DhcpOptions, Leases, LocationAttributes, LocationSection, Sites } from "./live/Sites";
 import { Addresses, CmdbItems, Devices, ExecutiveDashboard, Issues, Ranges, Records } from "./live/screens";
 import type { User } from "oidc-client-ts";
@@ -281,6 +282,8 @@ function Shell({ live }: { live?: Live }) {
         : live && active === "connectors" ? <Connectors api={live.api} isAdmin={role === "platform-admin"} customers={gov.data.customers.map(c => ({ id: c.id, name: c.name }))} onRecordTitle={setRecord} onDirtyChange={setDirty} />
         : live && active === "addresses" ? <Addresses key={customer} api={live.api} customerId={customerId} onRecordTitle={setRecord} onDirtyChange={setDirty} />
         : live && active === "devices" ? <Devices key={customer} api={live.api} customerId={customerId} onRecordTitle={setRecord} onDirtyChange={setDirty} />
+        : live && active === "system-health" ? <SystemHealth api={live.api} isAdmin={role === "platform-admin"} />
+        : live && active === "licences" ? <Licences key={customer} api={live.api} customerId={customerId} customerName={customer} />
         : live && active === "profile" ? <Profile api={live.api} me={live.me} customers={gov.data.customers.map(c => ({ id: c.id, name: c.name }))} palette={palette} setPalette={setPalette}
             onSaved={s => Object.assign(live.me.person, s)} />
         : live && active === "access-review" ? (role === "platform-admin" ? <AccessReview api={live.api} onOpen={id => void navigate(id)} /> : <section className="page"><h1>Access review</h1><p className="lead">Access reviews are done by platform administrators.</p></section>)

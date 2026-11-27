@@ -92,6 +92,7 @@ export const CONTEXTS: readonly ModuleContext[] = [
         { id: "location-attributes", label: "Location attributes", catalog: "M09.2", keywords: ["extensible attributes", "tags", "custom fields", "site", "region", "mapping"] }
       ] },
       { id: "operations", label: "Operations", icon: "gauge", items: [
+        { id: "system-health", label: "System health and defaults", catalog: "M19.3", keywords: ["health", "worker", "status", "retention", "backup", "defaults", "settings"] },
         { id: "capacity", label: "Capacity and data volume", catalog: "M24.2", keywords: ["count", "records", "tables", "size", "report", "company", "volume"] }
       ] },
       { id: "help", label: "Help", icon: "book", items: [

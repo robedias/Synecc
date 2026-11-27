@@ -43,7 +43,7 @@ Generated from `docs/catalog/synecc-catalog.json`. Do not edit by hand.
 
 - **Data model and table inventory** (M24.1 Capacity and data volume): Open the Build Panel, tab Capacity, to see every table, the object it stores and how many records it holds.
 - **DDI** (Glossary): DNS, DHCP and IP address management, managed together.
-- **Device licence and software lifecycle** (M19.5 Administration and settings): Admin > Licences and versions. See what expires soon, which devices run old versions and which advisories affect them.
+- **Device licence and software lifecycle** (M19.5 Administration and settings): Network Assets > Lifecycle > Licences and software.
 - **Device list and detail** (M09.1 Network asset inventory): Devices > List. Each device shows the addresses, DNS names and reservations linked to it.
 - **DHCP overview and pool utilization** (M06.1 DHCP): DHCP > Overview shows pools by utilization; click a pool for its addresses.
 - **Discovery engine** (M08.1 Network discovery): Discovery > Jobs. Give one seed switch or router and the allowed ranges; the job follows neighbours and stops at the fence.
@@ -143,7 +143,7 @@ Generated from `docs/catalog/synecc-catalog.json`. Do not edit by hand.
 - **Reservation / fixed address** (Glossary): An address always given to one MAC.
 - **Reservations** (M06.2 DHCP): DHCP > Fixed addresses and reservations. Search on the server by address, host name or MAC.
 - **REST API** (M21.1 Public API and data feeds): Later.
-- **Retention and backup** (M19.2 Administration and settings): Later.
+- **Retention and backup** (M19.2 Administration and settings): Administration > Operations > System health and defaults (retention); scripts/backup.ps1 and scripts/restore-check.ps1 for backups.
 - **Rogue and unknown devices** (M15.2 Security posture): Later.
 - **Row-level security** (Glossary): Database rule that hides rows a user is not granted.
 
@@ -169,7 +169,7 @@ Generated from `docs/catalog/synecc-catalog.json`. Do not edit by hand.
 - **Support bundle and archive analyzer** (M16.6 Audit): Audit > Bundles. Upload a support bundle; SyNECC extracts the logs, indexes them and keeps them for comparison.
 - **Syslog** (Glossary): Standard protocol devices use to send log messages (RFC 5424).
 - **Syslog ingestion at scale** (M16.4 Audit): Audit > Log sources. Point devices or relays at the SyNECC syslog collector; events appear per customer within seconds.
-- **System health and defaults** (M19.3 Administration and settings): Later.
+- **System health and defaults** (M19.3 Administration and settings): Administration > Operations > System health and defaults (health for platform administrators; defaults readable by everyone).
 
 ## T
 

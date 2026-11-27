@@ -28,7 +28,8 @@ export function registerReports(app: FastifyInstance, db: Database): void {
 
   app.get("/api/v1/reports", async () => ({ items: REPORTS }));
 
-  app.get("/api/v1/reports/:report", (req, reply) => run(req, async q => {
+  // Heavy work: stricter limits per client than the default (M02.3).
+  app.get("/api/v1/reports/:report", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, (req, reply) => run(req, async q => {
     const { report } = z.object({ report: z.string().regex(/^[a-z-]{2,40}$/) }).parse(req.params);
     const { format, customerId } = z.object({ format: formatSchema.default("html"), customerId: z.uuid().optional() }).parse(req.query);
     const r = await buildReport(q, report, customerId);
@@ -37,7 +38,7 @@ export function registerReports(app: FastifyInstance, db: Database): void {
   }));
 
   // Any list in the app can be exported: the browser sends the rows it shows (already filtered by RLS on load).
-  app.post("/api/v1/export", { bodyLimit: 30 * 1024 * 1024 }, (req, reply) => run(req, async () => {
+  app.post("/api/v1/export", { bodyLimit: 30 * 1024 * 1024, config: { rateLimit: { max: 20, timeWindow: "1 minute" } } }, (req, reply) => run(req, async () => {
     const b = gridExport.parse(req.body);
     const report: Report = { id: b.title, title: b.title, subtitle: `${b.rows.length} rows exported from SyNECC`, generatedAt: new Date().toISOString(),
       sections: [{ kind: "table", title: b.title, columns: b.columns, rows: b.rows }] };

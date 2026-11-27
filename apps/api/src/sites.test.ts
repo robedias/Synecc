@@ -207,3 +207,35 @@ describe("profile and access review", () => {
     expect((await call("kc-all", "POST", "/api/v1/access-reviews", { customerId: ids.acme })).statusCode).toBe(403);
   });
 });
+describe("administration: health, settings, hardening", () => {
+  it("system health is for administrators", async () => {
+    expect((await call("kc-all", "GET", "/api/v1/admin/health")).statusCode).toBe(403);
+    const h = (await call("kc-admin", "GET", "/api/v1/admin/health")).json();
+    expect(h).toMatchObject({ migrations: { count: expect.any(Number) }, imports: { last24h: expect.any(Number) }, api: { uptimeSeconds: expect.any(Number) } });
+  });
+
+  it("settings: everyone reads, administrators change within range, warning stays below critical", async () => {
+    const items = (await call("kc-all", "GET", "/api/v1/settings")).json().items as { key: string; value: number }[];
+    expect(items.find(s => s.key === "retention.import_error_days")?.value).toBe(90);
+    expect((await call("kc-all", "PUT", "/api/v1/settings/retention.import_error_days", { value: 30 })).statusCode).toBe(403);
+    expect((await call("kc-admin", "PUT", "/api/v1/settings/retention.import_error_days", { value: 2 })).statusCode).toBe(400);
+    expect((await call("kc-admin", "PUT", "/api/v1/settings/state.worker_heartbeat", { value: 2 })).statusCode).toBe(404);
+    expect((await call("kc-admin", "PUT", "/api/v1/settings/defaults.util_warn", { value: 96 })).statusCode).toBe(400);
+    expect((await call("kc-admin", "PUT", "/api/v1/settings/defaults.util_warn", { value: 70 })).json()).toMatchObject({ value: 70 });
+    const made = (await pg.query<{ w: number }>("INSERT INTO synecc.customer (name) VALUES ('Defaults Co') RETURNING util_warn AS w")).rows[0]!.w;
+    expect(made).toBe(70);
+  });
+
+  it("answers carry security headers and are not cached", async () => {
+    const r = await call("kc-all", "GET", "/api/v1/settings");
+    expect(r.headers).toMatchObject({ "x-content-type-options": "nosniff", "x-frame-options": "DENY", "cache-control": "no-store", "referrer-policy": "no-referrer" });
+    expect(String(r.headers["content-security-policy"])).toContain("default-src 'none'");
+  });
+
+  it("heavy routes have their own, lower rate limit", async () => {
+    const body = { title: "t", format: "xlsx", columns: [{ key: "a", label: "A" }], rows: [{ a: 1 }] };
+    let limited = 0;
+    for (let i = 0; i < 22; i++) if ((await call("kc-all", "POST", "/api/v1/export", body)).statusCode === 429) limited++;
+    expect(limited).toBeGreaterThan(0);
+  });
+});

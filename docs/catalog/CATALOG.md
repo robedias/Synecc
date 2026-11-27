@@ -9,7 +9,7 @@ Generated from `synecc-catalog.json` (version 0.8.0-p2, updated 2026-11-24). Do 
 | ID | Module | Group | Phase | Priority | Progress |
 | --- | --- | --- | --- | --- | --- |
 | M01 | Platform shell and experience | Platform | P2 | MVP | 55% |
-| M02 | Identity and access | Platform | P1 | MVP | 40% |
+| M02 | Identity and access | Platform | P1 | MVP | 52% |
 | M03 | Governance | Platform | P1 | MVP | 60% |
 | M04 | Data integration and connectors | Data | P1 | MVP | 60% |
 | M05 | IPAM | Core DDI | P2 | MVP | 52% |
@@ -26,7 +26,7 @@ Generated from `synecc-catalog.json` (version 0.8.0-p2, updated 2026-11-24). Do 
 | M16 | Audit | Insight | P2 | MVP | 27% |
 | M17 | Performance and service monitoring | Insight | P5 | Later | 5% |
 | M18 | Network tools | Network | P5 | Gated | 5% |
-| M19 | Administration and settings | Platform | P1 | MVP | 20% |
+| M19 | Administration and settings | Platform | P1 | MVP | 48% |
 | M20 | Documentation and help | Platform | P0 | MVP | 50% |
 | M21 | Public API and data feeds | Data | P3 | Later | 0% |
 | M22 | Write-back and automation (v2) | Data | P6 | v2 | 0% |
@@ -79,7 +79,7 @@ Platform-independent login for Systal staff and customer staff, with MFA, sessio
 | --- | --- | --- | --- | --- |
 | M02.1 Login and MFA | Built | Login page with SyNECC branding; MFA enrolment and enforcement by role; Lockout after 5 failed attempts; Password reset | Person, Credential (in Keycloak), Session | mfa_authentication_hub |
 | M02.2 Profile | Built | Time zone and palette; Company selected and screen shown at sign-in; List of my active grants | Person, User preference | user_profile_settings |
-| M02.3 Platform hardening | Not started | Session timeout policy; IP allow-list for admin access; Password policy | Security policy | platform_hardening_cockpit |
+| M02.3 Platform hardening | Built | Security headers on every API answer (nosniff, no framing, no referrer, CSP for the API, HSTS over https), no caching of API answers; Lower rate limits on heavy routes (reports 30/min, Excel export 20/min, connector test and run 10/min); Web content security policy and HTTPS termination at deployment, once hosting is decided | Security policy | platform_hardening_cockpit |
 | M02.4 Keycloak security evaluation and hardening | Specified | Review Keycloak security advisories and CVE history before adoption; Hardening checklist (admin console not public, TLS only, brute-force detection, MFA required, short token lifetimes, audit events on); Patch policy: follow supported releases; Annual penetration test of the login flow | Security review, Hardening control | platform_hardening_cockpit |
 | M02.5 User settings and world clocks | Built | Default time zone (GMT offset) per user; all dates shown in it; Date and number format, language; World clocks: add several time zones as live clocks in the top bar; Time zone converter: pick a time, see it in every added zone (maintenance windows across customers) | User preference, World clock, Time zone | user_profile_settings |
 
@@ -512,10 +512,10 @@ Operating SyNECC itself: imports, retention, backup, system health, search index
 | Submodule | Stage | Functions | Objects | Stitch screens |
 | --- | --- | --- | --- | --- |
 | M19.1 Imports and connector admin | Built | Data sources hub per company: connectors with status, last and next run, Test and Run now, freshness of every source, latest imports; Imports and changes screen with per-run counts and import errors (administrators); Manual upload of exports from the browser (later, needs the Staging decision) | Import run |  |
-| M19.2 Retention and backup | Not started | Retention per data type; Backup schedule and restore test | Retention policy, Backup | data_retention_lifecycle, backup_recovery_control, dashboard_22_backup_recovery_status |
-| M19.3 System health and defaults | Not started | Service health; IPAM defaults (thresholds, naming); Security settings | Setting | system_health_diagnostics, ipam_global_defaults, global_security_settings, search_index_configuration |
+| M19.2 Retention and backup | Built | Retention days per history table (change log, resolved findings, import errors, utilisation history, import runs, resolved alerts), applied daily by the worker; the audit trail is never purged; Backup script (pg_dump, keeps the newest N) and restore check into a temporary database; Production backups by the hosting platform once hosting is decided | Retention policy, Backup | data_retention_lifecycle, backup_recovery_control, dashboard_22_backup_recovery_status |
+| M19.3 System health and defaults | Built | Worker heartbeat, connectors failed and overdue, imports in 24 hours (failed, partial), last import; Database size and version, schema migrations, API uptime and database round trip; Platform defaults: utilisation thresholds for new companies, interval of new connectors | Setting | system_health_diagnostics, ipam_global_defaults, global_security_settings, search_index_configuration |
 | M19.4 Not applicable to SyNECC | Not started | DNS and DHCP engine parameters belong to the platforms, not SyNECC |  | dns_global_parameters, dhcp_engine_settings |
-| M19.5 Device licence and software lifecycle | Designed | Licence inventory per device and platform with expiry agenda and reminders; OS and firmware versions per device; compliance with the target version; Update control: planned, done, pending; Vulnerability news per managed system from NVD, CISA KEV and vendor advisories | Licence, Software version, Update, Advisory | license_tracking_center, hardware_lifecycle_tracker |
+| M19.5 Device licence and software lifecycle | Built | Models with end of support and software versions in use; Licences and support contracts expired or expiring within 60 days; Vulnerability news per version with the security feeds (M15, later) | Licence, Software version, Update, Advisory | license_tracking_center, hardware_lifecycle_tracker |
 
 ## M20 Documentation and help
 

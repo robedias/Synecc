@@ -11,6 +11,7 @@ import { registerConnectors } from "./connectors.js";
 import { registerAlerts } from "./alerts.js";
 import { registerReports } from "./reports/routes.js";
 import { registerSites } from "./sites.js";
+import { registerAdmin } from "./admin.js";
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -74,9 +75,25 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     }
   });
 
+  // Hardening (M02.3): security headers on every answer; API answers are never cached or framed.
+  app.addHook("onSend", async (req, reply, payload) => {
+    reply.header("X-Content-Type-Options", "nosniff");
+    reply.header("X-Frame-Options", "DENY");
+    reply.header("Referrer-Policy", "no-referrer");
+    reply.header("Cross-Origin-Resource-Policy", "same-origin");
+    reply.header("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+    if (req.url.startsWith("/api/")) {
+      reply.header("Cache-Control", "no-store");
+      reply.header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
+    }
+    if (req.protocol === "https") reply.header("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+    reply.removeHeader("X-Powered-By");
+    return payload;
+  });
+
   app.get("/health", async () => ({ status: "ok", service: "synecc-api" }));
 
-  if (opts.db) { registerGovernance(app, opts.db); registerInventory(app, opts.db); registerConnectors(app, opts.db, opts.secretKey); registerAlerts(app, opts.db); registerReports(app, opts.db); registerSites(app, opts.db); }
+  if (opts.db) { registerGovernance(app, opts.db); registerInventory(app, opts.db); registerConnectors(app, opts.db, opts.secretKey); registerAlerts(app, opts.db); registerReports(app, opts.db); registerSites(app, opts.db); registerAdmin(app, opts.db); }
   else app.get("/api/v1/me", async req => ({ identity: req.identity }));
 
   app.get("/api/v1/palettes", async () => ({ default: DEFAULT_PALETTE_ID, palettes: PALETTES }));
