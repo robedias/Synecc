@@ -32,6 +32,10 @@ import { AccessReview, Profile } from "./live/Profile";
 import { Licences, SystemHealth } from "./live/SystemHealth";
 import { Ipv6, Vlans } from "./live/Vlans";
 import { Forecast, Insights } from "./live/Insights";
+import { AssistantPanel, emitSignal, useAssistant, VideoModal, type VideoInfo } from "./guide/Assistant";
+import { Learn, TourList, toursFor, useVideos } from "./guide/Learn";
+import { playTour } from "./guide/runTour";
+import { tourById, type Tour } from "./guide/tours";
 import { DhcpOptions, Leases, LocationAttributes, LocationSection, Sites } from "./live/Sites";
 import { Addresses, CmdbItems, Devices, ExecutiveDashboard, Issues, Ranges, Records } from "./live/screens";
 import type { User } from "oidc-client-ts";
@@ -82,6 +86,8 @@ function Shell({ live }: { live?: Live }) {
   const [recents, setRecents] = useStored<string[]>("synecc.recents", [], isStringArray);
   const [demoRole, setRole] = useStored<Role>("synecc.demo.role", "platform-admin", isRole);
   const [background, setBackground] = useStored<string>("synecc.background", "off", (v): v is string => v === "off" || v === "subtle" || v === "medium");
+  const [assistantMode, setAssistantMode] = useStored<string>("synecc.assistant", "on", (v): v is string => v === "on" || v === "off");
+  const [video, setVideo] = useState<VideoInfo | undefined>();
   const role: Role = live ? (live.me.person.isPlatformAdmin ? "platform-admin" : "analyst") : demoRole;
   const gov = useGovernance(live?.api, role === "platform-admin");
   const customerNames = live ? gov.data.customers.map(c => c.name) : [...CUSTOMERS];
@@ -144,6 +150,24 @@ function Shell({ live }: { live?: Live }) {
     if (res.full) toast("You can pin up to 5 favorites. Unpin one first.", "warn");
     setFavorites(res.favorites);
   };
+
+  // Guided learning (M25): walk-throughs on the real screen, videos, and the assistant.
+  const videos = useVideos();
+  const startTour = useCallback(async (t: Tour, auto?: { stepMs: number }) => {
+    setHelpOpen(false);
+    if (t.screen !== "*" && t.screen !== active && !(await navigate(t.screen))) return [];
+    await new Promise(r => setTimeout(r, 900));
+    return playTour(t, { auto });
+  }, [active, navigate]);
+  const assistant = useAssistant({ screen: active, enabled: assistantMode === "on", live: !!live });
+  useEffect(() => { if (helpOpen) emitSignal({ kind: "help" }); }, [helpOpen]);
+  // The video recorder (scripts/tutorials/record.mjs) drives tours through this hook in Dev builds only.
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    const w = window as unknown as { __synecc?: unknown };
+    w.__synecc = { playTour: (id: string, stepMs = 3500) => { const t = tourById(id); return t ? startTour(t, { stepMs }) : Promise.resolve([]); } };
+    return () => { delete w.__synecc; };
+  }, [startTour]);
 
   const previous = recents.find(r => r !== active && locate(CONTEXTS, r));
   const back = previous ? { label: locate(CONTEXTS, previous)!.item.label, go: () => void navigate(previous) } : undefined;
@@ -276,6 +300,7 @@ function Shell({ live }: { live?: Live }) {
         onNavigate={id => void navigate(id)} onCloseRecord={() => void closeRecord()} back={back}
         onOpenPalette={() => setPaletteOpen(true)} customers={customerNames} customer={customer} setCustomer={c => void (async () => { if (!dirty || await confirm(UNSAVED)) { setCustomer(c); setDirty(false); } })()}
         palette={palette} setPalette={setPalette} role={role} setRole={setRole} background={background} setBackground={setBackground}
+        assistant={assistantMode} setAssistant={setAssistantMode}
         user={live ? { name: live.me.person.displayName, email: live.me.person.email, grants: live.me.grants.length } : undefined} onSignOut={live?.signOut} onHelp={() => setHelpOpen(true)}
         alerts={bell} onOpenAlerts={() => void navigate("alerts")} />
       <Sidebar contexts={CONTEXTS} context={context} active={active} collapsed={collapsed} setCollapsed={setCollapsed}
@@ -323,10 +348,18 @@ function Shell({ live }: { live?: Live }) {
         : live && active === "scopes" ? <Ranges key={customer} api={live.api} customerId={customerId} onRecordTitle={setRecord} onDirtyChange={setDirty} />
         : live && active === "records" ? <Records key={customer} api={live.api} customerId={customerId} onRecordTitle={setRecord} onDirtyChange={setDirty} />
         : active === "help" ? <HelpCentre />
+        : active === "learn" ? <Learn live={!!live} onShow={t => void startTour(t)} onWatch={setVideo} />
         : active === "capacity" ? (live ? <Capacity api={live.api} onRecordTitle={setRecord} onDirtyChange={setDirty} /> : <section className="page"><h1>Capacity and data volume</h1><p className="lead">Sign in to see the managed data per company. Demo mode has no database.</p></section>)
         : active === "planner" ? <SubnetPlanner /> : active === "settings" ? <Settings /> : <Placeholder id={active} />}
       </main>
-      {helpOpen && <HelpDrawer contexts={CONTEXTS} screenId={active} onClose={() => setHelpOpen(false)} onOpenCentre={() => { setHelpOpen(false); void navigate("help"); }} />}
+      {helpOpen && <HelpDrawer contexts={CONTEXTS} screenId={active} onClose={() => setHelpOpen(false)} onOpenCentre={() => { setHelpOpen(false); void navigate("help"); }}
+        tours={<TourList tours={toursFor(active).slice(0, 4)} live={!!live} onShow={t => void startTour(t)} onWatch={v => { setHelpOpen(false); setVideo(v); }} />} />}
+      {assistant.suggestion && !helpOpen && !paletteOpen && (
+        <AssistantPanel suggestion={assistant.suggestion} onShow={() => { const t = assistant.suggestion!.tour; assistant.clear(); void startTour(t); }}
+          onWatch={videos.some(v => v.id === assistant.suggestion!.tour.id) ? () => { setVideo(videos.find(v => v.id === assistant.suggestion!.tour.id)); assistant.clear(); } : undefined}
+          onNotNow={assistant.notNow} onNever={assistant.never} />
+      )}
+      {video && <VideoModal video={video} onClose={() => setVideo(undefined)} />}
       {paletteOpen && <CommandPalette commands={commands} onRun={c => void run(c)} onClose={() => setPaletteOpen(false)} remote={searchData} />}
     </div>
     </OpenRequestProvider>

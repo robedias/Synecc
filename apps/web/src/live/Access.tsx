@@ -42,7 +42,7 @@ export function SubjectAccess({ api, kind, subjectId, subjectName, grants, custo
   };
 
   return (
-    <section className="endpoints">
+    <section className="endpoints" data-tour="access-section">
       <header>
         <h3>Access <span className="muted">({mine.length} grant{mine.length === 1 ? "" : "s"})</span></h3>
         {isAdmin && !draft && <button type="button" className="btn secondary sm" onClick={() => setDraft({ customerId: customers[0]?.id ?? "", role: "viewer", modules: ["dns", "dhcp", "ipam"], validFrom: "", validTo: "" })}><Plus size={15} /> Grant access</button>}

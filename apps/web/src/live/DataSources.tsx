@@ -55,13 +55,13 @@ export function DataSources({ api, customerId, customerName, isAdmin, onOpen }: 
       <p className="lead">Where {customerName}'s data comes from: the read-only connectors to each platform, how fresh every source is, and what the latest imports changed. Connectors are managed under Administration &gt; Integration &gt; Connectors.</p>
       {error && <p className="notice error-note">{error}</p>}
       {msg && <p className={`notice ${msg.ok ? "" : "error-note"}`}>{msg.text}</p>}
-      <div className="kpis">
+      <div className="kpis" data-tour="sources-kpis">
         <div className="kpi"><span>{connectors.length}</span>Connectors ({connectors.filter(c => c.enabled).length} enabled)</div>
         <div className={`kpi ${failed.length ? "sev-critical" : ""}`}><span>{failed.length}</span>Failed on the last run</div>
         <div className="kpi"><span>{latest.size}</span>Sources with data</div>
         <div className={`kpi ${stale.length ? "sev-warning" : ""}`}><span>{stale.length}</span>Sources older than 48 hours</div>
       </div>
-      <div className="row-actions">
+      <div className="row-actions" data-tour="sources-actions">
         <button className="btn primary" onClick={() => onOpen("connectors")}><Settings2 size={16} /> {isAdmin ? "Add or manage connectors" : "View connectors"}</button>
         <button className="btn neutral" onClick={() => onOpen("imports")}><Database size={16} /> Imports and changes</button>
         <button className="btn neutral" onClick={() => void load()}><RefreshCw size={16} /> Refresh</button>
@@ -93,7 +93,7 @@ export function DataSources({ api, customerId, customerName, isAdmin, onOpen }: 
         </div>
       )}
 
-      <h2>Sources and freshness</h2>
+      <h2 data-tour="sources-freshness">Sources and freshness</h2>
       <table className="dgrid compact-table">
         <thead><tr><th>Source</th><th>Platform</th><th>Last import</th><th>Result</th><th>Changes</th><th>Note</th></tr></thead>
         <tbody>

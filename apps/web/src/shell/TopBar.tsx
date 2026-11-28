@@ -46,7 +46,7 @@ function Breadcrumbs({ contexts, active, record, onNavigate, onCloseRecord }: { 
     <button key={id} role="menuitem" className={id === active ? "on" : ""} aria-current={id === active ? "page" : undefined} onClick={() => { close(); onNavigate(id); }}>{label}</button>
   );
   return (
-    <nav className="crumbs" aria-label="Breadcrumb">
+    <nav className="crumbs" aria-label="Breadcrumb" data-tour="breadcrumbs">
       <ol>
         <li>
           <Menu label="All modules" className="crumb-menu" button={(open, toggle) => (
@@ -125,6 +125,9 @@ interface Props {
   /** Animated background behind the interface: off, subtle or medium (per browser). */
   background: string;
   setBackground(b: string): void;
+  /** Assistant suggestions on or off (per browser). */
+  assistant: string;
+  setAssistant(a: string): void;
   /** Signed-in person; undefined in demo mode. */
   user?: { name: string; email: string; grants: number };
   onSignOut?(): void;
@@ -134,7 +137,7 @@ interface Props {
   onOpenAlerts?(): void;
 }
 
-export function TopBar({ contexts, context, onSwitchContext, active, record, onNavigate, onCloseRecord, back, onOpenPalette, customers, customer, setCustomer, palette, setPalette, role, setRole, background, setBackground, user, onSignOut, onHelp, alerts, onOpenAlerts }: Props) {
+export function TopBar({ contexts, context, onSwitchContext, active, record, onNavigate, onCloseRecord, back, onOpenPalette, customers, customer, setCustomer, palette, setPalette, role, setRole, background, setBackground, assistant, setAssistant, user, onSignOut, onHelp, alerts, onOpenAlerts }: Props) {
   const notes = alerts ? alerts.slice(0, 6).map((a, i) => ({ id: `a${i}`, tone: a.severity === "critical" ? "crit" : a.severity === "warning" ? "warn" : "info", text: a.title, when: a.when })) : NOTIFICATIONS;
   const count = alerts ? alerts.length : NOTIFICATIONS.length;
   const mode = PALETTES.find(p => p.id === palette)?.mode ?? "dark";
@@ -143,7 +146,7 @@ export function TopBar({ contexts, context, onSwitchContext, active, record, onN
   return (
     <header className="topbar">
       <Menu label="Modules" className="switcher" button={(open, toggle) => (
-        <button className="app-switch" aria-haspopup="menu" aria-expanded={open} onClick={toggle} title="Switch module">
+        <button className="app-switch" aria-haspopup="menu" aria-expanded={open} onClick={toggle} title="Switch module" data-tour="module-switcher">
           <LayoutGrid size={18} />
           <span className="brand">Sy<b>NECC</b></span>
           <span className="ctx-name"><Icon name={context.icon} size={15} /> {context.label}</span>
@@ -163,17 +166,17 @@ export function TopBar({ contexts, context, onSwitchContext, active, record, onN
       </Menu>
 
       {back && (
-        <button className="icon-btn back" onClick={back.go} title={`Back to ${back.label} (Alt+Left)`} aria-label={`Back to ${back.label}`}><ArrowLeft size={17} /></button>
+        <button className="icon-btn back" data-tour="back" onClick={back.go} title={`Back to ${back.label} (Alt+Left)`} aria-label={`Back to ${back.label}`}><ArrowLeft size={17} /></button>
       )}
       <Breadcrumbs contexts={contexts} active={active} record={record} onNavigate={onNavigate} onCloseRecord={onCloseRecord} />
 
       <span className="grow" />
 
-      <button className="global-search" onClick={onOpenPalette} aria-label="Search everything (Ctrl+K)">
+      <button className="global-search" onClick={onOpenPalette} aria-label="Search everything (Ctrl+K)" data-tour="search">
         <Search size={15} aria-hidden="true" /><span>Search or jump to…</span><kbd>Ctrl K</kbd>
       </button>
 
-      <label className="ctx">
+      <label className="ctx" data-tour="company">
         <span className="sr-only">Customer</span>
         <select aria-label="Customer" value={customer} onChange={e => setCustomer(e.target.value)}>
           {customers.map(c => <option key={c} value={c}>{c}</option>)}
@@ -183,7 +186,7 @@ export function TopBar({ contexts, context, onSwitchContext, active, record, onN
       <div className="clock-slot"><WorldClocks /></div>
 
       <Menu label="Notifications" button={(open, toggle) => (
-        <button className="icon-btn badge-host" aria-haspopup="menu" aria-expanded={open} onClick={toggle} aria-label={`Notifications, ${count} open`}>
+        <button className="icon-btn badge-host" data-tour="notifications" aria-haspopup="menu" aria-expanded={open} onClick={toggle} aria-label={`Notifications, ${count} open`}>
           <Bell size={18} />{count > 0 && <span className="dot">{count > 99 ? "99+" : count}</span>}
         </button>
       )}>
@@ -199,14 +202,14 @@ export function TopBar({ contexts, context, onSwitchContext, active, record, onN
         )}
       </Menu>
 
-      <button className="icon-btn" onClick={onHelp} aria-label="Help for this screen (F1)" title="Help (F1)"><CircleHelp size={18} /></button>
+      <button className="icon-btn" onClick={onHelp} aria-label="Help for this screen (F1)" title="Help (F1)" data-tour="help"><CircleHelp size={18} /></button>
 
       <button className="icon-btn" onClick={toggleTheme} aria-label={mode === "dark" ? "Switch to light theme" : "Switch to dark theme"} title="Light / dark">
         {mode === "dark" ? <Sun size={18} /> : <Moon size={18} />}
       </button>
 
       <Menu label="Profile" button={(open, toggle) => (
-        <button className="icon-btn" aria-haspopup="menu" aria-expanded={open} onClick={toggle} aria-label="Profile and settings"><UserCircle size={20} /></button>
+        <button className="icon-btn" aria-haspopup="menu" aria-expanded={open} onClick={toggle} aria-label="Profile and settings" data-tour="profile"><UserCircle size={20} /></button>
       )}>
         {() => (
           <div className="profile">
@@ -217,6 +220,12 @@ export function TopBar({ contexts, context, onSwitchContext, active, record, onN
             <label>Palette
               <select value={palette} onChange={e => setPalette(e.target.value)}>
                 {PALETTES.map(p => <option key={p.id} value={p.id}>{p.name}{p.id === DEFAULT_PALETTE_ID ? " (default)" : ""}</option>)}
+              </select>
+            </label>
+            <label className="bg-choice">Assistant suggestions
+              <select value={assistant} onChange={e => setAssistant(e.target.value)}>
+                <option value="on">On: suggest walk-throughs when something seems hard</option>
+                <option value="off">Off</option>
               </select>
             </label>
             <label className="bg-choice">Animated background

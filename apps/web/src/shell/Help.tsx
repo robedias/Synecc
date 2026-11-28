@@ -4,7 +4,7 @@
  * - Help drawer (F1 or the ? button): help for the current screen, then a searchable index of every topic.
  * - Help centre screen: the same index full page, grouped by module.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { BookOpen, X } from "lucide-react";
 import catalog from "../../../../docs/catalog/synecc-catalog.json";
 import { locate, type ModuleContext } from "../engine/nav";
@@ -39,7 +39,7 @@ function TopicCard({ t, highlight }: { t: Topic; highlight?: boolean }) {
   );
 }
 
-export function HelpDrawer({ contexts, screenId, onClose, onOpenCentre }: { contexts: readonly ModuleContext[]; screenId: string; onClose(): void; onOpenCentre(): void }) {
+export function HelpDrawer({ contexts, screenId, onClose, onOpenCentre, tours }: { contexts: readonly ModuleContext[]; screenId: string; onClose(): void; onOpenCentre(): void; tours?: ReactNode }) {
   const at = locate(contexts, screenId);
   const current = at?.item.catalog ? BY_ID.get(at.item.catalog) : undefined;
   const [q, setQ] = useState("");
@@ -61,6 +61,7 @@ export function HelpDrawer({ contexts, screenId, onClose, onOpenCentre }: { cont
         </header>
         <div className="drawer-body help-body">
           {current ? <TopicCard t={current} highlight /> : <p className="muted">No help topic is linked to this screen yet.</p>}
+          {tours && <div className="help-tours"><h3>Show me how</h3>{tours}</div>}
           <label className="search help-search">
             <input ref={input} type="search" value={q} onChange={e => setQ(e.target.value)} placeholder="Search all help, for example 'grant', 'PTR' or 'export'" aria-label="Search help" />
           </label>

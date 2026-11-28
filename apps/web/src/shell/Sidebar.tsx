@@ -41,10 +41,10 @@ export function Sidebar({ contexts, context, active, collapsed, setCollapsed, op
   );
 
   return (
-    <nav className={`sidebar ${collapsed ? "collapsed" : ""}`} aria-label={`${context.label} menu`} onMouseLeave={() => setPop(null)}>
+    <nav data-tour="sidebar" className={`sidebar ${collapsed ? "collapsed" : ""}`} aria-label={`${context.label} menu`} onMouseLeave={() => setPop(null)}>
       <div className="side-scroll">
         {(pinned.length > 0 || recent.length > 0) && (
-          <div className="quick">
+          <div className="quick" data-tour="favorites">
             {pinned.length > 0 && (
               <section>
                 <button className="side-head" onMouseEnter={e => showPop({ id: "fav", title: "Favorites", items: pinned }, e.currentTarget)} onFocus={e => showPop({ id: "fav", title: "Favorites", items: pinned }, e.currentTarget)}>
@@ -83,7 +83,7 @@ export function Sidebar({ contexts, context, active, collapsed, setCollapsed, op
         </ul>
       </div>
 
-      <button className="collapse" onClick={() => { setCollapsed(!collapsed); setPop(null); }} aria-label={collapsed ? "Expand menu" : "Collapse menu"} title={collapsed ? "Expand menu" : "Collapse menu"}>
+      <button className="collapse" data-tour="sidebar-collapse" onClick={() => { setCollapsed(!collapsed); setPop(null); }} aria-label={collapsed ? "Expand menu" : "Collapse menu"} title={collapsed ? "Expand menu" : "Collapse menu"}>
         {collapsed ? <PanelLeftOpen size={16} /> : <><PanelLeftClose size={16} /><span className="lbl">Collapse</span></>}
       </button>
 

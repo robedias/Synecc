@@ -407,3 +407,26 @@ h1 { font-size: 22px; } h2 { font-size: 17px; }
 .shell.has-anim-bg, .shell.has-anim-bg .main { background: transparent; }
 body:has(.anim-bg.on-app) { background: var(--bg); }
 .profile .bg-choice { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+
+/* ---------- Guided learning (M25) ---------- */
+.assistant { position: fixed; right: 20px; bottom: 20px; z-index: 45; width: min(340px, calc(100vw - 40px)); background: var(--surface); border: 1px solid var(--accent); border-radius: 12px; padding: 12px 14px; box-shadow: 0 14px 36px rgb(0 0 0 / 0.4); display: grid; gap: 6px; }
+.assistant header { display: flex; align-items: center; gap: 8px; }
+.assistant header svg { color: var(--accent); }
+.assistant p { margin: 0; }
+.assistant .row-actions { margin: 4px 0 0; }
+.tour-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-width: 1100px; }
+.tour-list li { display: flex; align-items: center; gap: 8px; padding: 10px 12px; flex-wrap: wrap; }
+.tour-list .done { color: var(--good); vertical-align: middle; }
+.help-tours { display: grid; gap: 6px; margin: 8px 0 12px; }
+.help-tours h3 { margin: 0; font-size: 14px; }
+.video-dialog { width: min(1000px, calc(100vw - 32px)); max-width: none; }
+.video-dialog video { width: 100%; border-radius: 8px; background: #000; }
+.driver-popover.synecc-tour { background: var(--surface); color: var(--fg); border: 1px solid var(--accent); }
+.driver-popover.synecc-tour .driver-popover-title { font-family: "Space Grotesk", sans-serif; }
+.driver-popover.synecc-tour .driver-popover-description, .driver-popover.synecc-tour .driver-popover-progress-text { color: var(--muted); }
+.driver-popover.synecc-tour button { background: var(--surface-2); color: var(--fg); border: 1px solid var(--line); text-shadow: none; border-radius: 6px; }
+.driver-popover.synecc-tour .driver-popover-next-btn { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.driver-popover.synecc-tour .driver-popover-arrow-side-top { border-top-color: var(--surface); }
+.driver-popover.synecc-tour .driver-popover-arrow-side-bottom { border-bottom-color: var(--surface); }
+.driver-popover.synecc-tour .driver-popover-arrow-side-left { border-left-color: var(--surface); }
+.driver-popover.synecc-tour .driver-popover-arrow-side-right { border-right-color: var(--surface); }

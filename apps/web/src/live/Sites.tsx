@@ -167,7 +167,7 @@ function SiteDetailView({ api, customerId, siteId }: { api: ApiClient; customerI
   const conflicts = Object.entries(s.conflicts ?? {});
   return (
     <div className="site-detail">
-      <header className="site-head">
+      <header className="site-head" data-tour="site-head">
         <div>
           <h2><MapPin size={18} aria-hidden="true" /> {s.name}</h2>
           <p className="muted small">{[s.region, s.country, s.state, s.city].filter(Boolean).join(" › ") || "No location attributes"}{s.address ? ` · ${s.address}` : ""}</p>
@@ -185,7 +185,7 @@ function SiteDetailView({ api, customerId, siteId }: { api: ApiClient; customerI
         <div className="kpi"><span>{fmt(data.devices.length)}</span>Devices ({fmt(data.devices.filter(d => d.status === "down").length)} down)</div>
         <div className={`kpi ${data.findings.some(f => f.severity === "critical") ? "sev-critical" : data.findings.length ? "sev-warning" : ""}`}><span>{fmt(data.findings.length)}</span>Findings</div>
       </div>
-      <div className="tabs" role="tablist" aria-label="Site sections">
+      <div className="tabs" role="tablist" aria-label="Site sections" data-tour="site-tabs">
         {TABS.map(t => <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "on" : ""} onClick={() => setTab(t)}>{t} <span className="muted">{fmt(counts[t])}</span></button>)}
       </div>
       {tab === "Networks" && <Table title={`${s.name} networks`} rows={data.networks} empty={a.ipam ? "No networks." : noGrant("IPAM")} cols={[
@@ -241,7 +241,7 @@ export function Sites({ api, customerId, customerName }: { api: ApiClient; custo
       {loading && <p className="muted small">Loading sites…</p>}
       {data && (
         <div className="sites-layout">
-          <aside className="sites-tree card">
+          <aside className="sites-tree card" data-tour="site-tree">
             <label className="search"><Search size={15} aria-hidden="true" /><input type="search" value={filter} onChange={e => setFilter(e.target.value.toLowerCase())} placeholder="Find a site, city or building" aria-label="Find a site" /></label>
             <button className={`tree-all ${!pick ? "on" : ""}`} onClick={() => setPick(undefined)}>All sites <span className="tree-count">{sites.length}</span></button>
             <Tree nodes={tree} pick={pick} setPick={setPick} open={open} toggle={toggle} filter={filter} />

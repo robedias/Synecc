@@ -95,7 +95,7 @@ select, input[type="search"], textarea { font: inherit; color: var(--fg); backgr
 const AREAS = [
   ["sign", "Sign-in and profile"], ["shell", "Shell and navigation"], ["crud", "Lists and records"], ["gov", "Governance and access"],
   ["ipam", "IPAM"], ["dhcp", "DHCP"], ["dns", "DNS"], ["dev", "Devices"], ["dash", "Dashboard and issues"], ["cap", "Capacity"],
-  ["help", "Help"], ["conn", "Connectors"], ["alert", "Alerts"], ["report", "Reports and exports"], ["plan", "Subnet planner"], ["panel", "Build panel"], ["sec", "Security"]
+  ["help", "Help"], ["learn", "Learning and assistant"], ["conn", "Connectors"], ["alert", "Alerts"], ["report", "Reports and exports"], ["plan", "Subnet planner"], ["panel", "Build panel"], ["sec", "Security"]
 ];
 // [id, area, title, steps[], expected[]]
 const CASES = [
@@ -155,6 +155,9 @@ const CASES = [
   ["DASH-02", "dash", "Issues and conflicts", ["Click a bar in 'Findings by check' or open Overview > Issues and conflicts."], ["All checks for the customer with severity, object, detail and platforms."]],
   ["CAP-01", "cap", "Capacity per company", ["Administration > Operations > Capacity and data volume."], ["Totals plus one row per company; Export gives a CSV.", "As administrator you also see every table with record counts and sizes."]],
   ["HELP-01", "help", "Help on every screen", ["Press F1 on any screen; search 'grant'.", "Open Administration > Help > Help centre."], ["The help for the current screen shows first, with a search across all topics.", "The Help centre lists every topic by module with Available / Planned."]],
+  ["LEARN-01", "learn", "Walk-through from the help drawer", ["Open IPAM > Subnets, press F1 and click Show me on 'Find what you need in a list'.", "Click Next through the steps, then run 'Open a record and move through the list' and press Esc halfway."], ["Each step highlights one element (search, column filters, advanced filters, grid, pages) with its explanation.", "The record opens by itself at step 2; Esc stops the walk-through."]],
+  ["LEARN-02", "learn", "Video tutorials", ["Administration > Help > Learn SyNECC: click Watch on 'Export a list to Excel or CSV'."], ["A video of the task on the demo data plays with captions; the CC button hides them; finished walk-throughs show a tick."]],
+  ["LEARN-03", "learn", "Assistant suggestions", ["On IPAM > Subnets, type 'zzzz' in the search box and wait 2 seconds.", "Click Not now; then click the CSV button three times quickly (after 3 minutes).", "Profile menu > Assistant suggestions: Off."], ["A panel 'Need a hand?' suggests 'Find what you need in a list' with Show me and Watch the video.", "Repeated clicks suggest 'Export a list'.", "With Off, no suggestion appears."]],
   ["CONN-01", "conn", "Add and test a Microsoft collector", ["Administration > Integration > Connectors > Add (Alt+N). Platform 'Microsoft … (collector)', drop folder = a folder with an IPAM_Export_<time> subfolder (a copy of packages/connectors/fixtures/microsoft is fine).", "Save, open it, click Test connection."], ["Test shows 'Found IPAM_Export_… with 9 files'."]],
   ["CONN-02", "conn", "Run a connector with the worker", ["Click Run now, then in a terminal run: pnpm run worker -- --once", "Reopen the connector."], ["Status Active with a result such as '3 subnets, 2 addresses…'; the data appears for that company."]],
   ["CONN-03", "conn", "Secrets are write-only", ["Edit an Infoblox connector, type a password, save, reopen it."], ["The password field is empty again; the Audit log shows 'secret_changed' but never the value."]],

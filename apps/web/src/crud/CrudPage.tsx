@@ -9,6 +9,7 @@ import type { Values } from "../engine/form";
 import type { EntityDef, Row } from "../engine/types";
 import { isString, useConfirm, useExcelExport, useOpenRequest, useRecordClose, useStored, useToast } from "../shell/common";
 import { newId } from "../demo/data";
+import { emitSignal } from "../guide/Assistant";
 import { DataGrid, type Density } from "./DataGrid";
 import { FilterPanel, describeFilter } from "./FilterPanel";
 import { RecordDrawer, type DrawerMode } from "./RecordDrawer";
@@ -72,6 +73,12 @@ export function CrudPage({ entity, rows, setRows, roleCanEdit, title, descriptio
   };
 
   const result = useMemo(() => applyQuery(rows, entity.fields, query), [rows, entity.fields, query]);
+  // A search that finds nothing for a while is a sign of difficulty (assistant, M25.3).
+  useEffect(() => {
+    if (!query.search.trim() || result.total > 0 || !rows.length) return;
+    const t = setTimeout(() => emitSignal({ kind: "empty-search", target: "grid-search" }), 1500);
+    return () => clearTimeout(t);
+  }, [query.search, result.total, rows.length]);
   const current = drawer?.id ? rows.find(r => r.id === drawer.id) : undefined;
   const index = current ? result.all.findIndex(r => r.id === current.id) : -1;
 
@@ -159,7 +166,7 @@ export function CrudPage({ entity, rows, setRows, roleCanEdit, title, descriptio
 
   return (
     <section className="page">
-      <header className="page-head">
+      <header className="page-head" data-tour="page-title">
         <div>
           <h1>{title}</h1>
           <p className="lead">{description}</p>
@@ -167,24 +174,24 @@ export function CrudPage({ entity, rows, setRows, roleCanEdit, title, descriptio
         <span className="grow" />
         {entity.readOnly
           ? <span className="badge ro" title={entity.readOnlyReason ?? "SyNECC v1 is read-only towards customer platforms"}>{entity.readOnlyReason ? "Read-only" : "Read-only · imported"}</span>
-          : canEdit && <button className="btn primary" onClick={openNew} title="Alt+N"><Plus size={16} /> Add {entity.singular} <kbd>Alt+N</kbd></button>}
+          : canEdit && <button className="btn primary" onClick={openNew} title="Alt+N" data-tour="add"><Plus size={16} /> Add {entity.singular} <kbd>Alt+N</kbd></button>}
       </header>
 
       <div className="toolbar">
-        <label className="search">
+        <label className="search" data-tour="grid-search">
           <Search size={15} aria-hidden="true" />
           <input type="search" placeholder={`Search ${entity.plural}…`} aria-label={`Search ${entity.plural}`} value={query.search}
             onChange={e => setQuery({ ...query, search: e.target.value, page: 1 })} />
         </label>
-        <button className={`btn neutral sm ${colFilters === "on" ? "on" : ""}`} aria-pressed={colFilters === "on"} onClick={() => setColFilters(colFilters === "on" ? "off" : "on")}><Filter size={15} /> Column filters</button>
-        <button className="btn neutral sm" onClick={() => setFiltersOpen(true)}><SlidersHorizontal size={15} /> Advanced{query.advanced.length ? ` (${query.advanced.length})` : ""}</button>
+        <button className={`btn neutral sm ${colFilters === "on" ? "on" : ""}`} aria-pressed={colFilters === "on"} onClick={() => setColFilters(colFilters === "on" ? "off" : "on")} data-tour="column-filters"><Filter size={15} /> Column filters</button>
+        <button className="btn neutral sm" onClick={() => setFiltersOpen(true)} data-tour="advanced-filters"><SlidersHorizontal size={15} /> Advanced{query.advanced.length ? ` (${query.advanced.length})` : ""}</button>
         <span className="grow" />
-        <div className="seg" role="group" aria-label="Row density">
+        <div className="seg" role="group" aria-label="Row density" data-tour="density">
           <button className={density === "compact" ? "on" : ""} aria-pressed={density === "compact"} onClick={() => setDensity("compact")} title="Compact"><Rows4 size={15} /><span className="sr-only">Compact</span></button>
           <button className={density === "comfortable" ? "on" : ""} aria-pressed={density === "comfortable"} onClick={() => setDensity("comfortable")} title="Comfortable"><Rows3 size={15} /><span className="sr-only">Comfortable</span></button>
         </div>
-        <button className="btn neutral sm" onClick={() => exportRows(result.all, "filtered")} title="Download the filtered rows as CSV"><Download size={15} /> CSV</button>
-        {excel && <button className="btn neutral sm" onClick={() => void exportExcel(result.all, "filtered")} title="Download the filtered rows as an Excel workbook"><FileSpreadsheet size={15} /> Excel</button>}
+        <button className="btn neutral sm" onClick={() => exportRows(result.all, "filtered")} title="Download the filtered rows as CSV" data-tour="export-csv"><Download size={15} /> CSV</button>
+        {excel && <button className="btn neutral sm" onClick={() => void exportExcel(result.all, "filtered")} title="Download the filtered rows as an Excel workbook" data-tour="export-excel"><FileSpreadsheet size={15} /> Excel</button>}
       </div>
 
       {query.advanced.length > 0 && (
@@ -203,7 +210,7 @@ export function CrudPage({ entity, rows, setRows, roleCanEdit, title, descriptio
         selected={selected} setSelected={setSelected} canEdit={canEdit} onOpen={open} onDelete={row => void remove([row])} />
 
       {selected.size > 0 && (
-        <div className="bulkbar" role="region" aria-label="Bulk actions">
+        <div className="bulkbar" role="region" aria-label="Bulk actions" data-tour="bulk-bar">
           <strong>{selected.size} selected</strong>
           <button className="btn neutral sm" onClick={() => exportRows(selectedRows, "selected")}><Download size={15} /> Export CSV</button>
           {excel && <button className="btn neutral sm" onClick={() => void exportExcel(selectedRows, "selected")}><FileSpreadsheet size={15} /> Excel</button>}

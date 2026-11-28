@@ -32,6 +32,7 @@ Generated from `synecc-catalog.json` (version 0.8.0-p2, updated 2026-11-24). Do 
 | M22 | Write-back and automation (v2) | Data | P6 | v2 | 0% |
 | M23 | ITSM and ticketing integration (Serval) | Data | P3 | MVP | 7% |
 | M24 | Capacity and data volume | Platform | P1 | MVP | 47% |
+| M25 | Assistant and guided learning | Platform | P3 | MVP | 60% |
 
 ## M01 Platform shell and experience
 
@@ -629,3 +630,26 @@ Shows how much data SyNECC manages: every table with its object and record count
 | M24.1 Data model and table inventory | Built | Every database table with its module, object, record count and size; Build Panel Capacity tab generated from the Dev database (synthetic data); Catalogue check: every table is documented | Table, Object type, Record count |  |
 | M24.2 Managed data per company | Built | One row per company: subnets (IPv4, IPv6), containers, DHCP ranges, addresses, reservations, DNS records by type, zones, sources, last import, people and active grants; Totals across all companies; Counts only for modules the viewer is granted; administrators see every company; Export to CSV | Capacity report, Company totals |  |
 | M24.3 Growth, thresholds and licence counting | Specified | Daily snapshot of counts to show growth; Thresholds and alerts when a company or table grows past a limit; Count Infoblox licensed DDI objects per company | Capacity snapshot, Threshold |  |
+
+## M25 Assistant and guided learning
+
+Teach SyNECC inside SyNECC: guided walk-throughs on the real screens, video tutorials recorded from the same scripts, and an assistant that offers them when someone struggles.
+
+- **Group / phase / priority:** Platform / P3 / MVP
+- **Depends on:** M20 Documentation and help, M01 Platform shell and experience
+- **Personas:** DDI Architect, Network Architect
+- **Concepts:** Tour script (single source for walk-through and video), Friction signals (repeated clicks, empty searches, abandoned records, hesitation), Captions (WebVTT)
+- **Network knowledge and standards:** Diátaxis documentation framework (tutorials, how-to, reference, explanation)
+- **Books:** Docs Like Code (2nd edition)
+- **Prerequisites:** Help and guides (M20)
+
+**Correlations**
+
+- Documentation and help: Tours and videos appear in the help drawer (F1) and the Help centre.
+- Platform shell and experience: Stable data-tour targets on the shell, grid and drawer.
+
+| Submodule | Stage | Functions | Objects | Stitch screens |
+| --- | --- | --- | --- | --- |
+| M25.1 Guided walk-throughs | Built | 10 tour scripts for the main tasks, each step on a stable data-tour target (a test checks every target exists); Played on the real screen with Driver.js (MIT): Next, Back, Esc; actions such as opening a record run automatically; Show me in the help drawer (F1), the Learn SyNECC screen and the assistant; done tours remembered in the browser | Tour script, Tour step |  |
+| M25.2 Video tutorials | Built | pnpm run tutorials:record plays every demo tour in the Dev app with the installed Edge or Chrome and writes a WebM video and WebVTT captions per tour (no download, no ffmpeg); Recorded on synthetic demo data only, so no customer data appears; Videos open in Learn SyNECC, the help drawer and from the assistant; captions on by default; Voice-over and Portuguese captions later, on Roberto's decision | Video tutorial, Caption track |  |
+| M25.3 Assistant | Built | Difficulty signals in the browser: 3 clicks on the same element within 1.5 s, a search with no result, a record closed without saving, Help opened, 45 s without action on a new screen; Suggests the matching walk-through or video, one at a time and at most every 3 minutes; Not now and Don't suggest this again; Turned off in the profile menu; nothing is sent to or stored on the server (per-person progress waits for Roberto's decision) | Difficulty signal, Suggestion |  |

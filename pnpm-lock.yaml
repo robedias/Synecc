@@ -17,6 +17,9 @@ importers:
       eslint:
         specifier: ^9.15.0
         version: 9.39.5
+      playwright-core:
+        specifier: 1.65.1
+        version: 1.65.1
       tsx:
         specifier: ^4.19.2
         version: 4.23.15
@@ -84,6 +87,9 @@ importers:
       '@synecc/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      driver.js:
+        specifier: 1.14.0
+        version: 1.14.0
       lucide-react:
         specifier: ^1.74.0
         version: 1.74.0(@types/react@18.3.31)(react@18.3.1)
@@ -1082,6 +1088,9 @@ packages:
     resolution: {integrity: sha512-5UUTdR+eE7KVeNroYYt6K0Ixi9yez18BBKnypz3XyQSR8FsVYTiZ4vqKZr83JHjYPAgO+Tw7T/+13KyITpkgFw==}
     engines: {node: '>=16'}
 
+  driver.js@1.14.0:
+    resolution: {integrity: sha512-BnCFuNU8QO2rrYiDra43Ortx6D6chqMvEMF1q3fWQfsC3xNyCX4T1P1vZDTXTxGdtcXh2v5r11hxSpNLF3DJVw==}
+
   electron-to-chromium@1.5.488:
     resolution: {integrity: sha512-Uox8y5IeRGB/uXNMNSPfWaiI5/8d/2XG125oc+f2C5JniHcoMxsbCXcVFRZnIsdrgPwZQ6/k5SbSxhBirqQPuA==}
 
@@ -1466,6 +1475,11 @@ packages:
 
   pino@10.4.0:
     resolution: {integrity: sha512-bk1ZMTwG/Vymx+zPoa28MhNzucFvXJWp3csrSuxuHPSMeUettaCoQ5Jvg07mtC4JGNpcfTwz41oVCnNgBK9+vA==}
+    hasBin: true
+
+  playwright-core@1.65.1:
+    resolution: {integrity: sha512-hqPpz7blSMPxWVdoeE1yiBSzXsKiVOd2k+kjCvmUywD2GPO2Dd9HfcWnq9NN0GHbNZDFgZ9JfBFr+X5/BLo0qw==}
+    engines: {node: '>=20'}
     hasBin: true
 
   postcss@8.5.33:
@@ -2564,6 +2578,8 @@ snapshots:
       fflate: 0.8.3
       nanoid: 6.0.2
 
+  driver.js@1.14.0: {}
+
   electron-to-chromium@1.5.488: {}
 
   es-module-lexer@2.3.2: {}
@@ -2993,6 +3009,8 @@ snapshots:
       safe-stable-stringify: 2.5.0
       sonic-boom: 4.2.1
       thread-stream: 4.2.1
+
+  playwright-core@1.65.1: {}
 
   postcss@8.5.33:
     dependencies:

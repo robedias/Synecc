@@ -100,6 +100,7 @@ export const CONTEXTS: readonly ModuleContext[] = [
         { id: "capacity", label: "Capacity and data volume", catalog: "M24.2", keywords: ["count", "records", "tables", "size", "report", "company", "volume"] }
       ] },
       { id: "help", label: "Help", icon: "book", items: [
+        { id: "learn", label: "Learn SyNECC", catalog: "M25.1", keywords: ["tour", "tutorial", "video", "walk-through", "learn", "training", "assistant"] },
         { id: "help", label: "Help centre", catalog: "M20.2", keywords: ["guide", "manual", "how", "documentation", "f1"] }
       ] },
       { id: "me", label: "My settings", icon: "user", items: [

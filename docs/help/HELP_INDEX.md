@@ -15,6 +15,7 @@ Generated from `docs/catalog/synecc-catalog.json`. Do not edit by hand.
 - **Alert rules** (M14.1 Alerts and notifications): Open Security and Logs > Alerts > Alert rules (administrators change them). Default rules: subnet 90% full, critical findings (IP conflict, licence expired, device down), connector failed, data older than 48 hours.
 - **App shell and navigation** (M01.1 Platform shell and experience): Open the grid icon at the top left to switch module. Pin a screen with the star next to it in the sidebar. Collapse the sidebar with the button at its bottom; hover an icon to see its submenu.
 - **ARP table** (Glossary): A router's list of IP-to-MAC pairs.
+- **Assistant** (M25.3 Assistant and guided learning): The assistant appears at the bottom right when something seems hard. Turn it off in the profile menu (person icon) > Assistant suggestions.
 - **Availability and SLA** (M17.2 Performance and service monitoring): Later.
 
 ## B
@@ -68,6 +69,7 @@ Generated from `docs/catalog/synecc-catalog.json`. Do not edit by hand.
 - **Geographic view** (M10.3 Topology and network explorer): Sites need coordinates (from governance or CMDB).
 - **Global search** (M01.3 Platform shell and experience): Press Ctrl+K anywhere and type an address (10.1.2.3), a prefix (10.1.0.0/16), a MAC (aa:bb:cc:dd:ee:ff), or part of a name; pick a result to open it.
 - **Growth, thresholds and licence counting** (M24.3 Capacity and data volume): Planned: trends and thresholds for managed data per company.
+- **Guided walk-throughs** (M25.1 Assistant and guided learning): Administration > Help > Learn SyNECC, or F1 on any screen, then Show me. Esc stops a walk-through.
 
 ## H
 
@@ -188,6 +190,7 @@ Generated from `docs/catalog/synecc-catalog.json`. Do not edit by hand.
 ## V
 
 - **Vendors and lifecycle** (M09.3 Network asset inventory): Needs model data from discovery or CMDB.
+- **Video tutorials** (M25.2 Assistant and guided learning): Learn SyNECC > Watch. Rebuild the videos after screen changes with pnpm run tutorials:record (Dev web app running).
 - **VLSM** (Glossary): Variable-length subnet masks: subnets of different sizes inside one block.
 - **VRF** (Glossary): Separate routing table on one router; addresses may repeat across VRFs.
 

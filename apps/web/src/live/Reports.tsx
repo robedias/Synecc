@@ -42,7 +42,7 @@ export function Reports({ api, customerId, customerName }: { api: ApiClient; cus
       <h1>Reports</h1>
       <p className="lead">Ready-made reports for <b>{customerName}</b> (change the company in the top bar). Excel has a summary sheet and one sheet per table; Word and HTML are for sharing and printing; CSV holds the main table. Each report contains only what you are allowed to see.</p>
       {msg && <p className={`notice ${msg.ok ? "" : "error-note"}`}>{msg.text}</p>}
-      <div className="report-grid">
+      <div className="report-grid" data-tour="report-list">
         {reports.map(r => (
           <article key={r.id} className="report-card">
             <h2>{r.title}</h2>

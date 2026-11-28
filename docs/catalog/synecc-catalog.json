@@ -3152,6 +3152,97 @@
         }
       ],
       "references": []
+    },
+    {
+      "id": "M25",
+      "name": "Assistant and guided learning",
+      "group": "Platform",
+      "phase": "P3",
+      "priority": "MVP",
+      "purpose": "Teach SyNECC inside SyNECC: guided walk-throughs on the real screens, video tutorials recorded from the same scripts, and an assistant that offers them when someone struggles.",
+      "depends_on": [
+        "M20",
+        "M01"
+      ],
+      "integrations": [
+        {
+          "target": "M20",
+          "how": "Tours and videos appear in the help drawer (F1) and the Help centre."
+        },
+        {
+          "target": "M01",
+          "how": "Stable data-tour targets on the shell, grid and drawer."
+        }
+      ],
+      "concepts": [
+        "Tour script (single source for walk-through and video)",
+        "Friction signals (repeated clicks, empty searches, abandoned records, hesitation)",
+        "Captions (WebVTT)"
+      ],
+      "knowledge": [
+        "Diátaxis documentation framework (tutorials, how-to, reference, explanation)"
+      ],
+      "books": [
+        "gentle-docslikecode"
+      ],
+      "personas": [
+        "DDI Architect",
+        "Network Architect"
+      ],
+      "prerequisites": [
+        "Help and guides (M20)"
+      ],
+      "submodules": [
+        {
+          "id": "M25.1",
+          "name": "Guided walk-throughs",
+          "stage": "Built",
+          "functions": [
+            "10 tour scripts for the main tasks, each step on a stable data-tour target (a test checks every target exists)",
+            "Played on the real screen with Driver.js (MIT): Next, Back, Esc; actions such as opening a record run automatically",
+            "Show me in the help drawer (F1), the Learn SyNECC screen and the assistant; done tours remembered in the browser"
+          ],
+          "objects": [
+            "Tour script",
+            "Tour step"
+          ],
+          "screens": [],
+          "help": "Administration > Help > Learn SyNECC, or F1 on any screen, then Show me. Esc stops a walk-through."
+        },
+        {
+          "id": "M25.2",
+          "name": "Video tutorials",
+          "stage": "Built",
+          "functions": [
+            "pnpm run tutorials:record plays every demo tour in the Dev app with the installed Edge or Chrome and writes a WebM video and WebVTT captions per tour (no download, no ffmpeg)",
+            "Recorded on synthetic demo data only, so no customer data appears",
+            "Videos open in Learn SyNECC, the help drawer and from the assistant; captions on by default",
+            "Voice-over and Portuguese captions later, on Roberto's decision"
+          ],
+          "objects": [
+            "Video tutorial",
+            "Caption track"
+          ],
+          "screens": [],
+          "help": "Learn SyNECC > Watch. Rebuild the videos after screen changes with pnpm run tutorials:record (Dev web app running)."
+        },
+        {
+          "id": "M25.3",
+          "name": "Assistant",
+          "stage": "Built",
+          "functions": [
+            "Difficulty signals in the browser: 3 clicks on the same element within 1.5 s, a search with no result, a record closed without saving, Help opened, 45 s without action on a new screen",
+            "Suggests the matching walk-through or video, one at a time and at most every 3 minutes; Not now and Don't suggest this again",
+            "Turned off in the profile menu; nothing is sent to or stored on the server (per-person progress waits for Roberto's decision)"
+          ],
+          "objects": [
+            "Difficulty signal",
+            "Suggestion"
+          ],
+          "screens": [],
+          "help": "The assistant appears at the bottom right when something seems hard. Turn it off in the profile menu (person icon) > Assistant suggestions."
+        }
+      ]
     }
   ],
   "apps": [

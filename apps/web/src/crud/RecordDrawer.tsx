@@ -8,6 +8,7 @@ import { ChevronLeft, ChevronRight, Lock, X } from "lucide-react";
 import { isDirty, normalize, splitList, validate, valuesOf, type Values } from "../engine/form";
 import type { EntityDef, Row } from "../engine/types";
 import { UNSAVED, useConfirm } from "../shell/common";
+import { emitSignal } from "../guide/Assistant";
 
 export type DrawerMode = "create" | "edit" | "view";
 
@@ -39,7 +40,8 @@ export function RecordDrawer({ entity, mode, row, position, onMove, onSave, onSa
   useEffect(() => { firstField.current?.focus(); }, []);
 
   const guard = useCallback(async (action: () => void) => {
-    if (!dirty || await confirm(UNSAVED)) action();
+    if (!dirty) { action(); return; }
+    if (await confirm(UNSAVED)) { emitSignal({ kind: "abandon", target: "record" }); action(); }
   }, [dirty, confirm]);
 
   const submit = useCallback((andNew: boolean) => {
@@ -69,7 +71,7 @@ export function RecordDrawer({ entity, mode, row, position, onMove, onSave, onSa
 
   return (
     <div className="scrim" onMouseDown={e => { if (e.target === e.currentTarget) void guard(onClose); }}>
-      <aside className="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+      <aside className="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" data-tour="record">
         <header className="drawer-head">
           <div className="drawer-title">
             <span className="eyebrow">{mode === "create" ? "Add" : mode === "edit" ? "Edit" : "View"} · {entity.singular}</span>
@@ -77,7 +79,7 @@ export function RecordDrawer({ entity, mode, row, position, onMove, onSave, onSa
           </div>
           <span className="grow" />
           {position && mode !== "create" && (
-            <nav className="recnav" aria-label="Record navigation">
+            <nav className="recnav" aria-label="Record navigation" data-tour="record-nav">
               <button className="btn neutral sm" disabled={position.index <= 0} onClick={() => void guard(() => onMove(-1))}><ChevronLeft size={15} /> Previous</button>
               <span className="muted">{position.index + 1} of {position.total}</span>
               <button className="btn neutral sm" disabled={position.index >= position.total - 1} onClick={() => void guard(() => onMove(1))}>Next <ChevronRight size={15} /></button>
@@ -104,7 +106,7 @@ export function RecordDrawer({ entity, mode, row, position, onMove, onSave, onSa
             };
             const set = (val: string) => setValues(p => ({ ...p, [f.key]: val }));
             return (
-              <div key={f.key} className={`field ${f.type === "textarea" || f.type === "multiselect" ? "wide" : ""}`}>
+              <div key={f.key} className={`field ${f.type === "textarea" || f.type === "multiselect" ? "wide" : ""}`} data-tour={`field-${f.key}`}>
                 <label id={`lbl-${f.key}`} htmlFor={f.type === "multiselect" ? undefined : common.id}>{f.label}{f.required && !readOnly && !f.readOnly && <span className="req" aria-hidden="true"> *</span>}</label>
                 {f.type === "multiselect" ? (
                   <div className="checks" role="group" aria-labelledby={`lbl-${f.key}`} id={common.id}>
@@ -138,10 +140,10 @@ export function RecordDrawer({ entity, mode, row, position, onMove, onSave, onSa
             );
           })}
           <button type="submit" hidden />
-          {row && extra && <div className="field wide drawer-extra">{extra(row)}</div>}
+          {row && extra && <div className="field wide drawer-extra" data-tour="record-extra">{extra(row)}</div>}
         </form>
 
-        <footer className="drawer-foot">
+        <footer className="drawer-foot" data-tour="record-actions">
           {mode === "edit" && row && <button className="btn danger-ghost" onClick={() => onDelete(row)}>Delete</button>}
           <span className="grow" />
           {dirty && <span className="muted small">Unsaved changes</span>}
@@ -151,7 +153,7 @@ export function RecordDrawer({ entity, mode, row, position, onMove, onSave, onSa
             <>
               <button className="btn neutral" onClick={() => void guard(onClose)}>Cancel <kbd>Esc</kbd></button>
               <button className="btn secondary" onClick={() => submit(true)}>Save and new</button>
-              <button className="btn primary" onClick={() => submit(false)}>Save <kbd>Ctrl+S</kbd></button>
+              <button className="btn primary" onClick={() => submit(false)} data-tour="save">Save <kbd>Ctrl+S</kbd></button>
             </>
           )}
         </footer>

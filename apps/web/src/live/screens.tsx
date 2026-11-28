@@ -107,7 +107,7 @@ function FindingActions({ api, customerId, finding, onChanged }: { api: ApiClien
     } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : "Could not change the finding" }); } finally { setBusy(false); }
   };
   return (
-    <section className="connector-actions">
+    <section className="connector-actions" data-tour="finding-actions">
       <h3>Status: {STATUS_LABEL[finding.status] ?? finding.status}</h3>
       <p className="muted small">First seen {finding.firstSeenAt.replace("T", " ").slice(0, 16)} UTC, last seen {finding.lastSeenAt.replace("T", " ").slice(0, 16)} UTC
         {finding.acknowledgedBy ? ` · by ${finding.acknowledgedBy}` : ""}{finding.acceptedUntil ? ` · accepted until ${finding.acceptedUntil.slice(0, 10)}` : ""}</p>

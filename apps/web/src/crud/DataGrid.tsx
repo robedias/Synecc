@@ -59,7 +59,7 @@ export function DataGrid({ entity, result, query, setQuery, showColumnFilters, d
   const last = Math.min(result.total, result.page * query.pageSize);
 
   return (
-    <div className="grid-card">
+    <div className="grid-card" data-tour="grid">
       <div className={`grid-scroll ${density}`}>
         <table className="dgrid">
           <thead>
@@ -92,10 +92,10 @@ export function DataGrid({ entity, result, query, setQuery, showColumnFilters, d
           </thead>
           <tbody>
             {result.pageRows.map(row => (
-              <tr key={row.id} className={selected.has(row.id) ? "picked" : undefined} onDoubleClick={() => onOpen(row)}>
+              <tr key={row.id} className={selected.has(row.id) ? "picked" : undefined} onDoubleClick={() => onOpen(row)} data-tour="grid-row">
                 <td className="sel"><input type="checkbox" aria-label={`Select ${entity.titleOf(row)}`} checked={selected.has(row.id)} onChange={() => toggle(row.id)} /></td>
                 {cols.map(f => <td key={f.key}><Cell row={row} field={f} /></td>)}
-                <td className="actions-col">
+                <td className="actions-col" data-tour="row-actions">
                   {canEdit
                     ? <button className="icon-btn" title="Edit" aria-label={`Edit ${entity.titleOf(row)}`} onClick={() => onOpen(row)}><Pencil size={15} /></button>
                     : <button className="icon-btn" title="View" aria-label={`View ${entity.titleOf(row)}`} onClick={() => onOpen(row)}><Eye size={15} /></button>}
@@ -107,7 +107,7 @@ export function DataGrid({ entity, result, query, setQuery, showColumnFilters, d
           </tbody>
         </table>
       </div>
-      <div className="pager">
+      <div className="pager" data-tour="pager">
         <span className="muted">{first}–{last} of {result.total}</span>
         <label className="muted">Rows per page{" "}
           <select value={query.pageSize} onChange={e => setQuery({ ...query, pageSize: Number(e.target.value) as PageSize, page: 1 })}>
