@@ -29,6 +29,8 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
+      # Persists Keycloak's dev database (users, TOTP secrets) across container re-creation.
+      - kcdata:/opt/keycloak/data
       - ./keycloak/synecc-realm.json:/opt/keycloak/data/import/synecc-realm.json:ro
       # SyNECC sign-in theme; its background is the web app's animated background (one file in the repository).
       - ./keycloak/themes/synecc:/opt/keycloak/themes/synecc:ro
@@ -36,3 +38,4 @@ services:
 
 volumes:
   pgdata:
+  kcdata:
